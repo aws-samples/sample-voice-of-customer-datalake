@@ -8,15 +8,12 @@ import { useTranslation } from 'react-i18next'
 import { CheckCircle2, RotateCcw, Send, ShieldAlert } from 'lucide-react'
 import type { PrototypePin } from '../../api/prototypePinsApi'
 import { IconBadge } from '../IconBadge/IconBadge'
+import { STATUS_BADGE } from './pinStatusBadge'
+import ReplyAuthor from './ReplyAuthor'
+import { TruncatedText } from '../Tooltip/TruncatedText'
 
 /** Mirrors MAX_REPLY_CHARS in lambda/shared/prototype_pins.py. */
 const MAX_REPLY_CHARS = 2000
-
-const STATUS_BADGE: Record<PrototypePin['status'], string> = {
-  open: 'badge badge-warn',
-  addressed: 'badge badge-info',
-  resolved: 'badge badge-ok',
-}
 
 interface PinCardProps {
   readonly pin: PrototypePin
@@ -30,7 +27,7 @@ function PinAnchor({ pin }: { readonly pin: PrototypePin }) {
   const { t } = useTranslation('projectDetail')
   return (
     <div className="text-xs text-muted space-y-0.5">
-      {pin.anchor.selector ? <code className="block truncate" title={pin.anchor.selector}>{pin.anchor.selector}</code> : null}
+      {pin.anchor.selector ? <TruncatedText as="code" className="block truncate" text={pin.anchor.selector} /> : null}
       {pin.anchor.text_snippet ? <p className="truncate">“{pin.anchor.text_snippet}”</p> : null}
       {pin.console.length > 0 ? <p className="text-danger">{t('prototypePins.consoleErrors', { count: pin.console.length })}</p> : null}
       {pin.addressed_by ? <p>{t('prototypePins.addressedBy', { id: pin.addressed_by })}</p> : null}
@@ -86,7 +83,7 @@ export default function PinCard({ pin, number, busy, onReply, onStatus }: PinCar
         <ul className="space-y-1 border-l pl-2">
           {pin.replies.map((reply) => (
             <li key={`${reply.at}-${reply.by}`} className="text-xs">
-              <span className="font-medium">{reply.name}</span> <span className="whitespace-pre-wrap break-words">{reply.text}</span>
+              <ReplyAuthor reply={reply} /> <span className="whitespace-pre-wrap break-words">{reply.text}</span>
             </li>
           ))}
         </ul>

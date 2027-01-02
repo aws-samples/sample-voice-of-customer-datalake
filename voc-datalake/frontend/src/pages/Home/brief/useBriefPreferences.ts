@@ -11,7 +11,7 @@
  */
 import { useEffect } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { DEFAULT_PREFERENCES, briefPreferencesKey, briefingApi } from '../../../api/briefingApi'
+import { DEFAULT_PREFERENCES, briefPreferencesScopedKey, briefingApi } from '../../../api/briefingApi'
 import { isSupportedLanguage } from '../../../i18n/languages'
 import type { SupportedLanguage } from '../../../i18n/languages'
 import { useBriefScope } from './useBriefScope'
@@ -33,8 +33,8 @@ function followAppLanguage(stored: BriefPreferences | undefined, appLanguage: st
 }
 
 export function useBriefPreferences(): BriefPreferencesResult {
-  const { sub, enabled, queryClient, appLanguage } = useBriefScope()
-  const queryKey = [...briefPreferencesKey(), sub] as const
+  const { sub, workspaceId, enabled, queryClient, appLanguage } = useBriefScope()
+  const queryKey = briefPreferencesScopedKey(sub, workspaceId)
   const query = useQuery({ queryKey, queryFn: briefingApi.getPreferences, enabled })
   const mutation = useMutation({
     mutationFn: briefingApi.savePreferences,

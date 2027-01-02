@@ -20,7 +20,7 @@ Each of these signals adds one point:
 | Detailed | at least 15 words (`DETAILED_WORDS`) |
 | Long | at least 50 words (`LONG_WORDS`), on top of the point above |
 | A number | a digit anywhere: a date, a version, an amount, an order or flight number |
-| A product term | one of `SPECIFIC_TERMS` (crash, error, login, refund, checkout, booking, ...) |
+| A product term | a cue word of the review's language (`PRODUCT_CUE_WORDS`, below; English `SPECIFIC_TERMS`: crash, error, login, refund, checkout, booking, ...) |
 | A concrete issue or request | the built-in `feedback_type` is a problem, a request or a question (`CONCRETE_TYPES`: not `praise` or `other`); with no type yet, the enrichment wrote a `problem_summary` |
 
 A review is `low` whatever its points when it is near-empty (fewer than 3 words or 12 characters,
@@ -28,12 +28,31 @@ A review is `low` whatever its points when it is near-empty (fewer than 3 words 
 Otherwise 3 points or more is `high` (`HIGH_POINTS`), 1 or 2 is `medium` (`MEDIUM_POINTS`), and 0 is
 `low`.
 
-The cue words are English, so the rule reads `normalized_text` (the translation the processor stores
-for a review in another language) when there is one. Length is script-aware: without a translation, a
-review in a script written without spaces (Chinese, Japanese, Thai, ...) counts every 2 characters
-(`CJK_CHARS_PER_WORD`) as one word and each character as 2 toward `MIN_CHARS`, so it is not rated
-`low` just because it has no spaces. Its product terms still only match in English. A `summary_only`
-source is rated on the full text at ingestion, before the storage policy replaces it with the summary.
+The product cue words come from a fixed table with one list per UI language (`PRODUCT_CUE_WORDS`, since
+8.00.00): the nine languages of the SPA's locale folders (`frontend/public/locales/`: German, English, Spanish,
+French, Japanese, Korean, Polish, Portuguese, Chinese), each written in that language (`reembols`, `rückerstatt`,
+`płatnoś`, `返金`, `退款`, `환불`, ...), not English copied. The rule reads:
+
+- the review's own text (`original_text`) with the list of its detected language (`original_language`, the
+  processor's language detection; its primary subtag, so `pt-BR` reads Portuguese and `zh-TW` Chinese, whose list
+  holds simplified and traditional forms);
+- the English list when the detected language has no list of its own, or none was detected
+  (`CUE_FALLBACK_LANGUAGE`);
+- and the English list, as before 8.00.00, on the translation when the review has one (`normalized_text`, stored for
+  a review in another language than the deployment's), else on the original, so an untranslated review that mixes in
+  English product words ("Update", "Login") keeps its point.
+
+Either match earns the point, so no review rates lower than it did before the table. In German, French, Polish,
+Portuguese and Spanish a cue must start a word (`pago` matches `pagos`, not `apago`); in Japanese, Chinese and
+Korean, whose words run together or take attached particles (`CUE_ANYWHERE_LANGUAGES`), it matches anywhere. A
+German compound counts by its first part only (`Zahlungsfehler` by `zahlung`). The table is part of the code: a
+change is a release, and a category reprocess re-rates stored reviews with it.
+
+Length, the number and the boilerplate check read the translation when there is one, else the original. Length
+is script-aware: without a translation, a review in a script written without spaces (Chinese, Japanese, Thai, ...)
+counts every 2 characters (`CJK_CHARS_PER_WORD`) as one word and each character as 2 toward `MIN_CHARS`, so it is
+not rated `low` just because it has no spaces. A `summary_only` source is rated on the full text at ingestion,
+before the storage policy replaces it with the summary.
 
 The band is stored as the top-level `usefulness` attribute of the feedback item. It is recomputed
 when the text changes: an in-place refresh of a GitHub issue (`shared/source_updates.py`) and every
@@ -41,8 +60,7 @@ category reprocess mode.
 
 ## Backfill: optional field, "Not rated"
 
-The field is optional, so no migration is needed. Reviews stored before the band existed (before
-5.54.00) have no
+The field is optional. Reviews stored before the band existed have no
 `usefulness` and count as **unrated** everywhere: the API answers them as `unrated`, the Data Explorer
 shows them as "Not rated", the aggregator writes no band row for them, and the LLM-context sample
 ranks them last among equals but never drops them.
@@ -53,7 +71,7 @@ the band from the stored text, with no extra model call for the band itself:
 
 - `processed` and `raw`: the band is written with the new category; when the category comes out
   unchanged but the band is missing or different, a band-only update is made. Reviews with a manual
-  category are skipped by these modes, as before (use `include_manual`, or the `dimensions` mode).
+  category are skipped by these modes (use `include_manual`, or the `dimensions` mode).
 - `dimensions`: the band is written with the re-inferred dimensions (it reads `feedback_type`); when
   the dimensions come out unchanged, a band-only update is made. Manual categories do not stop this
   mode.
@@ -65,8 +83,8 @@ has no band yet, and then rates the stored summary.
 
 ## Per-source counters
 
-The aggregator (`lambda/aggregator/handler.py`, `usefulness_bucket`) keeps one daily counter per source
-and band in `voc-aggregates`:
+The aggregator (`lambda/aggregator/handler.py`, through `usefulness_bucket` in `lambda/shared/counter_dimensions.py`)
+keeps one daily counter per source and band in `voc-aggregates`:
 
 ```
 pk = METRIC#daily_usefulness#<source_platform>#<band>    sk = YYYY-MM-DD    count
@@ -80,8 +98,7 @@ before that have no band rows, so their reviews read as unrated until a reproces
 
 ## Per-source profile
 
-Next to the band, each source has a **profile** (`lambda/shared/source_profile.py`; contributed by
-@aws-bryan): how its reviews are rated, their sentiment, and how long their text is. No model call, no
+Next to the band, each source has a **profile** (`lambda/shared/source_profile.py`; contributed by @aws-bryan): how its reviews are rated, their sentiment, and how long their text is. No model call, no
 worker: the aggregator keeps three more daily counters per review, one per facet.
 
 ```
@@ -100,8 +117,7 @@ sk = YYYY-MM-DD    count
 Every profiled review has exactly one row per facet, so `profiled` (the sum of a source's rating rows)
 is how many of its reviews the profile covers.
 
-**Older days lack the profile.** The counters start when 5.66.00 (the release that added them) is
-deployed. Reviews stored
+**Older days lack the profile.** The counters start when the release that added them is deployed. Reviews stored
 before then have no profile rows: the API counts them in `total` but not in `profiled`, and the Data
 Explorer says how much of the range that is. A MODIFY or REMOVE of such a review is safe: its
 decrement finds no row and is refused like any absent counter (nothing goes negative), and the increment
@@ -167,4 +183,7 @@ filter: the reviews of one day are equal candidates for that day's share of the 
 lands on a day takes that day's next-best review by band (high, medium, low, unrated). Every day keeps
 exactly its share, a day of only `low` reviews is still sampled, a pool with one band throughout is the
 plain even sample, and the sample stays nested (pages and trims are unchanged). A channel-filtered
-sample reads through `gsi5-by-channel`, which does not project the band, so it has no tiebreak.
+sample reads through `gsi5-by-channel`, which does not project the band, so it reads each row's band from the table
+by its key (a BatchGetItem projected to the key and the band, 100 keys a call, for a pool of at most 5,000 rows;
+`feedback_sampling.py` `_with_bands`). A larger channel pool, or one whose read budget runs out first, keeps no band
+at all and is the plain even sample (logged), since bands on part of a day would favour that part.

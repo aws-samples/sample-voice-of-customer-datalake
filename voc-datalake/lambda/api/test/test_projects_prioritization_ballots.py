@@ -28,6 +28,7 @@ from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from ballots_fixtures import (
     ConditionalFakeTable,
     cancelled_transaction,
@@ -35,9 +36,15 @@ from ballots_fixtures import (
     fail_updates_of,
     throttle_row_reads,
 )
+from board_scope import deployment_board
 from botocore.exceptions import ClientError
 
+from shared import project_gate as _gate_module
+from shared.prioritization_ballots import merged_ballot
+
 PARTITION = 'PRIORITIZATION'
+#: (8.00.00, G164) Where a ballot is written: the ballots' own partition (shared/prioritization_ballots.py).
+BALLOTS_PARTITION = 'PRIORITIZATION_BALLOTS'
 LEGACY_SK = 'SCORES'
 
 
@@ -84,7 +91,8 @@ def _attribute_present(item, path, names):
 def _condition_holds(condition, item, names, values):
     """Evaluate the condition expressions THIS MODULE writes, and no others.
 
-    `attribute_exists`, `attribute_not_exists` and `path = :value`, joined by AND.
+    `attribute_exists`, `attribute_not_exists`, `path = :value` and (a row count's bound) `#name < :value` /
+    `#name > :value`, joined by AND.
     Deliberately narrow: the conditions here are the freeze, the create's
     idempotence and the delete's fence, so a fake that waved one through would let
     a test pass against code that had lost it. Anything unrecognised raises rather
@@ -98,6 +106,14 @@ def _condition_holds(condition, item, names, values):
                 return False
         elif conjunct.startswith('attribute_not_exists(') and conjunct.endswith(')'):
             if _attribute_present(item or {}, conjunct[21:-1], names):
+                return False
+        elif ' < ' in conjunct or ' > ' in conjunct:
+            # A project's row count against the compose's bound or the delete's floor (8.00.00).
+            operator = ' < ' if ' < ' in conjunct else ' > '
+            path, _, value_alias = (part.strip() for part in conjunct.partition(operator))
+            stored = (item or {}).get(names[path])
+            bound = values[value_alias]
+            if stored is None or not (stored < bound if operator == ' < ' else stored > bound):
                 return False
         elif '=' in conjunct:
             path, _, value_alias = (part.strip() for part in conjunct.partition('='))
@@ -161,7 +177,7 @@ class FakeAggregatesTable(ConditionalFakeTable):
     every alias must be declared — an undeclared `#name` or `:value` is an error.
     """
 
-    TRANSACT_OPERATIONS = ('Update', 'Delete', 'ConditionCheck')
+    TRANSACT_OPERATIONS = ('Update', 'Delete', 'ConditionCheck', 'Put')
 
     def __init__(self, items=None, page_size=None):
         super().__init__(items)
@@ -232,7 +248,10 @@ class FakeAggregatesTable(ConditionalFakeTable):
 
     # -- helpers -----------------------------------------------------------
     def find_ballot(self, row_id, subject) -> dict | None:
-        return self.items.get((PARTITION, f'BALLOT#{row_id}#user:{subject}'))
+        """The ballot as the board reads it (8.00.00, G164): its copy in the ballots' own partition over one written
+        before in the board's (shared/prioritization_ballots.py ``merged_ballot``)."""
+        sort_key = f'BALLOT#{row_id}#user:{subject}'
+        return merged_ballot(self.items.get((PARTITION, sort_key)), self.items.get((BALLOTS_PARTITION, sort_key)))
 
     def ballot(self, row_id, subject) -> dict:
         """The stored ballot; failing here names the missing record."""
@@ -242,7 +261,8 @@ class FakeAggregatesTable(ConditionalFakeTable):
 
     @property
     def ballot_keys(self):
-        return sorted(sk for (_, sk) in self.items if sk.startswith('BALLOT#'))
+        """Every ballot's sort key once, in whichever partition (a ballot in both is one ballot)."""
+        return sorted({sk for (_, sk) in self.items if sk.startswith('BALLOT#')})
 
     @property
     def row_keys(self):
@@ -505,7 +525,8 @@ class TestTwoReviewersBothPersist:
 
     def test_the_read_is_a_single_query_on_one_partition(self, api_gateway_event, lambda_context):
         """One read for the whole page, not one per document: this page already
-        fans out per project, so a per-document partition would multiply reads."""
+        fans out per project, so a per-document partition would multiply reads. Since
+        8.00.00 (G164) that is one read per partition, the board's and its ballots' own."""
         table = FakeAggregatesTable()
         for document_id in ('row-1', 'row-2', 'row-3'):
             _patch_scores(table, api_gateway_event, lambda_context,
@@ -516,7 +537,7 @@ class TestTwoReviewersBothPersist:
 
         assert status == 200
         assert len(body['scores']) == 3
-        assert len(table.query_calls) == 1
+        assert len(table.query_calls) == 2
 
     def test_the_read_follows_pagination(self, api_gateway_event, lambda_context):
         """DynamoDB caps a query page at 1MB. Without following LastEvaluatedKey a
@@ -550,7 +571,7 @@ class TestSaveIsAnAtomicUpdateOfOneKey:
         # by an update rather than by a merged whole-map put, and that is unchanged.
         assert len(table.ballot_writes) == 1
         assert table.ballot_writes[0]['Key'] == {
-            'pk': PARTITION, 'sk': 'BALLOT#row-1#user:alice',
+            'pk': BALLOTS_PARTITION, 'sk': 'BALLOT#row-1#user:alice',
         }
         assert table.ballot_writes[0]['UpdateExpression'].strip().upper().startswith('SET')
 
@@ -2139,7 +2160,7 @@ class TestTheResponseIsThreeMapsKeyedByRow:
         assert status == 200
         assert body['rows']['row-1']['project_id'] == 'proj-1'
         assert body['rows']['row-1']['document_ids'] == ['prd-1', 'prfaq-1']
-        assert len(table.query_calls) == 1
+        assert len(table.query_calls) == 2  # the board's partition and its ballots' own (8.00.00, G164)
 
     def test_a_ballot_naming_a_row_that_no_longer_resolves_is_ignored(
         self, api_gateway_event, lambda_context
@@ -3128,6 +3149,10 @@ class FakeProjectsTable:
             if (item['pk'], item['sk']) == key:
                 return {'Item': dict(item)}
         return {}
+
+
+#: The gate's real admin existence read, before admin_live's autouse stub replaces it (7.198.00).
+_REAL_ADMIN_LIVE_CHECK = _gate_module._require_live_for_admin
 
 
 def project_document(project_id, sk_prefix, document_id, created_at):
@@ -4322,7 +4347,9 @@ class TestAProjectCannotHoldUnboundedlyManyRows:
 
         assert status == 409
         assert str(MAX_ROWS_PER_PROJECT) in body['error']
-        assert aggregates.put_item_calls == []
+        # No row is put: the only write is the project's row count, computed once (8.00.00, G232).
+        assert [call['Item']['sk'] for call in aggregates.put_item_calls] == ['ROWCOUNT#p1']
+        assert aggregates.items[(PARTITION, 'ROWCOUNT#p1')]['rows'] == MAX_ROWS_PER_PROJECT
         assert len(aggregates.row_keys) == MAX_ROWS_PER_PROJECT
 
     def test_a_project_one_row_under_the_bound_still_composes(
@@ -5582,6 +5609,15 @@ class TestOnlyAnAdminDeletesARow:
         assert status == 200
         assert aggregates.row_keys == ['ROW#row-sibling']
 
+    def test_an_admin_still_deletes_a_row_whose_project_is_gone(self, api_gateway_event, lambda_context,
+                                                                monkeypatch):
+        """With the gate's real existence read (no stub), the admin's row delete is the delete's clean-up
+        (``for_cleanup``, 7.198.00): it reads no project (the route's projects table is not patched) and deletes."""
+        monkeypatch.setattr(_gate_module, '_require_live_for_admin', _REAL_ADMIN_LIVE_CHECK)
+        aggregates = self._balloted_row(api_gateway_event, lambda_context)
+        answer = _delete_row(aggregates, api_gateway_event, lambda_context, 'row-1', groups='admins')
+        assert (answer[0], aggregates.row_keys, aggregates.ballot_keys) == (200, [], [])
+
     def test_the_gate_is_the_shared_helper_rather_than_a_local_group_check(
         self, api_gateway_event, lambda_context
     ):
@@ -5691,22 +5727,26 @@ class TestTheDefaultRowSurvivesAsAProjectsLastRow:
         assert status == 200
         assert aggregates.row_keys == ['ROW#zzz-later']
 
-    def test_a_sibling_sorting_before_the_deleted_row_is_the_one_fenced_on(
+    def test_the_delete_moves_the_projects_count_fenced_on_another_row_being_left(
         self, api_gateway_event, lambda_context
     ):
-        """The other ordering, and the lowest-keyed sibling is what the transaction
-        asserts on — deterministic, so a retry fences on the same row."""
+        """8.00.00 (G232): the fence is the project's row count, in the delete's own
+        transaction, held only while more than one row is counted; no sibling row is
+        looked up by walking the board."""
         aggregates = self._project_rows(extra_rows=('aaa-earlier', 'zzz-later'))
 
         status, _ = _delete_row(aggregates, api_gateway_event, lambda_context,
                                 'row_p1_default')
 
         assert status == 200
-        checks = [
+        [count] = [
             request for entry in aggregates.transact_calls[-1]
-            for operation, request in entry.items() if operation == 'ConditionCheck'
+            for operation, request in entry.items()
+            if operation == 'Update' and request['Key']['sk'] == 'ROWCOUNT#p1'
         ]
-        assert [check['Key']['sk'] for check in checks] == ['ROW#aaa-earlier']
+        assert count['ConditionExpression'] == 'attribute_exists(#rows) AND #rows > :keep'
+        assert count['ExpressionAttributeValues'][':keep'] == 1
+        assert aggregates.items[(PARTITION, 'ROWCOUNT#p1')]['rows'] == 2
 
     def test_a_composed_row_is_deletable_even_as_a_projects_last_row(
         self, api_gateway_event, lambda_context
@@ -5728,22 +5768,23 @@ class TestTheDefaultRowSurvivesAsAProjectsLastRow:
         self, api_gateway_event, lambda_context
     ):
         """Two admins each see two rows and each delete one, and the project ends with
-        none. The sibling's continued existence is asserted inside the same
-        transaction, so the second delete is cancelled instead."""
+        none. The project's count holding more than one row is asserted inside the
+        same transaction, so the second delete is cancelled instead."""
         aggregates = self._project_rows(extra_rows=('row-composed',))
         real_query = aggregates.query
         raced = {'done': False}
 
         def delete_sibling_mid_flight(**kwargs):
             result = real_query(**kwargs)
-            # From inside the SIBLING lookup, which is where the two admins' reads
-            # cross: the ballot enumeration is projected too, and racing that one
-            # would leave the sibling still present when the transaction ran.
+            # From inside the ballot enumeration, after this delete read the count (two):
+            # the other admin's delete of the sibling commits, its row and its count
+            # decrement together (8.00.00, G232).
             if not raced['done'] and _key_condition(
                 kwargs['KeyConditionExpression']
-            )[1] == 'ROW#':
+            )[1] == 'BALLOT#row_p1_default#':
                 raced['done'] = True
                 aggregates.items.pop((PARTITION, 'ROW#row-composed'), None)
+                aggregates.items[(PARTITION, 'ROWCOUNT#p1')]['rows'] -= 1
             return result
 
         aggregates.query = delete_sibling_mid_flight
@@ -6205,9 +6246,13 @@ class TestARowWithMoreBallotsThanOneWriteCanRemoveIsRefused:
         assert len(aggregates.ballot_keys) == bound + 1
 
     def test_the_bound_leaves_room_for_the_items_the_transaction_reserves(self):
-        """The row's own delete, and a `ConditionCheck` on a sibling when the row is a
-        default one. A bound of 100 would make a full row's delete exceed the
+        """The row's own delete, and the project's row count decrement (8.00.00; a
+        `ConditionCheck` on a sibling before it). A bound of 100 would make a full row's delete exceed the
         transaction cap and fail as a server error instead of as this refusal."""
         from projects_handler import MAX_ROW_BALLOTS_PER_DELETE
 
         assert MAX_ROW_BALLOTS_PER_DELETE + 2 <= 100
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

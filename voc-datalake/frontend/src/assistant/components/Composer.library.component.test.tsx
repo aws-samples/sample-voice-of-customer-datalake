@@ -72,11 +72,8 @@ describe('Composer library mentions', () => {
     renderComposer('proj_1')
     await user.type(box(), '#')
     const list = await screen.findByRole('listbox', { name: 'Documents' })
-    // Main lists a project's documents ungrouped; the library is the one named group, after them.
     await waitFor(() => expect(within(list).getAllByRole('group').map((group) => group.getAttribute('aria-labelledby')))
-      .toStrictEqual([expect.stringContaining('library')]))
-    const options = within(list).getAllByRole('option').map((option) => option.textContent)
-    expect(options).toStrictEqual([expect.stringContaining('Delivery updates'), expect.stringContaining('Q3 market report')])
+      .toStrictEqual([expect.stringContaining('prfaq'), expect.stringContaining('library')]))
   })
 })
 

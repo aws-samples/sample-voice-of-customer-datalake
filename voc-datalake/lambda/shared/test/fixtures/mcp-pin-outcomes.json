@@ -1,0 +1,12 @@
+{
+  "about": "The outcomes of an MCP credential's pin made inside a workspace (3h-S9): shared/mcp_workspace_pin.py require_pin, and the dev mock's mint (frontend/mock-connect.js). The maker is a member of the workspace and of one other. lambda/shared/test/test_mcp_credential_pin.py and frontend/scripts/mock-connect-pin.test.mjs both read this table, so the mock cannot drift from the server.",
+  "outcomes": [
+    {"case": "a project of the workspace", "pin": "own", "status": 200},
+    {"case": "a project of another workspace its maker can view there", "pin": "other", "status": 400,
+     "code": "pin_elsewhere", "error_constant": "PIN_ELSEWHERE"},
+    {"case": "a deployment project its maker can view", "pin": "deployment", "status": 400, "code": "pin_elsewhere",
+     "error_constant": "PIN_ELSEWHERE"},
+    {"case": "a project that does not exist", "pin": "missing", "status": 404, "code": "pin_not_found",
+     "error": "Project not found"}
+  ]
+}

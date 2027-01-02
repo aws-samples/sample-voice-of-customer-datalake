@@ -15,6 +15,9 @@ from processor import handler
 from processor.test.process_fixtures import process_with_model
 from shared.dimension_config import with_builtin_dimensions
 from shared.feedback_types import feedback_type_dimension
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 PRODUCT = {'key': 'product', 'label': 'Product', 'infer': True, 'values': [{'name': 'App'}, {'name': 'Web'}]}
 CATEGORIES = [{'name': 'billing'}, {'name': 'other'}]

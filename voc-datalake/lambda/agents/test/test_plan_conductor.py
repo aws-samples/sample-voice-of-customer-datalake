@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 
@@ -13,9 +12,11 @@ from agents.test.plan_fixtures import (
     PlanEnv,
     conduct,
     drive,
+    later,
     plan_env,
     plan_of,
     run_steps,
+    two_independent_chains,
     write_step,
 )
 from shared import agents_store
@@ -31,17 +32,8 @@ def env():
         yield environment
 
 
-def _later(minutes: int):
-    return patch.object(agents_store, 'utc_now', return_value=agents_store.utc_now() + timedelta(minutes=minutes))
-
-
-def _two_independent_chains() -> dict:
-    return plan_of(
-        write_step('s1', 'create_project', {'name': 'A'}, produces=['project_id']),
-        write_step('s2', 'update_project', {'project_id': '{{s1.project_id}}', 'description': 'x'},
-                   pack='project', after=['s1']),
-        write_step('s3', 'create_project', {'name': 'B'}, produces=['project_id']),
-    )
+_later = later
+_two_independent_chains = two_independent_chains
 
 
 # -- a plan that runs to the end --------------------------------------------------------------------
@@ -185,13 +177,15 @@ def test_a_failed_job_fails_its_wait(env: PlanEnv):
 
 # -- failure, skipping ----------------------------------------------------------------------------------
 
-def test_a_failed_step_skips_its_dependents_and_independent_steps_continue(env: PlanEnv):
+def test_a_failed_step_whose_retry_is_declined_skips_its_dependents_and_independent_steps_continue(env: PlanEnv):
     env.plan_step.results['s1'] = {'status': 'failed', 'error': 'Project name taken'}
     plan_id = env.create(_two_independent_chains())
+    assert drive(env, plan_id)['kind'] == 'wait'
+    ps.decline_step(env.agents, plan_id, 's1', now=agents_store.utc_now())
     finished = drive(env, plan_id)
     assert finished['status'] == ps.PLAN_COMPLETED_WITH_ERRORS
     assert env.statuses(plan_id) == {'s1': ps.STEP_FAILED, 's2': ps.STEP_SKIPPED, 's3': ps.STEP_DONE}
-    assert 's1 (Run create_project) failed: Project name taken' in env.meta(plan_id)['summary']
+    assert 's1 (Run create_project) failed: Project name taken The retry was declined.' in env.meta(plan_id)['summary']
 
 
 def test_a_step_whose_result_was_lost_fails_at_the_next_decide(env: PlanEnv):
@@ -208,7 +202,8 @@ def test_a_state_machine_error_is_recorded_by_name_only(env: PlanEnv):
     conduct({'action': 'plan_record', 'plan_id': plan_id, 'step_id': 's1',
              'error': {'Error': 'Lambda.Unknown', 'Cause': 'secret review text'}})
     error = env.steps(plan_id)['s1']['error']
-    assert error == 'The step stopped on an internal error (Lambda.Unknown).'
+    assert error == ('The step stopped on an internal error (Lambda.Unknown). It may have written before it stopped: '
+                     'check before you retry it.')
 
 
 def test_an_unexpected_result_fails_the_step(env: PlanEnv):
@@ -334,9 +329,12 @@ def test_a_demoted_admin_stops_the_plan_at_the_admin_only_write(env: PlanEnv):
 def test_a_directory_fault_fails_the_step_closed_without_running_it(env: PlanEnv):
     env.cognito.broken = True
     plan_id = env.create(plan_of(write_step('s1', 'create_project', {'name': 'A'})))
+    assert drive(env, plan_id)['kind'] == 'wait'  # (a fault that may pass: the step pauses on its one retry)
+    ps.decline_step(env.agents, plan_id, 's1', now=agents_store.utc_now())
     assert drive(env, plan_id)['status'] == ps.PLAN_COMPLETED_WITH_ERRORS
     assert env.plan_step.events == []
-    assert env.steps(plan_id)['s1']['error'] == 'The user directory could not confirm the approver.'
+    assert env.steps(plan_id)['s1']['error'] == ('The user directory could not confirm the approver. The retry was '
+                                                 'declined.')
 
 
 # -- cancel, expiry, caps ------------------------------------------------------------------------------
@@ -372,15 +370,15 @@ def test_a_plan_out_of_model_calls_fails_its_model_steps(env: PlanEnv):
     assert env.steps(plan_id)['s2']['error'] == 'The plan has spent its 60 model calls.'
 
 
-def test_a_plan_out_of_background_jobs_fails_the_seventh_job(env: PlanEnv):
+def test_a_plan_out_of_background_jobs_fails_the_eighth_job(env: PlanEnv):
     steps = [write_step(f's{i}', 'generate_personas', {'project_id': 'p1', 'persona_count': 3},
-                        pack='project', produces=['job_id']) for i in range(1, 8)]
+                        pack='project', produces=['job_id']) for i in range(1, 9)]
     for index, step in enumerate(steps[1:], start=1):
         step['after'] = [f's{index}']
     plan_id = env.create(plan_of(*steps))
     drive(env, plan_id)
-    assert env.statuses(plan_id)['s7'] == ps.STEP_FAILED
-    assert env.steps(plan_id)['s7']['error'] == 'The plan has started its 6 background jobs.'
+    assert env.statuses(plan_id)['s8'] == ps.STEP_FAILED
+    assert env.steps(plan_id)['s8']['error'] == 'The plan has started its 7 background jobs.'
 
 
 def test_after_an_hour_a_waiting_plan_polls_every_two_minutes(env: PlanEnv):

@@ -13,19 +13,27 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { PIN_SUBMIT_URL_METADATA_KEY, PROTOTYPE_BASE_CSP, prototypeCspFunctionCode } from './prototype-csp';
+import {
+  PIN_SUBMIT_URL_METADATA_KEY, PROTOTYPE_BASE_CSP, PROTOTYPE_DRAFT_CSP, prototypeCspFunctionCode,
+} from './prototype-csp';
 
 const META_HEADER = `x-amz-meta-${PIN_SUBMIT_URL_METADATA_KEY}`;
 const DOC_ID = 'doc_proto_20260801_abc123';
 const URI = `/prototypes/proj_1/${DOC_ID}.html`;
 const API = 'https://abcde12345.execute-api.us-east-1.amazonaws.com/v1';
 
-/** lambda/shared/prototype_pins.py::pin_form_id, independently. */
-function pinFormId(documentId: string): string {
-  const digest = createHash('sha256').update(`prototype_pin|${documentId}`).digest('hex');
+/** lambda/shared/prototype_pins.py::pin_form_id and (a workspace's, 3h-S7) ::scoped_pin_form_id, independently. */
+function pinFormId(documentId: string, workspaceId?: string): string {
+  const input = workspaceId === undefined ? `prototype_pin|${documentId}` : `prototype_pin|${workspaceId}|${documentId}`;
+  const digest = createHash('sha256').update(input).digest('hex');
   return `pf_${digest.slice(0, 16)}`;
 }
 const SUBMIT_URL = `${API}/feedback-forms/${pinFormId(DOC_ID)}/submit`;
+/** Two workspaces' ids, and a workspace's prototype path and its own form's submit URL. */
+const WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+const WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9';
+const WS_URI = `/ws/${WS_A}/prototypes/proj_1/${DOC_ID}.html`;
+const WS_SUBMIT_URL = `${API}/feedback-forms/${pinFormId(DOC_ID, WS_A)}/submit`;
 
 const ResponseSchema = z.object({ headers: z.record(z.string(), z.object({ value: z.string() })) });
 
@@ -70,6 +78,11 @@ describe('a prototype whose object carries its own pin submit URL', () => {
   it('never forwards the metadata header to the viewer', () => {
     expect(runFunction(URI, { [META_HEADER]: { value: SUBMIT_URL } })).not.toHaveProperty(META_HEADER);
   });
+
+  // 3h-S7: a workspace's prototype, served under /ws/<ws>/prototypes/, whose form id the workspace scopes.
+  it("a workspace's prototype gets a connect-src of exactly its workspace's own form", () => {
+    expect(cspOf(WS_URI, WS_SUBMIT_URL)).toBe(`${PROTOTYPE_BASE_CSP} connect-src ${WS_SUBMIT_URL};`);
+  });
 });
 
 describe('every other response keeps the base CSP, with no connect-src', () => {
@@ -83,6 +96,12 @@ describe('every other response keeps the base CSP, with no connect-src', () => {
     ['a smuggled second source', URI, `${SUBMIT_URL} https://evil.example.com`],
     ['a smuggled directive', URI, `${SUBMIT_URL}; script-src *`],
     ['a path outside /prototypes', `/assets/${DOC_ID}.html`, SUBMIT_URL],
+    ["a workspace's prototype naming the deployment's form", WS_URI, SUBMIT_URL],
+    ["a workspace's prototype naming another workspace's form", WS_URI,
+      `${API}/feedback-forms/${pinFormId(DOC_ID, WS_B)}/submit`],
+    ["the deployment's prototype naming a workspace's form", URI, WS_SUBMIT_URL],
+    ['a workspace path whose id is not one', `/ws/ws_notanid/prototypes/proj_1/${DOC_ID}.html`, WS_SUBMIT_URL],
+    ["a workspace's other folder", `/ws/${WS_A}/library/proj_1/${DOC_ID}.html`, WS_SUBMIT_URL],
   ])('%s', (_label, uri, metadata) => {
     expect(cspOf(uri, metadata)).toBe(PROTOTYPE_BASE_CSP);
   });
@@ -117,6 +136,29 @@ describe('every prototype document gets an opaque origin', () => {
     const csp = cspOf(URI, SUBMIT_URL) ?? '';
     expect(csp.endsWith(`; connect-src ${SUBMIT_URL};`)).toBe(true);
     expect(sandboxTokens(csp)).not.toContain('connect-src');
+  });
+});
+
+describe('a prototype draft gets the narrower draft policy', () => {
+  it('is the base policy with a sandbox of scripts only', () => {
+    expect(PROTOTYPE_DRAFT_CSP).toBe(
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; " +
+      "frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts;",
+    );
+    expect(PROTOTYPE_DRAFT_CSP).toBe(PROTOTYPE_BASE_CSP.replace('sandbox allow-scripts allow-popups;', 'sandbox allow-scripts;'));
+  });
+
+  it('opens no popup, connects nowhere and never shares the app origin', () => {
+    expect(sandboxTokens(PROTOTYPE_DRAFT_CSP)).toStrictEqual(['allow-scripts']);
+    expect(PROTOTYPE_DRAFT_CSP).not.toContain('connect-src');
+    expect(PROTOTYPE_DRAFT_CSP).not.toContain('allow-popups');
+    expect(PROTOTYPE_DRAFT_CSP).not.toContain('allow-same-origin');
+  });
+
+  it('could get no pin exception from the CSP function, which is not on its behaviour either', () => {
+    // A draft key does not match the function's prototype path, so even a misattached
+    // function would answer BASE without a connect-src, never a pin exception.
+    expect(cspOf('/prototypes/proj_1/drafts/job_0123456789abcdef.html', SUBMIT_URL)).toBe(PROTOTYPE_BASE_CSP);
   });
 });
 

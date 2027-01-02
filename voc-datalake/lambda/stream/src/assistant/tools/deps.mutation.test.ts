@@ -18,15 +18,23 @@ const h = vi.hoisted(() => ({
   send: vi.fn(),
   avatar: vi.fn(),
   invoker: vi.fn(),
+  runRow: vi.fn(),
+  recentRuns: vi.fn(),
+  appStore: vi.fn(),
+  lookup: vi.fn(),
 }));
 
 vi.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class FakeDynamoDBClient {} }));
 vi.mock('@aws-sdk/lib-dynamodb', () => ({ DynamoDBDocumentClient: { from: h.from } }));
-vi.mock('../../bedrock/converse-stream.js', () => ({ getBedrockClient: () => ({ send: h.send }) }));
+// A Converse call goes through the metered send (its bedrock_usage line, lib/usage-meter.ts).
+vi.mock('../../bedrock/converse-stream.js', () => ({ meteredConverse: (command: unknown) => h.send(command) }));
 vi.mock('../../context/avatar-url.js', () => ({ resolveAvatarUrl: h.avatar }));
 vi.mock('../../tools/search-feedback.js', () => ({ executeSearchFeedback: h.search }));
 vi.mock('../../tools/web-search.js', () => ({ executeWebSearch: h.web }));
 vi.mock('./internal-api.js', () => ({ getInternalApiInvoker: () => h.invoker }));
+vi.mock('../../tools/source-runs.js', () => ({ readSourceRun: h.runRow, readRecentSourceRuns: h.recentRuns }));
+vi.mock('../../tools/app-store-search.js', () => ({ searchAppStore: h.appStore }));
+vi.mock('../../tools/store-app-lookup.js', () => ({ lookupStoreApp: h.lookup }));
 
 /** A fresh copy of the module, so each case starts with nothing cached. */
 async function freshDeps() {
@@ -39,10 +47,12 @@ beforeEach(() => {
   h.from.mockReset().mockReturnValue(h.documentClient);
   vi.stubEnv('FEEDBACK_TABLE', 'voc-feedback');
   vi.stubEnv('BEDROCK_MODEL_ID', 'global.anthropic.claude-sonnet-5');
+  vi.stubEnv('AGGREGATES_TABLE', 'voc-aggregates');
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 
 describe('getDefaultToolDeps', () => {
@@ -88,5 +98,47 @@ describe('getDefaultToolDeps', () => {
     expect(h.web).toHaveBeenCalledWith({ query: 'pricing' });
     await expect(deps.converse(command)).resolves.toBe(answer);
     expect(h.send).toHaveBeenCalledWith(command);
+  });
+
+  it('reads source runs from the configured aggregates table with the document client', async () => {
+    h.runRow.mockResolvedValueOnce({ sk: 'run_1' });
+    h.recentRuns.mockResolvedValueOnce([{ sk: 'run_2' }]);
+    const deps = (await freshDeps())();
+    await expect(deps.readSourceRun('s3_import', 'run_1', 'ws_1')).resolves.toStrictEqual({ sk: 'run_1' });
+    await expect(deps.readRecentSourceRuns('s3_import', 3, 'ws_1')).resolves.toStrictEqual([{ sk: 'run_2' }]);
+    expect([h.runRow.mock.calls, h.recentRuns.mock.calls]).toStrictEqual([
+      [[h.documentClient, 'voc-aggregates', 's3_import', 'run_1', 'ws_1']],
+      [[h.documentClient, 'voc-aggregates', 's3_import', 3, 'ws_1']],
+    ]);
+  });
+
+  it('searches the App Store with the term and country it is given', async () => {
+    const apps = [{ id: '123', name: 'Example Air', developer: 'Example Air Ltd', url: 'https://apps.apple.com/app/id123' }];
+    h.appStore.mockResolvedValueOnce(apps);
+    const deps = (await freshDeps())();
+    await expect(deps.searchAppStore('example air', 'us')).resolves.toBe(apps);
+    expect(h.appStore).toHaveBeenCalledWith('example air', 'us');
+  });
+
+  it('passes the store-app lookup through', async () => {
+    const deps = (await freshDeps())();
+    expect(deps.lookupStoreApp).toBe(h.lookup);
+  });
+
+  it('tells the time from the wall clock', async () => {
+    const midnight = Date.UTC(2026, 0, 1);
+    const deps = (await freshDeps())();
+    vi.useFakeTimers({ now: midnight });
+    expect(deps.nowMs()).toBe(midnight);
+  });
+
+  it('sleeps on one timer that resolves once its time has passed', async () => {
+    const deps = (await freshDeps())();
+    vi.useFakeTimers();
+    const slept = deps.sleep(500);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(slept).resolves.toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

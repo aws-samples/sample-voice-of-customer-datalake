@@ -32,9 +32,11 @@ import FeedbackDimensionChips from '../FeedbackDimensions/FeedbackDimensionChips
 import DimensionsEditControl from '../FeedbackDimensions/DimensionsEditControl'
 import clsx from 'clsx'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { useReviewCategory } from '../../hooks/useReviewCategory'
 import type { DisplayLabels } from '../../hooks/useDisplayLabels'
 import { ignoreRejection } from '../../lib/rejections'
 import { httpHref } from '../../utils/httpHref'
+import { Tooltip } from '../Tooltip/Tooltip'
 
 interface FeedbackCardProps {
   feedback: FeedbackItem
@@ -72,12 +74,11 @@ function CompactCard({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
             )}
             <ReviewSentimentBadge sentiment={feedback.sentiment_label} score={feedback.sentiment_score} />
             <UsefulnessBadge band={feedback.usefulness} />
-            <span
-              className="text-xs text-muted"
-              title={t('feedbackCard.reviewDateHint')}
-            >
-              {formatDate(feedback.source_created_at, i18n.language, 'N/A')}
-            </span>
+            <Tooltip kind="description" content={t('feedbackCard.reviewDateHint')}>
+              <span className="text-xs text-muted">
+                {formatDate(feedback.source_created_at, i18n.language, 'N/A')}
+              </span>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -171,9 +172,13 @@ function LabelBadge({ children }: Readonly<{ children: ReactNode }>) {
  */
 function CardTags({ feedback }: Readonly<{ feedback: FeedbackItem }>) {
   const labels = useDisplayLabels()
+  const category = useReviewCategory()(feedback)
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-3">
-      <span className="badge badge-accent">{labels.category(feedback.category)}</span>
+      {/* (8.00.00) a review stored on a Bedrock outage reads "Not analysed yet", never "Other" */}
+      <Tooltip kind="description" content={category.hint}>
+        <span className={category.pending ? 'badge badge-muted' : 'badge badge-accent'}>{category.label}</span>
+      </Tooltip>
       <ManualCategoryBadge feedback={feedback} />
       {feedback.subcategory && <LabelBadge>{labels.subcategory(feedback.subcategory, feedback.category)}</LabelBadge>}
       {knownJourneyStage(feedback.journey_stage) === undefined ? null : <LabelBadge>{labels.plain(feedback.journey_stage)}</LabelBadge>}
@@ -190,16 +195,17 @@ function CopyTextButton({ text, onCopy }: Readonly<{ text: string; onCopy: (text
   const { t } = useTranslation('components')
   const [copied, markCopied] = useCopiedFlag()
   return (
-    <button
-      type="button"
-      onClick={() => { onCopy(text); markCopied() }}
-      className={clsx('icon-btn gap-1', copied && 'text-ok')}
-      aria-label={t('feedbackCard.copyText')}
-      title={t('feedbackCard.copyText')}
-    >
-      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      <span role="status" className={copied ? 'text-xs' : 'sr-only'}>{copied ? t('feedbackCard.copied') : ''}</span>
-    </button>
+    <Tooltip kind="label" content={t('feedbackCard.copyText')}>
+      <button
+        type="button"
+        onClick={() => { onCopy(text); markCopied() }}
+        className={clsx('icon-btn gap-1', copied && 'text-ok')}
+        aria-label={t('feedbackCard.copyText')}
+      >
+        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+        <span role="status" className={copied ? 'text-xs' : 'sr-only'}>{copied ? t('feedbackCard.copied') : ''}</span>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -213,15 +219,31 @@ function CardFooter({ feedback, onCopy }: Readonly<CardFooterProps>) {
   const sourceHref = httpHref(feedback.source_url)
   return (
     <div className="flex flex-wrap items-center justify-between pt-3 border-t border-border gap-2">
-      <span
-        className="text-xs font-mono text-muted min-w-0 break-words"
-        title={t('feedbackCard.reviewDateHint')}
-      >
-        {formatDate(feedback.source_created_at, i18n.language, 'N/A')}
-        <span className="hidden sm:inline"> {formatTime(feedback.source_created_at, i18n.language, 'N/A')}</span>
+      {/* The original review's link sits with the date it was written, at the start: the actions at the end hold two
+          (docs/kiro-design-system.md rule 10). */}
+      <span className="flex min-w-0 items-center gap-1">
+        <Tooltip kind="description" content={t('feedbackCard.reviewDateHint')}>
+          <span className="text-xs font-mono text-muted min-w-0 break-words">
+            {formatDate(feedback.source_created_at, i18n.language, 'N/A')}
+            <span className="hidden sm:inline"> {formatTime(feedback.source_created_at, i18n.language, 'N/A')}</span>
+          </span>
+        </Tooltip>
+        {sourceHref && (
+          <Tooltip kind="label" content={t('feedbackCard.openOriginal')}>
+            <a
+              href={sourceHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="icon-btn"
+              aria-label={t('feedbackCard.openOriginal')}
+            >
+              <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          </Tooltip>
+        )}
       </span>
 
-      {/* Wraps (and may shrink) so "Details" + the two icon buttons never push
+      {/* Wraps (and may shrink) so "Details" + the copy button never push
           the card past its column at 390 px / 200 % text. */}
       <div data-testid="feedback-card-actions" className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
         <ReviewLink
@@ -231,18 +253,6 @@ function CardFooter({ feedback, onCopy }: Readonly<CardFooterProps>) {
           <MessageCircle size={14} aria-hidden="true" />
           {t('feedbackCard.details')}
         </ReviewLink>
-        {sourceHref && (
-          <a
-            href={sourceHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="icon-btn"
-            aria-label={t('feedbackCard.openOriginal')}
-            title={t('feedbackCard.openOriginal')}
-          >
-            <ExternalLink size={14} aria-hidden="true" />
-          </a>
-        )}
         <CopyTextButton text={cleanReviewText(feedback.original_text)} onCopy={onCopy} />
       </div>
     </div>

@@ -1,112 +1,30 @@
 /**
- * @fileoverview The SPA approval boundary of the user-administration write
- * tools — `create_user`, `create_users`, `update_user`, `set_user_access` — and the pure
- * builders their cards and executors share, so the card shows exactly what is
- * saved.
+ * @fileoverview The SPA side of the user-administration write tools — `create_user`, `create_users`,
+ * `update_user`, `set_user_access` — and the pure builders their cards and executors share, so the card shows
+ * exactly what is saved.
  *
- * Limits and patterns mirror the routes (`lambda/api/users_handler.py`,
- * `lambda/shared/category_access.py`, `category_config.py`, the source-profile
- * id rule) and are IDENTICAL to the stream Lambda's
- * (`lambda/stream/src/assistant/tools/client/user-schemas.ts`):
- * `userSchemas.lockstep.test.ts` compares both. The routes re-validate
- * everything (configured category names and source ids included).
+ * The argument schemas, limits and patterns are the stream Lambda's own
+ * (`@stream/assistant/tools/client/user-schemas`; the registry parses each card with them), which mirror the routes
+ * (`lambda/api/users_handler.py`, `lambda/shared/category_access.py`, `category_config.py`, the source-profile id
+ * rule): `userSchemas.lockstep.test.ts` holds them to the Python. The routes re-validate everything (configured
+ * category names and source ids included).
  *
  * @module assistant/approvals/userSchemas
  */
 import { z } from 'zod'
+import { ACCESS_WILDCARD } from '@stream/assistant/tools/client/user-schemas'
+import type {
+  USER_ROLES, createUserArgsSchema, createUsersArgsSchema, setUserAccessArgsSchema, updateUserArgsSchema,
+} from '@stream/assistant/tools/client/user-schemas'
 import type { CategoryScope, SourceGrant, UserCategoryGrant } from '../../api/categoryAccessApi'
-import { SOURCE_ID_RE } from '../../api/sourceProfilesApi'
 
-export const SPA_USER_LIMITS = {
-  maxEmailLength: 254,
-  maxNameLength: 100,
-  maxUsernameLength: 128,
-  maxCategories: 50,
-  maxCategoryNameLength: 64,
-  maxSources: 50,
-  maxSourceIdLength: 48,
-  maxUsersPerCard: 25,
-} as const
-
-export const USER_ROLES = ['admins', 'users'] as const
 export type UserRole = (typeof USER_ROLES)[number]
-/** Cognito usernames here are UUIDs; the email alias is accepted too. */
-export const USERNAME_PATTERN = /^[A-Za-z0-9@._+-]{1,128}$/
-export const CATEGORY_NAME_PATTERN = /^[^\s#]{1,64}$/
-export const ACCESS_WILDCARD = '*'
 
-const WHITESPACE = /\s/
-
-/** Why `value` is not an address the route would accept, else null. */
-function emailProblem(value: string): string | null {
-  const at = value.indexOf('@')
-  if (at <= 0 || at !== value.lastIndexOf('@') || at === value.length - 1) return 'must have exactly one "@" with text on both sides'
-  if (WHITESPACE.test(value)) return 'must not contain whitespace'
-  return null
-}
-
-/**
- * Why `values` is not a valid grant list, else null: no repeats, and EITHER
- * exactly `['*']` OR names that all match `pattern` (the wildcard never mixed in).
- */
-function grantListProblem(values: readonly string[], pattern: RegExp, what: string): string | null {
-  if (new Set(values).size !== values.length) return `${what} must not repeat`
-  if (values.includes(ACCESS_WILDCARD)) return values.length === 1 ? null : `"${ACCESS_WILDCARD}" cannot be combined with other ${what}`
-  const invalid = values.find((value) => !pattern.test(value))
-  return invalid === undefined ? null : `"${invalid}" is not a valid entry for ${what}`
-}
-
-const emailArg = z.string().trim().min(3).max(SPA_USER_LIMITS.maxEmailLength).check((ctx) => {
-  const problem = emailProblem(ctx.value)
-  if (problem !== null) ctx.issues.push({ code: 'custom', message: `email ${problem}`, input: ctx.value })
-})
-const nameArg = z.string().trim().min(1).max(SPA_USER_LIMITS.maxNameLength)
-const roleArg = z.enum(USER_ROLES)
-const usernameArg = z.string().trim().regex(USERNAME_PATTERN, 'must be a Cognito username (letters, digits, "@", ".", "_", "+" or "-")')
-
-function grantList(max: number, pattern: RegExp, what: string) {
-  return z.array(z.string().trim()).max(max).check((ctx) => {
-    const problem = grantListProblem(ctx.value, pattern, what)
-    if (problem !== null) ctx.issues.push({ code: 'custom', message: problem, input: ctx.value })
-  })
-}
-
-export const createUserArgs = z.strictObject({
-  email: emailArg,
-  role: roleArg,
-  given_name: nameArg.optional(),
-  family_name: nameArg.optional(),
-})
-
-/** `create_users`: up to 25 `create_user` rows, each email once (compared case-insensitively). */
-export const createUsersArgs = z.strictObject({
-  users: z.array(createUserArgs).min(1).max(SPA_USER_LIMITS.maxUsersPerCard).refine(
-    (users) => new Set(users.map((user) => user.email.toLowerCase())).size === users.length,
-    { error: 'each email may appear only once' },
-  ),
-})
-
-export const updateUserArgs = z.strictObject({
-  username: usernameArg,
-  updates: z.strictObject({
-    given_name: nameArg.optional(),
-    family_name: nameArg.optional(),
-    role: roleArg.optional(),
-    enabled: z.boolean().optional(),
-  }).refine((u) => Object.keys(u).length > 0, { error: 'updates must change at least one field' }),
-})
-
-export const setUserAccessArgs = z.strictObject({
-  username: usernameArg,
-  categories: grantList(SPA_USER_LIMITS.maxCategories, CATEGORY_NAME_PATTERN, 'category names').min(1),
-  sources: grantList(SPA_USER_LIMITS.maxSources, SOURCE_ID_RE, 'source ids').nullish(),
-})
-
-export type CreateUserArgs = z.infer<typeof createUserArgs>
-export type CreateUsersArgs = z.infer<typeof createUsersArgs>
-export type UpdateUserArgs = z.infer<typeof updateUserArgs>
+export type CreateUserArgs = z.infer<typeof createUserArgsSchema>
+export type CreateUsersArgs = z.infer<typeof createUsersArgsSchema>
+export type UpdateUserArgs = z.infer<typeof updateUserArgsSchema>
 export type UserUpdates = UpdateUserArgs['updates']
-export type SetUserAccessArgs = z.infer<typeof setUserAccessArgs>
+export type SetUserAccessArgs = z.infer<typeof setUserAccessArgsSchema>
 
 // ── The stored user, as the cards and executors read it ─────────────────────
 

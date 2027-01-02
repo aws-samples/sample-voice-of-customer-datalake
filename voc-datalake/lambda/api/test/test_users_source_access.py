@@ -64,7 +64,7 @@ def test_an_invalid_grant_is_400(api_gateway_event, lambda_context, sources, mes
 
 @pytest.mark.usefixtures('cognito')
 def test_omitting_sources_keeps_the_stored_grant(api_gateway_event, lambda_context):
-    table = _wired({**access_key('sub-alice'), 'categories': ['*'], 'sources': ['sales_csv']})
+    table = _wired({**access_key('sub-alice', workspace=None), 'categories': ['*'], 'sources': ['sales_csv']})
     status, decoded = _put(api_gateway_event, lambda_context, table, {'categories': ['billing']})
     assert (status, decoded['sources']) == (200, ['sales_csv'])
     assert table.put_item.call_args.kwargs['Item']['sources'] == ['sales_csv']
@@ -75,7 +75,7 @@ def test_omitting_sources_keeps_the_stored_grant(api_gateway_event, lambda_conte
     # omitted without a stored grant: stays the default
     ((), {'categories': ['billing']}),
     # null clears a stored list back to the default rule
-    (({**access_key('sub-alice'), 'categories': ['*'], 'sources': ['support_tickets']},),
+    (({**access_key('sub-alice', workspace=None), 'categories': ['*'], 'sources': ['support_tickets']},),
      {'categories': ['*'], 'sources': None}),
 ])
 def test_the_default_rule_stores_no_sources(api_gateway_event, lambda_context, stored, body):
@@ -95,5 +95,5 @@ def test_a_corrupt_profiles_row_is_a_500(api_gateway_event, lambda_context):
 
 @pytest.mark.usefixtures('cognito')
 def test_get_without_a_stored_grant_returns_null_sources(api_gateway_event, lambda_context):
-    status, decoded = _get(api_gateway_event, lambda_context, _wired({**access_key('sub-alice'), 'categories': ['billing']}))
+    status, decoded = _get(api_gateway_event, lambda_context, _wired({**access_key('sub-alice', workspace=None), 'categories': ['billing']}))
     assert (status, decoded['sources']) == (200, None)

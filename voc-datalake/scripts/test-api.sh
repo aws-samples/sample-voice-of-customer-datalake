@@ -6,6 +6,8 @@
 #
 # Environment:
 #   VOC_TEST_USER / VOC_TEST_PASS - Cognito test creds (user default: deployment-test; the password is required)
+#                                   Sign-in is SRP (frontend/scripts/cognito-id-token.mjs, needs `npm install` in
+#                                   frontend/): the web client refuses the plain-password USER_PASSWORD_AUTH flow.
 #   RUN_SYNTHETIC=1               - also fire a synthetic_reviews generation run (SIDE EFFECTS:
 #                                   writes synthetic feedback + incurs Bedrock cost). Off by default.
 #
@@ -35,8 +37,13 @@ CLIENT_ID=$(aws cloudformation describe-stacks \
   --query 'Stacks[0].Outputs[?OutputKey==`UserPoolClientId`].OutputValue' \
   --output text 2>/dev/null)
 
-if [ -z "$CLIENT_ID" ] || [ "$CLIENT_ID" = "None" ]; then
-  echo "❌ Could not find Cognito Client ID. Is VocCoreStack deployed?"
+USER_POOL_ID=$(aws cloudformation describe-stacks \
+  --stack-name VocCoreStack \
+  --query 'Stacks[0].Outputs[?OutputKey==`UserPoolId`].OutputValue' \
+  --output text 2>/dev/null)
+
+if [ -z "$CLIENT_ID" ] || [ "$CLIENT_ID" = "None" ] || [ -z "$USER_POOL_ID" ] || [ "$USER_POOL_ID" = "None" ]; then
+  echo "❌ Could not find the Cognito user pool or client ID. Is VocCoreStack deployed?"
   echo "   You can also pass API_URL and STREAM_URL as arguments."
   exit 1
 fi
@@ -83,21 +90,18 @@ echo "Stream URL:   $STREAM_URL"
 echo "Cognito Client ID: $CLIENT_ID"
 echo "Run synthetic generation: $([ "$RUN_SYNTHETIC" = "1" ] && echo yes || echo 'no (pass --run-synthetic to enable)')"
 
-echo -n "Authenticating... "
-# Use single quotes around auth-parameters to prevent bash ! expansion
-AUTH_JSON=$(aws cognito-idp initiate-auth \
-  --client-id "$CLIENT_ID" \
-  --auth-flow USER_PASSWORD_AUTH \
-  --auth-parameters 'USERNAME='"$DEPLOY_USER"',PASSWORD='"$DEPLOY_PASS"'' \
-  --no-cli-pager 2>&1)
-
-if echo "$AUTH_JSON" | grep -q "IdToken"; then
-  TOKEN=$(echo "$AUTH_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin)['AuthenticationResult']['IdToken'])")
+echo -n "Authenticating (SRP)... "
+# SRP: the password stays in this machine's node process (read from VOC_TEST_PASS, never on a command line); Cognito
+# gets only SRP values. The web client allows no plain-password flow (lib/stacks/core-auth.ts).
+SRP_SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/frontend/scripts/cognito-id-token.mjs"
+if TOKEN=$(VOC_TEST_PASS="$DEPLOY_PASS" node "$SRP_SCRIPT" "$USER_POOL_ID" "$CLIENT_ID" "$DEPLOY_USER"); then
   AUTH="Bearer $TOKEN"
   echo -e "${GREEN}OK${NC}"
 else
   echo -e "${RED}FAILED${NC}"
-  echo "  Ensure test user exists: aws cognito-idp admin-create-user --user-pool-id <pool-id> --username $DEPLOY_USER"
+  echo "  Ensure the test user exists and has a permanent password (sign in once in the web app), and that"
+  echo "  frontend/ has its dependencies (cd frontend && npm install):"
+  echo "  aws cognito-idp admin-create-user --user-pool-id $USER_POOL_ID --username $DEPLOY_USER"
   exit 1
 fi
 
@@ -209,14 +213,36 @@ print(items[0].get('id','') if items else '')" 2>/dev/null || echo "")
     echo -e "  ${YELLOW}⚠️  No feedback forms configured, skipping public per-form endpoints${NC}"
   fi
 
+  test_chat_stream
+}
+
+# The assistant stream: one minimal AG-UI RunAgentInput (lambda/stream/src/assistant/runtime/input.ts). The stream
+# sends its SSE headers first, so a refused or failed run is still HTTP 200 with a RUN_ERROR event: the check passes
+# only on 200, a RUN_FINISHED event and no RUN_ERROR. The run spends one model call and is saved to the test user's
+# conversations (a new thread per run, so no saved revision is in the way).
+test_chat_stream() {
   echo -e "\n${BLUE}Chat Stream API (${STREAM_URL}/chat/stream)${NC}"
   printf "  POST %-48s " "/chat/stream"
-  # Streaming (SSE) response — assert on HTTP status; curl consumes the full stream.
-  sc=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
-    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d '{"message":"hello"}' "${STREAM_URL}/chat/stream")
-  if [ "$sc" = "200" ]; then echo -e "${GREEN}$sc${NC}"; PASS=$((PASS+1))
-  else echo -e "${RED}$sc${NC}"; FAIL=$((FAIL+1)); fi
+  local stamp thread body out sc events
+  stamp="$(date +%s)"
+  thread="test-api-${stamp}"
+  body="{\"threadId\":\"${thread}\",\"runId\":\"run-${stamp}\",\"messages\":[{\"id\":\"m1\",\"role\":\"user\",\"content\":\"hello\"}],\"tools\":[],\"context\":[],\"forwardedProps\":{\"page\":{\"kind\":\"chat\",\"path\":\"/chat\"}}}"
+  out=$(curl -s -N --max-time 300 -w '\n%{http_code}' -X POST \
+    -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "Accept: text/event-stream" \
+    -d "$body" "${STREAM_URL}/chat/stream" || true)
+  sc="${out##*$'\n'}"
+  events="${out%$'\n'*}"
+  if [ "$sc" != "200" ]; then
+    echo -e "${RED}$sc${NC}"; FAIL=$((FAIL+1))
+  elif echo "$events" | grep -q '"type":"RUN_ERROR"'; then
+    echo -e "${RED}RUN_ERROR${NC}"
+    echo "    $(echo "$events" | grep '"type":"RUN_ERROR"' | head -1 | cut -c1-300)"
+    FAIL=$((FAIL+1))
+  elif ! echo "$events" | grep -q '"type":"RUN_FINISHED"'; then
+    echo -e "${RED}no RUN_FINISHED${NC}"; FAIL=$((FAIL+1))
+  else
+    echo -e "${GREEN}$sc RUN_FINISHED${NC}"; PASS=$((PASS+1))
+  fi
 }
 
 run_synthetic_test() {

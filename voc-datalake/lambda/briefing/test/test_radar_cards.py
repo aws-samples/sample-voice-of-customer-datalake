@@ -2,7 +2,7 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
 from decimal import Decimal
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -83,7 +83,7 @@ class TestReleases:
         assert card.urls == ('https://rival.com/blog/offline',)
 
     def test_a_release_already_in_the_previous_brief_is_not_new(self, world, radar):
-        key = store.org_key(store.scope_hash(UNRESTRICTED), _day(1))
+        key = store.org_key(store.scope_hash(UNRESTRICTED), _day(1), workspace=None)
         world.tables.aggregates.put_item(Item={**key, 'generated_at': (NOW - timedelta(hours=20)).isoformat()})
         _release(radar, 'Old news', day=_day(3), first_seen=(NOW - timedelta(hours=30)).isoformat())
         _release(radar, 'Fresh', day=_day(0), first_seen=(NOW - timedelta(hours=2)).isoformat())
@@ -143,9 +143,20 @@ class TestBeatsUs:
         _beats_us(world, radar, 'billing')
         assert radar_cards.beats_us_cards(_ctx(world, radar, SHIPPING_ONLY)) == []
 
-    def test_no_us_side_when_the_source_grant_list_hides_our_sources(self, world, radar):
+    def test_a_source_grant_list_compares_only_the_sources_it_may_see(self, world, radar):
+        """G226 (8.00.00): "us" is the visible sources' per-source counters, not the counters of every source."""
         _beats_us(world, radar)
-        assert radar_cards.beats_us_cards(_ctx(world, radar, ONLY_WEB)) == []
+        for ago in range(5):
+            world.counter('METRIC#daily_source_category_sentiment#webscraper#shipping#positive', _day(ago), 1)
+            world.counter('METRIC#daily_source_category_sentiment#webscraper#shipping#negative', _day(ago), 3)
+        with patch.object(radar_cards, 'visible_own_sources', return_value=('webscraper',)):
+            [card] = radar_cards.beats_us_cards(_ctx(world, radar, ONLY_WEB))
+        assert card.facts['comparison'][0]['our_reviews'] == 20
+
+    def test_no_card_when_the_reader_may_see_none_of_our_sources(self, world, radar):
+        _beats_us(world, radar)
+        with patch.object(radar_cards, 'visible_own_sources', return_value=()):
+            assert radar_cards.beats_us_cards(_ctx(world, radar, ONLY_WEB)) == []
 
 
 class TestProvider:
@@ -175,13 +186,13 @@ class TestProvider:
 def test_effective_brands_merge_the_stored_list_with_the_legacy_profiles(world, radar):
     radar.put_item(Item={'pk': 'SETTINGS#radar', 'sk': 'brands',
                          'brands': [{'label': 'Globex', 'domains': ['globex.com']}, {'label': 'Rival', 'domains': []}]})
-    brands = radar_cards.effective_brands(world.tables.aggregates, radar)
+    brands = radar_cards.effective_brands(world.tables.aggregates, radar, None)
     assert [(b.key, b.origin, b.sources) for b in brands] == [('globex', 'list', ()), ('rival', 'list', ('radar_rival',))]
 
 
 def test_a_malformed_stored_list_leaves_only_the_legacy_brands(world, radar):
     radar.put_item(Item={'pk': 'SETTINGS#radar', 'sk': 'brands', 'brands': 'nope'})
-    assert [b.key for b in radar_cards.effective_brands(world.tables.aggregates, radar)] == ['rival']
+    assert [b.key for b in radar_cards.effective_brands(world.tables.aggregates, radar, None)] == ['rival']
 
 
 def test_safe_urls_keep_only_web_links():
@@ -192,7 +203,7 @@ def test_safe_urls_keep_only_web_links():
 def test_the_org_layer_stores_the_radar_cards_with_their_urls(world, radar, monkeypatch):
     monkeypatch.setattr('briefing.build.write_org', _code_words)
     _release(radar, 'Offline mode', day=_day(1), first_seen=(NOW - timedelta(hours=5)).isoformat())
-    org = org_layer(replace(world.tables, radar=radar), UNRESTRICTED, NOW, 'marker')
+    org = org_layer(replace(world.tables, radar=radar), UNRESTRICTED, NOW, 'marker', workspace=None)
     [card] = [c for c in org.cards if c.kind == 'radar_release']
     assert card.urls == ('https://rival.com/blog/x',)
     assert isinstance(card.facts['new_releases'], int | Decimal)
@@ -221,9 +232,9 @@ def test_a_real_build_reads_radar_inside_the_worker_roles_grants(world, radar, m
     monkeypatch.setattr(handler, 'tables', lambda: replace(world.tables, radar=radar))
     _release(radar, 'Offline mode', day=_day(1), first_seen=(NOW - timedelta(hours=5)).isoformat())
     _beats_us(world, radar)
-    record = {'eventSource': 'aws:sqs', 'messageId': 'm1', 'body': build_message('sub-ana', 'ana', 'refresh')}
+    record = {'eventSource': 'aws:sqs', 'messageId': 'm1', 'body': build_message('sub-ana', 'ana', 'refresh', workspace=None)}
     assert handler.lambda_handler({'Records': [record]}, MagicMock()) == {'batchItemFailures': []}
-    brief = store.latest_brief(world.tables.aggregates, 'sub-ana')
+    brief = store.latest_brief(world.tables.aggregates, 'sub-ana', workspace=None)
     assert brief is not None
     kinds = [c['kind'] for c in brief['cards']]
     assert [k for k in kinds if k.startswith('radar_')] == ['radar_release', 'radar_beats_us']

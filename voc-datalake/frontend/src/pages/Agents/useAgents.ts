@@ -6,9 +6,9 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentsApi, agentsKeys, isActiveRun } from '../../api/agentsApi'
-import { mergeEvents } from '../../components/WorkflowEditor/runState'
+import { mergeBySeq } from '../../api/seqPages'
 import { useConfigStore } from '../../store/configStore'
-import type { Agent, AgentForm, AgentRun, RunEvent } from '../../api/agentsApi'
+import type { Agent, AgentForm, AgentRun, RunEvent, RunNowBody } from '../../api/agentsApi'
 import type { RunDecisionKind } from '../../api/agentRunDecision'
 
 /** Run list / run detail refresh while something is in flight. */
@@ -19,7 +19,7 @@ function useEnabled(): boolean {
 }
 
 /** The list refreshes this often while an agent's last run is still queued or running. */
-export const LIST_POLL_MS = 15_000
+const LIST_POLL_MS = 15_000
 
 /** The agents list; polled while a card shows a live run, so its status badge moves on its own. */
 export function useAgentList() {
@@ -47,18 +47,26 @@ export function useAgentMutations(agentId: string) {
     queryClient.setQueryData(agentsKeys.detail(agentId), agent)
     void queryClient.invalidateQueries({ queryKey: agentsKeys.list() })
   }
+  // A run started or decided: its list, the agent's stats and the Automations list (its Last run cell) move.
+  const runsMoved = () => {
+    void queryClient.invalidateQueries({ queryKey: agentsKeys.runs(agentId) })
+    void queryClient.invalidateQueries({ queryKey: agentsKeys.detail(agentId) })
+    void queryClient.invalidateQueries({ queryKey: agentsKeys.list() })
+  }
   const update = useMutation({ mutationFn: (fields: Partial<AgentForm>) => agentsApi.update(agentId, fields), onSuccess: settle })
   const setEnabled = useMutation({
     mutationFn: (enabled: boolean) => (enabled ? agentsApi.enable(agentId) : agentsApi.disable(agentId)),
     onSuccess: settle,
   })
+  // (7.52.00: an automation that is on, paused or resumed; the server audits who and when)
+  const setPaused = useMutation({
+    mutationFn: (paused: boolean) => (paused ? agentsApi.pause(agentId) : agentsApi.resume(agentId)),
+    onSuccess: settle,
+  })
   const archive = useMutation({ mutationFn: () => agentsApi.archive(agentId), onSuccess: settle })
   const runNow = useMutation({
-    mutationFn: () => agentsApi.run(agentId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.runs(agentId) })
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.detail(agentId) })
-    },
+    mutationFn: (body?: RunNowBody) => agentsApi.run(agentId, body),
+    onSuccess: runsMoved,
   })
   /** A run changed: store it and refresh the run list. */
   const settleRun = (run: AgentRun) => {
@@ -72,12 +80,11 @@ export function useAgentMutations(agentId: string) {
     mutationFn: ({ runId, decision, note }: Readonly<{ runId: string; decision: RunDecisionKind; note?: string }>) =>
       agentsApi.decideRun(agentId, runId, decision, note),
     onSuccess: (run) => {
-      settleRun(run)
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.detail(agentId) })
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.list() })
+      queryClient.setQueryData(agentsKeys.run(agentId, run.run_id), run)
+      runsMoved()
     },
   })
-  return { update, setEnabled, archive, runNow, cancelRun, decideRun }
+  return { update, setEnabled, setPaused, archive, runNow, cancelRun, decideRun }
 }
 
 export function useCreateAgent() {
@@ -124,7 +131,7 @@ export function useRunEvents(agentId: string, run: AgentRun | undefined): RunEve
     queryFn: async (): Promise<{ events: RunEvent[]; after: number }> => {
       const known = queryClient.getQueryData<{ events: RunEvent[]; after: number }>(queryKey) ?? { events: [], after: 0 }
       const page = await agentsApi.listEvents(agentId, runId, known.after)
-      return { events: mergeEvents(known.events, page.items), after: Math.max(known.after, page.nextAfter) }
+      return { events: mergeBySeq(known.events, page.items), after: Math.max(known.after, page.nextAfter) }
     },
     enabled: runId !== '',
     refetchInterval: active ? RUN_POLL_MS : false,

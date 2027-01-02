@@ -10,6 +10,9 @@
  * 3. The API refuses a real upload that changes stored rows without `apply_updates` (409), and
  *    `GET /feedback` holds the corrected text once and the typo nowhere.
  *
+ * 4. (7.183.00) The same file again, under its own dataset name: the answer's `links_queued` is its two rows with an
+ *    id (their items link the file, so an erasure lists it), and the newest import run's detail says so.
+ *
  * MOCK ONLY: on a deployment it would write feedback, which has no delete route.
  *
  * Mock run (from voc-datalake/frontend/e2e, mock + vite on your own ports):
@@ -115,6 +118,24 @@ test.describe('csv dataset update', () => {
       const texts = listedTexts(listed.body)
       expect(texts.filter((text) => text === FIXED), 'the corrected row, once').toHaveLength(1)
       expect(texts.some((text) => text.includes(TYPO)), 'the typo is gone').toBe(false)
+    })
+  })
+
+  test('the same file again links its unchanged rows to it, in the answer and the history', async ({ page }, testInfo) => {
+    const role = roleOf(testInfo)
+    // (its own dataset, so it runs on its own: two rows with an id, one without)
+    const dataset = `${DATASET} links`
+    await assertStep(page, role, 'csv-dataset-links', async () => {
+      const first = await apiCall(role, 'POST', '/scrapers/manual/csv-upload', { csv_text: FIRST, dataset_name: dataset })
+      expect(first.status).toBe(200)
+      const again = await apiCall(role, 'POST', '/scrapers/manual/csv-upload', { csv_text: FIRST, dataset_name: dataset })
+      expect(isRecord(again.body) ? again.body['links_queued'] : undefined, 'both rows with an id').toBe(2)
+      await page.goto(site('/scrapers'), { waitUntil: 'domcontentloaded' })
+      await settle(page, 500)
+      await page.getByRole('table', { name: 'Import history' }).getByRole('row').nth(1).getByRole('button').first().click()
+      const detail = page.getByRole('region', { name: 'Import details' })
+      await expect(detail.getByText('Unchanged rows queued to link to this file')).toBeVisible()
+      await expect(detail.getByText('Unchanged rows queued to link to this file').locator('xpath=following-sibling::dd[1]')).toHaveText('2')
     })
   })
 })

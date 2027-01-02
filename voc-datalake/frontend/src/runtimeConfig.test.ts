@@ -168,6 +168,48 @@ describe('isWebSearchAvailable', () => {
     expect(config.apiEndpoint).toBe('http://localhost:3001')
     expect(isWebSearchAvailable()).toBe(true)
   })
+
+  it.each([
+    ['engineering', 'isEngineeringAvailable', 'VITE_ENABLE_ENGINEERING'],
+    ['workspaceDelete', 'isWorkspaceDeleteAvailable', 'VITE_ENABLE_WORKSPACE_DELETE'],
+    ['voice', 'isVoiceAvailable', 'VITE_ENABLE_VOICE'],
+    ['projectsPerWorkspace', 'isProjectsPerWorkspace', 'VITE_PROJECTS_PER_WORKSPACE'],
+  ] as const)('reads features.%s only as true (%s), and %s on the mock-only path', async (flag, reader, envName) => {
+    const answers = []
+    for (const features of [{ [flag]: true }, { [flag]: false }, undefined]) {
+      vi.resetModules()
+      stubConfigJson(features === undefined ? baseConfig : { ...baseConfig, features })
+      const module = await import('./runtimeConfig')
+      answers.push(module[reader]())   // (before the config loads)
+      await module.loadRuntimeConfig()
+      answers.push(module[reader]())
+    }
+    expect(answers).toStrictEqual([false, true, false, false, false, false])
+    vi.resetModules()
+    vi.stubEnv(envName, 'true')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('config.json unavailable')))
+    const module = await import('./runtimeConfig')
+    await module.loadRuntimeConfig()
+    expect(module[reader]()).toBe(true)
+  })
+
+  it('reads features.bedrockWebSearch as offered unless false (an older config.json offers it, as before)', async () => {
+    const answers = []
+    for (const features of [{ bedrockWebSearch: true }, { bedrockWebSearch: false }, undefined]) {
+      vi.resetModules()
+      stubConfigJson(features === undefined ? baseConfig : { ...baseConfig, features })
+      const module = await import('./runtimeConfig')
+      await module.loadRuntimeConfig()
+      answers.push(module.isBedrockWebSearchOffered())
+    }
+    expect(answers).toStrictEqual([true, false, true])
+    vi.resetModules()
+    vi.stubEnv('VITE_BEDROCK_WEB_SEARCH', 'false')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('config.json unavailable')))
+    const module = await import('./runtimeConfig')
+    await module.loadRuntimeConfig()
+    expect(module.isBedrockWebSearchOffered()).toBe(false)
+  })
 })
 
 describe('board pool and email capability', () => {

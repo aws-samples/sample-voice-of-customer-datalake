@@ -6,8 +6,8 @@ Provides a unified interface for LLM interactions with optional tool use.
 import secrets
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, Literal, TypedDict, Unpack, overload
+from dataclasses import dataclass, field
+from typing import Any, Final, Literal, NamedTuple, TypedDict, Unpack, overload
 
 from aws_lambda_powertools.metrics import MetricUnit, single_metric
 from botocore.exceptions import ClientError, ReadTimeoutError
@@ -15,19 +15,27 @@ from botocore.exceptions import ClientError, ReadTimeoutError
 from shared.aws import get_bedrock_client
 from shared.logging import logger, metrics
 from shared.model_config import (
+    CHARS_PER_TOKEN,
     DEFAULT_SURFACE,
     SERVICE_TIERS,
     apply_model_profile,
+    context_window_tokens,
+    count_overruled,
+    data_path_chain,
     fallback_chain,
     get_active_model_id,
     invocation_model_id,
     omits_temperature,
+    requested_model_id,
+    resolved_model_id,
     supports_flex,
     surface_service_tier,
-    uses_adaptive_thinking,
+    takes_thinking_budget,
 )
-from shared.model_fallback import run_with_fallback
+from shared.model_fallback import error_code as bedrock_error_code
+from shared.model_fallback import is_model_unavailable, run_with_fallback
 from shared.model_profile import active_profile
+from shared.workspace_token_cap import WorkspaceTokenCapReached
 
 # Retry configuration
 DEFAULT_MAX_RETRIES = 5
@@ -56,6 +64,20 @@ _JITTER_RNG = secrets.SystemRandom()
 # thinking counts against maxTokens. See TestStrictJsonTokenHeadroom for the
 # enforced per-site floors.
 DEFAULT_MAX_CONTINUATIONS = 8
+# Prompt caching (8.00.00): a Converse ``cachePoint`` goes only where a later call is expected to repeat the exact
+# prefix within 5 minutes, since a write costs about 1.25x input and only a read (about 0.1x) pays it back. So: after
+# the system prompt (the same step's or item's next call repeats it); after a ``cache_prefix`` a caller names
+# (content several calls read: the persona panel's artifact, the documents the writing steps of one PR/FAQ share);
+# and from the SECOND continuation on, at the end of the replayed answer, sent as one text block per chunk so the next
+# continuation reads every earlier chunk and writes only the newest. The first call and the first continuation carry
+# no message point of their own: live (the week to 2027-01-01) a chain step's first call continued in about 6 % of
+# steps and a first continuation went on in 1 of 32, far under the break-even (about 28 %: 0.25x written for 0.9x
+# saved), while the one second continuation went on to a third. Only a built-in Claude model gets a point (another model can
+# refuse the block with a ValidationException); a prefix under the model's minimum (about 1,024 tokens) is silently
+# not cached.
+_CACHE_POINT: Final = {'cachePoint': {'type': 'default'}}
+#: (8.00.00) The continuation from which the replayed answer carries a cache point (``continuation_messages``).
+ANSWER_POINT_FROM_CONTINUATION: Final = 2
 # Output tokens an adaptive-thinking model (Sonnet 5 / 5.5, Haiku 5.5, Opus) may spend
 # thinking before its visible answer; they count against maxTokens. A caller that asks
 # for a short answer (a JSON object, a one-line prompt) adds this, or a review that makes
@@ -71,21 +93,21 @@ def with_thinking_headroom(answer_tokens: int, headroom: int = THINKING_HEADROOM
 # instead of continuing (an empty assistant replay is rejected by Converse).
 _MAX_EMPTY_BUDGET_RAISES = 2
 # Must sit ABOVE the largest caller budget or the retry is inert exactly where it
-# is needed most: `build_prototype` asks for 32000 on the 'prototype' surface,
+# is needed most: `build_prototype` asks for 64000 (PROTOTYPE_MAX_TOKENS, 8.00.00) on the 'prototype' surface,
 # whose default is Opus 5.5 — adaptive thinking, i.e. the likeliest caller to spend
 # everything on thinking. At the previous 16384 that caller got zero retries (and
-# before the upward-only clamp, a HALVED budget). 64000 lets 32000 double once,
-# and is well inside Opus 5's 128K output limit (Opus 5.5's is not verified; a
+# before the upward-only clamp, a HALVED budget). 128000 lets 64000 double once:
+# non-streaming Converse takes 128000 on Opus, Sonnet and Haiku 5.5 (verified); a
 # lower limit only hits the ValidationException degrade path in the raise
-# helper); the binding constraint is wall-clock, hence the deadline below.
-_EMPTY_RAISE_CEILING = 64000
+# helper; the binding constraint is wall-clock, hence the deadline below.
+_EMPTY_RAISE_CEILING = 128000
 # A raise doubles the budget, so the retry can run substantially longer than the
 # call that just failed. Skip it once the invocation has already spent this long:
 # being killed mid-retry returns NOTHING, which is strictly worse than returning
 # the empty result and letting the caller decide.
 #
 # DEFAULT ONLY — calibrated for the long-budget job Lambdas, where this guard can
-# actually bind: `DocumentGeneratorJob` runs 15 minutes and is the 32000-token
+# actually bind: `DocumentGeneratorJob` runs 15 minutes and is the 64000-token
 # caller. Short-timeout callers (API handlers, 1500-4096 tokens) can never reach
 # 420s, but their doubled retry is correspondingly cheap, so an inert guard there
 # is harmless rather than wrong. Any caller that needs the guard to bind sooner
@@ -143,11 +165,31 @@ class ConverseResult:
     # The model the caller asked for (explicit override or picker resolution).
     # Differs from ``model_id`` exactly when a capacity fallback served the call.
     requested_model_id: str | None = None
+    # Why the model stopped (Bedrock's ``stopReason`` of the last turn, e.g. 'end_turn', 'max_tokens'; '' when no
+    # response said). A strict-JSON caller that turns continuation off reads 'max_tokens' as "the answer was cut off".
+    stop_reason: str = ''
+    # (8.00.00) The tokens Bedrock reported for every turn of the call on the model that answered (its ``usage``;
+    # 0 when none said): evidence a caller records (the AI judge's decision, agents/judge.py). Not compared: two
+    # answers of the same text and tier are the same answer.
+    input_tokens: int = field(default=0, compare=False)
+    output_tokens: int = field(default=0, compare=False)
 
     @property
     def model_fallback(self) -> bool:
         """True when a different model than requested answered this call."""
         return self.requested_model_id is not None and self.model_id != self.requested_model_id
+
+
+def answering_model(result: ConverseResult | None, surface: str) -> str:
+    """The model that answered ``result`` (after a capacity fallback, the fallback), else ``surface``'s model.
+
+    For provenance stamps. The picker is consulted only when the result carries no model (a stand-in
+    that reports none; converse_detailed always sets it): re-resolving it after the call is wrong, since
+    it caches per container and could name a model an admin switched to after the call was answered.
+    """
+    if result is not None and result.model_id:
+        return result.model_id
+    return get_active_model_id(surface)
 
 
 @dataclass
@@ -163,6 +205,9 @@ class _TierState:
     requested: str | None = None
     resolved: str | None = None
     fell_back: bool = False
+    # (8.00.00) The tokens of every turn on this model (``usage`` of each response), for ``ConverseResult``.
+    input_tokens: int = 0
+    output_tokens: int = 0
 
     def apply(self, kwargs: dict) -> dict:
         """kwargs with the tier that should go on the wire now (or none)."""
@@ -175,6 +220,10 @@ class _TierState:
         reported = response.get('serviceTier')
         reported_type = reported.get('type') if isinstance(reported, dict) else None
         self.resolved = reported_type if isinstance(reported_type, str) else self.sending
+        usage = response.get('usage')
+        if isinstance(usage, dict):
+            self.input_tokens += _token_count(usage.get('inputTokens'))
+            self.output_tokens += _token_count(usage.get('outputTokens'))
 
     def fall_back(self, error: ClientError) -> None:
         """Switch to the default tier after Bedrock refused Flex. Never silent."""
@@ -195,7 +244,12 @@ class _TierState:
             logger.warning(f"[BEDROCK] Could not emit {FLEX_FALLBACK_METRIC}: {metric_error}")
 
 
-def _is_tier_refusal(error: ClientError, tier_state: _TierState) -> bool:
+def _token_count(value: object) -> int:
+    """A ``usage`` count as Bedrock reports it, 0 for anything that is not a whole count."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _is_tier_refusal(error: ClientError, tier_state: '_TierState') -> bool:
     """True when Bedrock rejected the request BECAUSE of the Flex tier.
 
     Only a ValidationException that names the service tier qualifies; any other
@@ -275,7 +329,7 @@ def _raised_empty_budget(current_max: int) -> int | None:
 
     `_EMPTY_RAISE_CEILING` is kept above every in-repo caller budget so that
     returning None means "genuinely out of headroom", not "this caller was always
-    excluded". See that constant for why 64000.
+    excluded". See that constant for why 128000.
     """
     raised = min(current_max * 2, _EMPTY_RAISE_CEILING)
     return raised if raised > current_max else None
@@ -303,8 +357,8 @@ def build_blocks_request(
 
     The shaping every request shares: the scoped invocation id, ``temperature``
     only where the model accepts it, no ``system`` block without a system prompt.
-    ``_build_request`` adds the thinking budget for a text turn on top; nothing
-    here adds a thinking budget or a service tier.
+    ``_build_request`` adds the thinking budget for a text turn on
+    top; nothing here adds a thinking budget or a service tier.
     """
     inference_config: dict[str, float] = {'maxTokens': max_tokens}
     if temperature is not None and not omits_temperature(model_id):
@@ -327,16 +381,17 @@ def _build_request(
     temperature: float | None,
     thinking_budget: int,
     model_id: str,
+    cache_prefix: str = '',
 ) -> tuple[dict, bool]:
     """The Converse kwargs for one single-turn request, and whether EXPLICIT
-    extended thinking is on (which also rules out continuation)."""
-    messages = [{'role': 'user', 'content': [{'text': prompt}]}]
+    extended thinking is on (which also rules out continuation). ``cache_prefix``: :func:`user_content`."""
+    messages = [{'role': 'user', 'content': user_content(prompt, cache_prefix, model_id)}]
 
     # Resolved BEFORE the inference config because enabling thinking also
     # constrains `temperature` (see below). Models with always-on adaptive
     # thinking (Sonnet 5, Opus 4.7+) reject an explicit budget, so the field is
     # skipped for them — their thinking runs automatically.
-    explicit_thinking = thinking_budget > 0 and not uses_adaptive_thinking(model_id)
+    explicit_thinking = thinking_budget > 0 and takes_thinking_budget(model_id)
 
     # `temperature` is dropped in three cases:
     #   - the caller passed None explicitly;
@@ -354,6 +409,7 @@ def _build_request(
         model_id, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens,
         temperature=None if explicit_thinking else temperature,
     )
+    kwargs = _cached_system(kwargs, model_id)
 
     # Add extended thinking if the resolved model takes an explicit budget
     # (decided above, alongside the temperature it constrains).
@@ -382,6 +438,54 @@ def _build_request(
     return kwargs, explicit_thinking
 
 
+def supports_prompt_cache(model_id: str) -> bool:
+    """True when a request to ``model_id`` may carry ``cachePoint`` blocks: a Claude 4 or later model.
+
+    Never an older Claude or another family's id, which can refuse the block."""
+    return 'anthropic.claude' in model_id and 'claude-3' not in model_id
+
+
+#: (8.00.00) The shortest ``cache_prefix`` that gets its own cache point: Bedrock caches nothing under about 1,024
+#: tokens (the strictest of the allowlisted Claude models), so a shorter one is sent joined to the prompt, as before.
+MIN_CACHE_PREFIX_CHARS: Final = 1024 * CHARS_PER_TOKEN
+
+
+def user_content(prompt: str, cache_prefix: str, model_id: str) -> list[dict]:
+    """The user turn's content blocks (8.00.00).
+
+    ``cache_prefix``: the large part of the user prompt that the next calls repeat byte for byte (a step's corpus and
+    reference documents, the artifact every persona of a panel reads), sent first with a cache point after it, then
+    ``prompt``, the part that varies. A retry, a continuation or the next persona then reads it from the cache (about
+    a tenth of the input price) and the first call writes it (about 1.25x). For a model without cache points or a
+    prefix under :data:`MIN_CACHE_PREFIX_CHARS` the two are one block, ``cache_prefix + prompt``, the same bytes."""
+    if not cache_prefix or len(cache_prefix) < MIN_CACHE_PREFIX_CHARS or not supports_prompt_cache(model_id):
+        return [{'text': f'{cache_prefix}{prompt}'}]
+    return [{'text': cache_prefix}, _CACHE_POINT, *([{'text': prompt}] if prompt else [])]
+
+
+def _cached_system(kwargs: dict, model_id: str) -> dict:
+    """``kwargs`` with a cache point after its system prompt, for a model that takes one (else unchanged)."""
+    if 'system' not in kwargs or not supports_prompt_cache(model_id):
+        return kwargs
+    return {**kwargs, 'system': [*kwargs['system'], _CACHE_POINT]}
+
+
+def continuation_messages(prompt: str, chunks: Sequence[str], model_id: str, cache_prefix: str = '') -> list[dict]:
+    """The messages of a continuation: the prompt (its ``cache_prefix`` first, ``user_content``), the answer so far
+    (one text block per chunk) and the resume nudge. From continuation :data:`ANSWER_POINT_FROM_CONTINUATION` on
+    (that many chunks so far), a model that takes one gets a cache point after the answer, for the next continuation
+    to read; the first continuation has none (``_CACHE_POINT``). At most three points: the system's, the prefix's,
+    the answer's."""
+    answer: list[dict] = [{'text': chunk} for chunk in chunks]
+    if len(chunks) >= ANSWER_POINT_FROM_CONTINUATION and supports_prompt_cache(model_id):
+        answer.append(_CACHE_POINT)
+    return [
+        {'role': 'user', 'content': user_content(prompt, cache_prefix, model_id)},
+        {'role': 'assistant', 'content': answer},
+        {'role': 'user', 'content': [{'text': _CONTINUE_PROMPT}]},
+    ]
+
+
 def build_single_turn_request(model_id: str, *, prompt: str, max_tokens: int) -> dict:
     """The Converse kwargs converse() would put on the wire FIRST for ``model_id`` (no system prompt, no tier).
 
@@ -399,7 +503,23 @@ def build_single_turn_request(model_id: str, *, prompt: str, max_tokens: int) ->
 
 def _resolved_model(model_id: str | None, surface: str) -> str:
     """The caller's explicit ``model_id`` or the surface's resolved model; the model profile wins over both."""
-    return apply_model_profile(model_id) if model_id else get_active_model_id(surface)
+    if model_id:
+        return apply_model_profile(model_id)
+    return get_active_model_id(surface)
+
+
+def _checked_model(model_id: str | None, surface: str) -> str:
+    """The model an off-data-path ``converse_blocks`` call sends, judged by the model check before any model call
+    (8.00.00, G178), as a ``converse()`` call's walk judges its own: with no model of the walk passing it raises
+    ``NoModelAvailable``, in the check's words (a 503), instead of meeting Bedrock's own refusal.
+
+    Without ``model_id``: the first model of the surface's walk from its resolved model, the walk counting the call's
+    fall (``ModelCheckFall``) or refusal (``ModelRefused``) once. With one (a caller that resolved its model itself,
+    ``get_active_model_id(..., call=True)``, which counted the fall or the refusal already): that model (a model profile
+    applied) while the check lets it run, else the walk's first; the walk counts nothing more."""
+    primary = _resolved_model(model_id, surface) if model_id else resolved_model_id(surface)
+    usable = fallback_chain(primary, surface, counted=model_id is None)
+    return primary if model_id and primary in usable else usable[0]
 
 
 def converse_blocks(
@@ -413,6 +533,7 @@ def converse_blocks(
     model_id: str | None = None,
     max_retries: int = DEFAULT_MAX_RETRIES,
     call_label: str = 'the Bedrock call',
+    never_refused: bool = False,
 ) -> dict[str, Any]:
     """ONE Converse call whose user turn is ``content`` (image, document or text blocks).
 
@@ -423,16 +544,43 @@ def converse_blocks(
     fallback model: the caller gets Bedrock's raw response and reads its own blocks
     (text).
     ``client`` is the caller's Bedrock runtime client (each caller keeps its own seam).
+    ``never_refused``: ingestion's call (email intake's attachment summaries), walked in the data path's order
+    (``run_on_data_path``: never refused by the check, only re-ordered and counted), one request a model. Every other
+    call is judged by the model check first (``_checked_model``): refused with ``NoModelAvailable`` when no model of
+    its walk passes, before any model call.
     """
     messages = [{'role': 'user', 'content': list(content)}]
-    kwargs = build_blocks_request(
-        _resolved_model(model_id, surface), messages=messages, system_prompt=system_prompt,
-        max_tokens=max_tokens,
-    )
-    return bedrock_call_with_retry(
-        lambda: client.converse(**kwargs),
-        max_retries=max_retries, step_name=step_name, call_label=call_label,
-    )
+
+    def send(model: str) -> dict[str, Any]:
+        kwargs = build_blocks_request(model, messages=messages, system_prompt=system_prompt, max_tokens=max_tokens)
+        return bedrock_call_with_retry(
+            lambda: client.converse(**kwargs),
+            max_retries=max_retries, step_name=step_name, call_label=call_label,
+        )
+
+    if never_refused:
+        return run_on_data_path(surface, send, primary=model_id)[1]
+    return send(_checked_model(model_id, surface))
+
+
+def run_on_data_path[Result](surface: str, attempt: Callable[[str], Result], *, primary: str | None = None,
+                             unavailable: Callable[[BaseException], bool] = is_model_unavailable,
+                             reason: Callable[[BaseException], str] = bedrock_error_code) -> tuple[str, Result]:
+    """``attempt(model)`` walked in the data path's order: the data path is never refused by the check, only
+    re-ordered and counted (shared/model_config.py ``data_path_chain``: the models the check passes, in its order, then
+    every other model of the capacity chain; a refusal or a fall counted there, once). The models the check fails are
+    the walk's tail (shared/model_fallback.py ``run_with_fallback``); one of them serving counts
+    ``ModelCheckOverruled``, so one call can record both a fall and an overrule. ``primary``: the model asked for (the
+    caller's, a model profile applied), else the surface's resolved one. ``unavailable`` and ``reason``: the walk's
+    classifiers (shared/model_fallback.py ``run_with_fallback``: Bedrock's ClientErrors by default), for a caller whose
+    model errors are not Bedrock's (the web search read's). Returns (the model that served, its result)."""
+    asked = apply_model_profile(primary) if primary else resolved_model_id(surface)
+    chain, passing = data_path_chain(asked, surface)
+    served, result = run_with_fallback(chain, surface, attempt, tail=tuple(m for m in chain if m not in passing),
+                                       unavailable=unavailable, reason=reason)
+    if served not in passing:  # (a model the check fails served: its verdict is wrong)
+        count_overruled(surface, served)
+    return served, result
 
 
 @dataclass
@@ -538,8 +686,10 @@ def _retry_with_raised_budget(
 
 
 class ConverseOptions(TypedDict, total=False):
-    """Every keyword option of :func:`converse_detailed` (its signature holds the defaults), so
-    :func:`converse` takes exactly the same options, fully typed, without restating them."""
+    """Every keyword option of :func:`converse_detailed` (its signature holds the defaults) but
+    ``never_refused``, so :func:`converse` takes the same options, fully typed, without restating
+    them. ``never_refused`` stays a keyword :func:`converse` names and hands on itself, so the
+    model check's gate sees every way onto the data path (shared/test/test_model_check_data_path_callers.py)."""
 
     system_prompt: str
     max_tokens: int
@@ -553,15 +703,15 @@ class ConverseOptions(TypedDict, total=False):
     max_continuations: int
     empty_raise_deadline_seconds: float
     service_tier: str | None
+    cache_prefix: str
 
-
-def converse(prompt: str, **options: Unpack[ConverseOptions]) -> str:
+def converse(prompt: str, *, never_refused: bool = False, **options: Unpack[ConverseOptions]) -> str:
     """Text completion — the text of :func:`converse_detailed` (same arguments).
 
     Use ``converse_detailed`` when the caller must record which Bedrock service
     tier actually served the request (e.g. the memory extractor on Flex).
     """
-    return converse_detailed(prompt=prompt, **options).text
+    return converse_detailed(prompt=prompt, never_refused=never_refused, **options).text
 
 
 def converse_detailed(
@@ -578,6 +728,9 @@ def converse_detailed(
     max_continuations: int = DEFAULT_MAX_CONTINUATIONS,
     empty_raise_deadline_seconds: float = _EMPTY_RAISE_DEADLINE_SECONDS,
     service_tier: str | None = None,
+    cache_prefix: str = '',
+    *,
+    never_refused: bool = False,
 ) -> ConverseResult:
     """
     Simple text completion using Bedrock Converse API with retry support.
@@ -595,7 +748,10 @@ def converse_detailed(
         surface: AI surface whose configured model to use when ``model_id`` is
             None (e.g. "chat", "documents", "prototype", "enrichment",
             "utility"). See shared.model_config for the resolution order and
-            defaults. Ignored when ``model_id`` is passed explicitly.
+            defaults. With an explicit ``model_id`` it still names the walk
+            (the model check's home line and allowed set) and the model asked
+            for (``requested_model_id``): pass the surface the model was
+            resolved for.
         max_retries: Maximum retry attempts for throttling (default: 5)
         raise_on_throttle: If True, raise BedrockThrottlingError after max retries
         step_name: Name of the current step for logging
@@ -618,12 +774,23 @@ def converse_detailed(
             is re-sent ONCE on 'default' (one WARNING log, no ERROR), a
             ``FlexFallback`` metric (dimension Surface) is emitted, and the
             result says so.
+        cache_prefix: (8.00.00) the large part of the user prompt the next calls repeat byte for byte, sent before
+            ``prompt`` with a cache point after it (:func:`user_content`); the model reads ``cache_prefix + prompt``.
+            Only for a prefix that a later call IS expected to repeat within 5 minutes (the next persona of a panel,
+            the next writing step of one document): a cache write costs about 1.25x the input and pays back only
+            when read.
+        never_refused: the data path's walk (``run_on_data_path``): the check orders it and never cuts it, the
+            models it passes first, then the rest of the capacity chain, so Bedrock is the judge; a refusal (none
+            passes) or a fall is counted once, by the ordering walk, and a call a model the check fails serves is
+            counted ``ModelCheckOverruled``: one call can record both a fall and an overrule. Keyword only; only
+            ingestion passes it (pinned: shared/test/test_model_check_data_path_callers.py).
 
     Returns:
         ConverseResult — the text (concatenated across any continuations) plus
         the requested/resolved tier, whether Flex fell back, the model that
         actually answered (``model_id``) and the one that was asked for
-        (``requested_model_id``; they differ after a capacity fallback).
+        (``requested_model_id``; they differ after a capacity fallback, or when the model check moved the surface's
+        model).
 
     Model fallback: when the requested model cannot serve right now (granted
     but throttled to zero after the retry budget, unavailable, not enabled —
@@ -635,8 +802,14 @@ def converse_detailed(
         BedrockThrottlingError: If throttled after max retries on every model
             of the chain and raise_on_throttle=True (the first model's error)
         ClientError: For non-retryable AWS errors
+        NoModelAvailable: When the model check passes none of the chain's models
+            (shared/model_pick.py, a 503; raised before any model call)
     """
     primary = _resolved_model(model_id, surface)
+    # The model asked for, explicit or resolved: the surface's resolved one when the model check moved it to
+    # ``primary`` (so ``model_fallback`` says so), and the walk from it the one the AI models page shows. (It reads the
+    # settings' cache again: at the cache's turn the two reads may see different rows, and the walk follows the second.)
+    requested = requested_model_id(surface, primary)
     requested_tier = _validated_tier(service_tier, surface)
     start_time = time.time()
 
@@ -648,11 +821,14 @@ def converse_detailed(
             max_retries=max_retries, raise_on_throttle=raise_on_throttle,
             step_name=step_name, max_continuations=max_continuations,
             empty_raise_deadline_seconds=empty_raise_deadline_seconds,
-            requested_tier=requested_tier, start_time=start_time,
+            requested_tier=requested_tier, start_time=start_time, cache_prefix=cache_prefix,
         )
 
-    _, result = run_with_fallback(fallback_chain(primary, surface), surface, attempt)
-    result.requested_model_id = primary
+    if never_refused:
+        _, result = run_on_data_path(surface, attempt, primary=requested)
+    else:
+        _, result = run_with_fallback(fallback_chain(requested, surface), surface, attempt)
+    result.requested_model_id = requested
     return result
 
 
@@ -672,6 +848,7 @@ def _converse_on_model(
     empty_raise_deadline_seconds: float,
     requested_tier: str | None,
     start_time: float,
+    cache_prefix: str = '',
 ) -> ConverseResult:
     """converse_detailed() on ONE model: request build, continuations, raises.
 
@@ -684,6 +861,8 @@ def _converse_on_model(
     logger.info(f"[BEDROCK] Starting converse call for step '{step_name}' with model {used_model} (surface={surface}, service_tier={requested_tier}, model_profile={active_profile() or 'none'})")
     logger.info(f"[BEDROCK] Requested params: max_tokens={max_tokens}, temperature={temperature}, thinking_budget={thinking_budget}")
     logger.info(f"[BEDROCK] Prompt length: {len(prompt)} chars, system_prompt length: {len(system_prompt)} chars")
+    if cache_prefix:
+        logger.info(f"[BEDROCK] Cached prompt prefix: {len(cache_prefix)} chars")
 
     try:
         client = get_bedrock_client()
@@ -694,7 +873,7 @@ def _converse_on_model(
 
     kwargs, explicit_thinking = _build_request(
         prompt=prompt, system_prompt=system_prompt, max_tokens=max_tokens,
-        temperature=temperature, thinking_budget=thinking_budget, model_id=used_model,
+        temperature=temperature, thinking_budget=thinking_budget, model_id=used_model, cache_prefix=cache_prefix,
     )
     logger.info(f"[BEDROCK] Invoking Bedrock converse API for step '{step_name}'...")
 
@@ -711,6 +890,7 @@ def _converse_on_model(
     )
     try:
         result, stop_reason = invoke(kwargs)
+        chunks = [result]
 
         # Auto-continue while the model is hitting the maxTokens ceiling. Each
         # turn appends the prior (truncated) assistant text plus a resume nudge,
@@ -731,7 +911,17 @@ def _converse_on_model(
                     break
                 empty_budget_raises += 1
                 kwargs, result, stop_reason = retried
+                chunks = [result]
                 continue
+            # (7.66.00) The model's window: the prompt, the answer
+            # so far and the next turn's maxTokens must fit, else the answer so far is kept, truncated, rather than sent
+            # past the window (a 400 that loses it all).
+            sent_chars = len(system_prompt) + len(cache_prefix) + len(prompt) + len(result) + len(_CONTINUE_PROMPT)
+            next_turn = int(kwargs['inferenceConfig']['maxTokens'])
+            if sent_chars // CHARS_PER_TOKEN + next_turn > context_window_tokens(used_model):
+                logger.warning(f"[BEDROCK] Step '{step_name}' stops continuing: the next turn would not fit "
+                               f"{used_model}'s context window ({len(result)} chars kept, truncated)")
+                break
             continuations += 1
             # INFO, not WARNING: continuing is the designed path for long chain steps (per-call
             # ceilings stay modest so each call is fast; see DEFAULT_MAX_CONTINUATIONS). Still
@@ -740,16 +930,12 @@ def _converse_on_model(
                 f"[BEDROCK] Step '{step_name}' hit maxTokens — auto-continuing "
                 f"({continuations}/{max_continuations}), {len(result)} chars so far"
             )
-            cont_messages = [
-                {'role': 'user', 'content': [{'text': prompt}]},
-                {'role': 'assistant', 'content': [{'text': result}]},
-                {'role': 'user', 'content': [{'text': _CONTINUE_PROMPT}]},
-            ]
-            cont_kwargs = {**kwargs, 'messages': cont_messages}
+            cont_kwargs = {**kwargs, 'messages': continuation_messages(prompt, chunks, used_model, cache_prefix)}
             chunk, stop_reason = invoke(cont_kwargs, f"_cont{continuations}")
             if not chunk:
                 logger.warning(f"[BEDROCK] Step '{step_name}' continuation returned no text; stopping")
                 break
+            chunks.append(chunk)
             result += chunk
 
         if stop_reason == 'max_tokens':
@@ -766,7 +952,12 @@ def _converse_on_model(
             resolved_tier=tier_state.resolved,
             flex_fallback=tier_state.fell_back,
             model_id=used_model,
+            stop_reason=stop_reason,
+            input_tokens=tier_state.input_tokens,
+            output_tokens=tier_state.output_tokens,
         )
+    except WorkspaceTokenCapReached:
+        raise  # an expected refusal, logged once by shared/workspace_token_cap.py, never an ERROR line
     except Exception as e:
         elapsed = time.time() - start_time
         logger.exception(f"[BEDROCK] Step '{step_name}' FAILED after {elapsed:.2f}s: {type(e).__name__}: {e}")
@@ -952,6 +1143,11 @@ def bedrock_call_with_retry[CallResult](
             )
             raise
 
+        except WorkspaceTokenCapReached:
+            # The workspace's day is used up (shared/workspace_token_cap.py): no model was called, and every retry
+            # would be refused the same way, so it goes to the caller at once (a 429 workspace_token_cap).
+            raise
+
         except Exception as e:
             attempt_elapsed = time.time() - attempt_start
             logger.exception(f"[BEDROCK] Unexpected error for step '{step_name}' after {attempt_elapsed:.2f}s: {type(e).__name__}: {e}")
@@ -1040,6 +1236,8 @@ def _converse_with_retry(
     output_tokens = usage.get('outputTokens', 0)
     logger.info(
         f"[BEDROCK] Usage: input_tokens={input_tokens}, output_tokens={output_tokens}, "
+        f"cache_read_tokens={usage.get('cacheReadInputTokens', 0)}, "
+        f"cache_write_tokens={usage.get('cacheWriteInputTokens', 0)}, "
         f"stop_reason={stop_reason}"
     )
     return response
@@ -1110,6 +1308,35 @@ def _calculate_backoff(attempt: int) -> float:
     )
 
 
+class ChainStepRequest(NamedTuple):
+    """What one chain step sends (8.00.00): the cached prefix, the system prompt and the prompt after the prefix."""
+    cache_prefix: str
+    system_prompt: str
+    prompt: str
+
+
+def chain_step_request(step: Mapping[str, Any], previous: str) -> ChainStepRequest:
+    """One chain step's request (8.00.00), ``{previous}`` filled in.
+
+    A step that names a ``cache_prefix`` (the documents several writing steps of one document read, the same bytes;
+    shared/document_writer_brief.py names one only when two steps or more share it) sends it first, with a cache
+    point after it. A cached prefix is read only when everything before it is the same bytes, and the system prompt
+    comes before the messages, so a prefix long enough to cache (``MIN_CACHE_PREFIX_CHARS``) takes the step's own
+    system prompt after it, in the same words, ahead of the step's prompt: the next steps read the shared documents
+    from the cache (live, DEMO-3: each writing step wrote the same ~2,000 tokens behind its own system prompt and none
+    read them). A step that names none sends its prompt whole, with no point of its own: it is one call (live, 12 of
+    12 ``customer_thinking`` calls, one per document, each wrote ~73,000 tokens and none was read); its continuations
+    are cached from the second on (``continuation_messages``)."""
+    user = str(step.get('user') or '').replace('{previous}', previous)
+    system = str(step.get('system') or '')
+    prefix = step.get('cache_prefix')
+    if not isinstance(prefix, str) or not prefix:
+        return ChainStepRequest('', system, user)
+    if len(prefix) < MIN_CACHE_PREFIX_CHARS or not system:
+        return ChainStepRequest(prefix, system, user)
+    return ChainStepRequest(prefix, '', f'{system}\n\n{user}')
+
+
 def converse_chain_detailed(
     steps: list[dict],
     progress_callback: Callable[[int, str], None] | None = None,
@@ -1163,14 +1390,13 @@ def converse_chain_detailed(
                 # below); the traceback keeps a broken callback diagnosable.
                 logger.exception(f"[CHAIN] Progress callback failed for step '{step_name}' (non-fatal)")
 
-        system = step.get('system', '')
-        user = step.get('user', '').replace('{previous}', context)
+        cache_prefix, system, user = chain_step_request(step, context)
         thinking_budget = step.get('thinking_budget', 0)
         max_tokens = step.get('max_tokens', 4096)
 
         logger.info(f"[CHAIN] Step '{step_name}' config: max_tokens={max_tokens}, thinking_budget={thinking_budget}")
         logger.info(f"[CHAIN] Step '{step_name}' system_prompt length: {len(system)} chars")
-        logger.info(f"[CHAIN] Step '{step_name}' user_prompt length: {len(user)} chars")
+        logger.info(f"[CHAIN] Step '{step_name}' user_prompt length: {len(cache_prefix) + len(user)} chars")
 
         step_start = time.time()
         try:
@@ -1182,6 +1408,7 @@ def converse_chain_detailed(
                 surface=step.get('surface', surface),
                 max_retries=max_retries,
                 step_name=step_name,
+                cache_prefix=cache_prefix,
             )
             step_elapsed = time.time() - step_start
             logger.info(

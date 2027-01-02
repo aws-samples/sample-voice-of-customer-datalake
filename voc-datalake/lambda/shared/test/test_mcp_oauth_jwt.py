@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 
 import pytest
+import time_machine
 
 from shared.mcp_oauth_config import oauth_config
 from shared.mcp_oauth_jwt import (
@@ -49,22 +50,44 @@ def test_a_valid_token_yields_its_claims(config):
     assert f'{RESOURCE}/write' in claims.scopes
 
 
-@pytest.mark.parametrize(('overrides', 'reason'), [
+REFUSED = [
     ({'iss': 'https://cognito-idp.us-east-1.amazonaws.com/other_pool'}, 'wrong issuer'),
     ({'token_use': 'id'}, 'not an access token'),
     ({'client_id': 'the-web-app-client'}, 'not an MCP client'),
-    ({'exp': int(time.time()) - 1}, 'expired'),
-    ({'iat': int(time.time()) + 3600}, 'issued in the future'),
+    ({'exp': lambda now: now - 1}, 'expired'),
+    ({'iat': lambda now: now + 3600}, 'issued in the future'),
     ({'aud': 'https://elsewhere.example.com/mcp'}, 'wrong audience'),
     ({'aud': [RESOURCE, 'https://elsewhere.example.com']}, 'wrong audience'),
     ({'origin_jti': None}, 'no origin_jti'),
     ({'sub': None}, 'no sub'),
     ({'username': None}, 'no username'),
     ({'exp': True}, 'no exp'),
-])
+]
+
+
+def _claims(overrides):
+    """The case's claims, a time (a function of now) taken when the test runs, never when it was collected."""
+    now = int(time.time())
+    return access_claims(**{name: value(now) if callable(value) else value for name, value in overrides.items()})
+
+
+@pytest.mark.parametrize(('overrides', 'reason'), REFUSED, ids=[reason for _overrides, reason in REFUSED])
 def test_claims_that_fail_are_refused(config, overrides, reason):
     with pytest.raises(InvalidToken, match=reason):
-        _verify(sign(access_claims(**overrides)), config)
+        _verify(sign(_claims(overrides)), config)
+
+
+#: The cases whose times are functions of now (taken when the test runs): the two the clock decides.
+CLOCK_CASES = [case for case in REFUSED if any(callable(value) for value in case[0].values())]
+assert [reason for _overrides, reason in CLOCK_CASES] == ['expired', 'issued in the future']
+
+
+@pytest.mark.parametrize(('overrides', 'reason'), CLOCK_CASES, ids=[reason for _overrides, reason in CLOCK_CASES])
+def test_the_clock_cases_hold_when_the_test_runs_hours_after_collection(config, overrides, reason):
+    """A full run reaches these tests an hour or more after it collected them: each time is taken when the test runs
+    (an iat built at collection falls behind the clock and is accepted; an exp built then only ages further)."""
+    with time_machine.travel(time.time() + 2 * 3600, tick=False), pytest.raises(InvalidToken, match=reason):
+        _verify(sign(_claims(overrides)), config)
 
 
 def test_a_matching_audience_is_accepted_canonically(config):
@@ -154,3 +177,40 @@ def test_unverified_claims_only_decodes():
     assert decoded['sub'] == 'sub-alice'
     assert unverified_claims('not-a-jwt') is None
     assert unverified_claims(None) is None
+
+
+def _verified_or_refused(token, config):
+    """``(the caller's sub, None)`` for a token the verifier accepts, ``(None, its reason)`` for one it refuses: a
+    boundary case compares its outcome: an accepted case fails at the assert, never by a raise."""
+    try:
+        return _verify(token, config).sub, None
+    except InvalidToken as error:
+        return None, str(error)
+
+
+#: A fixed instant for the boundary cases: the token's times and the verifier's ``now`` read one clock, unmoving.
+BOUNDARY_NOW = 1_900_000_000
+
+
+@pytest.mark.parametrize(('overrides', 'refused'), [
+    ({'exp': lambda now: now}, True),
+    ({'exp': lambda now: now + 1}, False),
+], ids=['exp-now', 'exp-a-second-on'])
+def test_a_token_is_expired_from_its_exp_second(config, overrides, refused):
+    """(7.613.00, the flaky-test item; after 00f44d936) ``exp`` is the first second the token is refused
+    (``exp <= now``), pinned on a clock the test holds."""
+    with time_machine.travel(BOUNDARY_NOW, tick=False):
+        outcome = _verified_or_refused(sign(_claims(overrides)), config)
+    assert outcome == ((None, 'expired') if refused else ('sub-alice', None))
+
+
+@pytest.mark.parametrize(('overrides', 'refused'), [
+    ({'iat': lambda now: now + 60}, False),
+    ({'iat': lambda now: now + 61}, True),
+], ids=['iat-at-the-leeway', 'iat-a-second-past'])
+def test_an_iat_is_accepted_up_to_the_leeway_and_refused_past_it(config, overrides, refused):
+    """(7.613.00) A token issued up to 60 s ahead of the verifier's clock (``IAT_LEEWAY_SECONDS``, written out so a
+    change to the leeway fails here) is clock skew, accepted; a second past it is "issued in the future"."""
+    with time_machine.travel(BOUNDARY_NOW, tick=False):
+        outcome = _verified_or_refused(sign(_claims(overrides)), config)
+    assert outcome == ((None, 'issued in the future') if refused else ('sub-alice', None))

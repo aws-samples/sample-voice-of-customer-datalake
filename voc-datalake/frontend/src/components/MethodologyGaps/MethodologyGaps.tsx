@@ -17,6 +17,7 @@ function missingText(t: TFunction<'projectDetail'>, step: string | undefined): s
     case 'personas': return t('documents.methodology.missingPersonas')
     case 'prfaq': return t('documents.methodology.missingPrfaq')
     case 'prd': return t('documents.methodology.missingPrd')
+    case 'prototype': return t('documents.methodology.missingPrototype')
     default: return null
   }
 }
@@ -30,17 +31,28 @@ function notSelectedText(t: TFunction<'projectDetail'>, step: string | undefined
   }
 }
 
+/** The warnings whose sentence carries a count, and a document made before 6.04.00; null for any other code. */
+function otherWarningText(t: TFunction<'projectDetail'>, warning: MethodologyWarning): string | null {
+  switch (warning.code) {
+    case 'reference_documents_skipped':
+      return t('documents.methodology.documentsSkipped', {
+        count: warning.document_ids?.length ?? 0, cap: warning.cap ?? 0,
+      })
+    // 8.00.00: imported or copied personas read (kept and marked, never refused), and a document made before 6.04.00.
+    case 'personas_without_evidence':
+      return t('documents.methodology.personasWithoutEvidence', { count: warning.count ?? warning.persona_ids?.length ?? 0 })
+    case 'legacy_document': return t('documents.methodology.legacy')
+    default: return null
+  }
+}
+
 /** The sentence for one warning (each key literal, so the extractor sees it), else the server's. */
 function methodologyWarningText(t: TFunction<'projectDetail'>, warning: MethodologyWarning, handWritten: boolean): string {
   switch (warning.code) {
     case 'missing_upstream': return missingText(t, warning.step) ?? warning.message
     case 'upstream_not_selected': return notSelectedText(t, warning.step) ?? warning.message
     case 'no_evidence': return handWritten ? t('documents.methodology.handWritten') : t('documents.methodology.noEvidence')
-    case 'reference_documents_skipped':
-      return t('documents.methodology.documentsSkipped', {
-        count: warning.document_ids?.length ?? 0, cap: warning.cap ?? 0,
-      })
-    default: return warning.message
+    default: return otherWarningText(t, warning) ?? warning.message
   }
 }
 

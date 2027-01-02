@@ -16,9 +16,20 @@ code, or matches the grouped US (``555-123-4567``) or Spanish mobile
 
 Names and postal addresses need a model: Amazon Comprehend ``DetectPiiEntities``
 runs on top of the patterns only when the env var ``PII_COMPREHEND`` is ``1``
-and the text's language is one Comprehend supports for PII (``en``, ``es``). An
-unknown language skips it. ``redact_text`` never raises: when Comprehend fails,
-the pattern result stands and the ``PiiComprehendFailures`` metric counts it.
+and the text's language is one Comprehend supports for PII (``en``, ``es``:
+``comprehend_language``). An unknown language skips it. ``redact_text`` never
+raises: when Comprehend fails, the pattern result stands, the
+``PiiComprehendFailures`` metric counts it and the result says so
+(``RedactionResult.pending``: the check the model owed is still to come, 8.00.00, G121; the live paths mark their
+record ``pii_check: pending`` and run it again later, shared/pii_check.py). A caller that must not keep a
+pattern-only result of a text the model should have read asks for
+``strict=True`` and gets ``EntityModelFailed`` instead (every redacting upload
+refuses that row, shared/ingest_archive.py).
+
+One Comprehend client, with adaptive retries (a throttle backs off instead of
+failing at once): a caller that redacts on several threads builds it first,
+``prepare_comprehend``, so the threads share it (boto3 does not build clients
+safely from several threads at once).
 """
 
 from __future__ import annotations
@@ -31,19 +42,32 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 import boto3
+from botocore.config import Config
 
 from shared.logging import logger, metrics
+from shared.usage_meter import meter_service_client
+
+#: What stands in for a text no policy lets be kept.
+WITHHELD_TEXT: Final = '[withheld]'
 
 __all__ = [
+    'EntityModelFailed',
+    'comprehend_language',
+    'email_addresses',
     'has_pattern_pii',
     'is_payment_card',
+    'mask_emails',
+    'prepare_comprehend',
     'redact_text',
+    'without_emails',
 ]
 
 PLACEHOLDERS: Final = {
     'EMAIL': '[EMAIL]', 'PHONE': '[PHONE]', 'IBAN': '[IBAN]', 'CARD': '[CARD]',
     'IP': '[IP]', 'NAME': '[NAME]', 'ADDRESS': '[ADDRESS]',
 }
+#: The user ``without_emails`` leaves of a user at a host in a URL or an SSH remote (the host kept).
+_USER_AT_HOST: Final = '[USER]'
 
 COMPREHEND_PII_LANGUAGES: Final = frozenset({'en', 'es'})
 # DetectPiiEntities accepts at most 100 KB of UTF-8; feedback text is capped at
@@ -52,8 +76,22 @@ COMPREHEND_PII_LANGUAGES: Final = frozenset({'en', 'es'})
 _COMPREHEND_MAX_BYTES: Final = 100_000
 _COMPREHEND_TYPES: Final = {'NAME': 'NAME', 'ADDRESS': 'ADDRESS'}
 _COMPREHEND_MIN_SCORE: Final = 0.5
+#: Adaptive retries: the client paces itself after a throttle, so the redacting workers of one import back off together
+#: (botocore's default is 3 legacy attempts).
+_COMPREHEND_ATTEMPTS: Final = 5
 
-_EMAIL_RE: Final = re.compile(r'(?<![\w.%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
+
+class EntityModelFailed(Exception):
+    """Comprehend could not read a text a strict redaction needed it for (``redact_text(..., strict=True)``)."""
+
+#: An email address (REVIEW-3 retention-01, stream R3D): its local part is RFC 5322's ``atext`` and the dot, less the
+#: characters of a URL's syntax that ``atext`` holds (``/ ? # & =``), so ``o'brien@x.com`` is one address, whole, and
+#: an address in a URL (``https://user@host/…``, ``?a=b&user=bo@x.org``) is read without the URL around it; it starts
+#: with a letter, a digit or ``_%+-`` (never a quote or a dot: ``'bo@x.org'`` keeps its quotes), after none of those or a
+#: dot. The domain: labels, then a top-level one of letters. (engineering/codekb/text.py holds a copy, character for
+#: character, and shared/erased_addresses.py reads addresses through ``email_addresses``.)
+_EMAIL_RE: Final = re.compile(r"(?<![\w.%+-])[A-Za-z0-9_%+-][A-Za-z0-9.!$%'*+^_`{|}~-]*"
+                              r'@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b')
 # Country code, check digits, then 4-character groups (optionally space separated)
 # and a short tail; the checksum decides.
 _IBAN_RE: Final = re.compile(r'\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b')
@@ -79,10 +117,12 @@ _IBAN_MODULUS: Final = 97
 
 @dataclass(frozen=True)
 class RedactionResult:
-    """The redacted text and how many of each placeholder were inserted."""
+    """The redacted text, how many of each placeholder were inserted, and whether the entity model should have read
+    the text and could not (``pending``: the patterns alone stand for now; never with ``strict``, which raises)."""
 
     text: str
     counts: dict[str, int]
+    pending: bool = False
 
 
 def _iban_valid(candidate: str) -> bool:
@@ -187,6 +227,33 @@ def _redact_patterns(text: str, counts: dict[str, int]) -> str:
     return text
 
 
+def email_addresses(text: str) -> list[str]:
+    """Every email address in ``text``, as the email rule reads one (``_EMAIL_RE``), in order."""
+    return _EMAIL_RE.findall(text)
+
+
+def mask_emails(text: str, placeholder: str) -> str:
+    """``text`` with every email address the email rule reads (``_EMAIL_RE``) replaced by ``placeholder``: the one rule
+    for every module that masks addresses its own way (memory text, a prototype pin's note), so ``o'brien@x.com`` goes
+    whole everywhere (8.00.00, REVIEW-3)."""
+    return _EMAIL_RE.sub(placeholder, text)
+
+
+def without_emails(text: str) -> str:
+    """``text`` with every email address replaced by ``[EMAIL]`` (the email rule alone, never Comprehend): for platform
+    text kept for good that a host may have echoed an address into (8.00.00, Q7: an engineering run's decision point's
+    ``detail``, a checkout's stderr, on its create-only audit row, engineering/runtime/runs.py ``needs_human``), where
+    the rest (hosts, addresses of machines, exit codes) is what a person reads to fix it. A user at a host that the
+    rule matches inside a URL (``https://user@host/…``) or an SSH remote (``git@host:org/repo``) keeps its host: only
+    the user goes (``[USER]@host``; REVIEW-3 ingestion-plugins-01)."""
+    # (not named ``replace``: scripts/audit/py_stored_attrs.py follows write helpers by name, and this one calls
+    # ``match.start``/``end``, names the run store's writers share, so every ``str.replace`` would read as a write)
+    def masked(match: re.Match[str]) -> str:
+        at_host = text.startswith('://', max(match.start() - 3, 0)) or text.startswith(':', match.end())
+        return f'{_USER_AT_HOST}@{match.group(0).rpartition("@")[2]}' if at_host else PLACEHOLDERS['EMAIL']
+    return _EMAIL_RE.sub(masked, text)
+
+
 def has_pattern_pii(text: str) -> bool:
     """True when the pattern pass finds personal data in ``text`` (an email, phone number, card, IBAN or IP).
 
@@ -203,13 +270,28 @@ _comprehend_client: list[Any] = []
 
 def _comprehend() -> Any:
     if not _comprehend_client:
-        _comprehend_client.append(boto3.client('comprehend'))
+        # A Config of its own: botocore rewrites a Config's retries when it builds a client from it.
+        _comprehend_client.append(meter_service_client(boto3.client('comprehend', config=Config(
+            retries={'mode': 'adaptive', 'max_attempts': _COMPREHEND_ATTEMPTS}))))
     return _comprehend_client[0]
 
 
-def _comprehend_language(language: str | None) -> str | None:
-    """The Comprehend PII language code for ``language`` ('en-US' -> 'en'), or None."""
-    if os.environ.get('PII_COMPREHEND') != '1' or not language:
+def entity_pass_on() -> bool:
+    """Whether Comprehend's name and address pass is on (``PII_COMPREHEND=1``)."""
+    return os.environ.get('PII_COMPREHEND') == '1'
+
+
+def prepare_comprehend() -> None:
+    """Build the Comprehend client now when the entity pass is on (``PII_COMPREHEND=1``): before a pool of redacting
+    threads, so they share one client instead of building it at once."""
+    if entity_pass_on():
+        _comprehend()
+
+
+def comprehend_language(language: str | None) -> str | None:
+    """The Comprehend PII language code for ``language`` ('en-US' -> 'en'), or None when no text in it reaches
+    Comprehend (the entity pass off, or a language it does not take for PII)."""
+    if not entity_pass_on() or not language:
         return None
     code = language.partition('-')[0].lower()
     return code if code in COMPREHEND_PII_LANGUAGES else None
@@ -246,24 +328,29 @@ def _redact_entities(text: str, language: str, counts: dict[str, int]) -> str:
     return ''.join(pieces)
 
 
-def _with_entities(text: str, language: str | None, counts: dict[str, int]) -> str:
-    code = _comprehend_language(language)
+def _with_entities(text: str, language: str | None, counts: dict[str, int], *, strict: bool) -> tuple[str, bool]:
+    """The text through the entity pass, and whether that pass was owed and failed (the pattern result kept)."""
+    code = comprehend_language(language)
     if code is None or not text.strip() or len(text.encode('utf-8')) > _COMPREHEND_MAX_BYTES:
-        return text
+        return text, False
     entity_counts: dict[str, int] = {}
     try:
         redacted = _redact_entities(text, code, entity_counts)
-    except Exception:
-        logger.exception('Comprehend PII detection failed; keeping the pattern redaction')
+    except Exception as exc:
         metrics.add_metric(name='PiiComprehendFailures', unit='Count', value=1)
-        return text
+        if strict:
+            logger.warning(f'Comprehend PII detection failed ({type(exc).__name__}); the text is not kept')
+            raise EntityModelFailed from exc
+        logger.exception('Comprehend PII detection failed; keeping the pattern redaction, its check pending')
+        return text, True
     for kind, count in entity_counts.items():
         counts[kind] = counts.get(kind, 0) + count
-    return redacted
+    return redacted, False
 
 
-def redact_text(text: str | None, language: str | None = None) -> RedactionResult:
-    """``text`` with personal data replaced by placeholders; never raises.
+def redact_text(text: str | None, language: str | None = None, *, strict: bool = False) -> RedactionResult:
+    """``text`` with personal data replaced by placeholders; never raises, but with ``strict``, where Comprehend
+    should have read it and failed: ``EntityModelFailed`` (see the module docstring).
 
     ``None`` or an empty string comes back as ``''`` with no counts.
     """
@@ -276,4 +363,5 @@ def redact_text(text: str | None, language: str | None = None) -> RedactionResul
         # Defensive: a pattern bug must not let the unredacted text through.
         logger.exception('Pattern PII redaction failed; withholding the text')
         return RedactionResult('[withheld]', {'WITHHELD': 1})
-    return RedactionResult(_with_entities(redacted, language, counts), counts)
+    entities, pending = _with_entities(redacted, language, counts, strict=strict)
+    return RedactionResult(entities, counts, pending)

@@ -25,15 +25,21 @@ describe('parseFormStatsResponse', () => {
     expect(parseFormStatsResponse({ stats: { total_submissions: 'many' } })).toStrictEqual({ stats: null })
     expect(parseFormStatsResponse(null)).toStrictEqual({ stats: null })
   })
+
+  it('keeps the latest response time and each channel\'s, reading a malformed one as absent', () => {
+    const at = '2026-11-19T08:00:00Z'
+    expect(parseFormStatsResponse({ stats: { ...stats, last_response_at: at, channels: { link: at, script: 7 } } }).stats)
+      .toStrictEqual({ ...stats, last_response_at: at, channels: { link: at, script: undefined } })
+    expect(parseFormStatsResponse({ stats: { ...stats, last_response_at: 12, channels: 'all' } }).stats)
+      .toStrictEqual({ ...stats, last_response_at: undefined, channels: undefined })
+  })
 })
 
 describe('normalizeFormStatsMap', () => {
-  it('keeps the valid entries of the list\'s stats map and drops a malformed one', () => {
-    expect(normalizeFormStatsMap({ form_1: stats, form_2: { total_submissions: -1 } })).toStrictEqual({ form_1: stats })
-  })
-
-  it('reads a missing or malformed map as null (the cards then ask for their own stats)', () => {
-    expect(normalizeFormStatsMap(undefined)).toBeNull()
-    expect(normalizeFormStatsMap(['form_1'])).toBeNull()
+  it('keeps each card\'s well-formed stats, drops a malformed entry (that card asks for its own), and no map is null', () => {
+    expect(normalizeFormStatsMap({ f1: stats, f2: { total_submissions: -1 } })).toStrictEqual({ f1: stats })
+    expect(normalizeFormStatsMap({})).toStrictEqual({})
+    expect([normalizeFormStatsMap(null), normalizeFormStatsMap(['f1']), normalizeFormStatsMap('stats')])
+      .toStrictEqual([null, null, null])
   })
 })

@@ -95,12 +95,18 @@ function publicReference(reference, host) {
   return { ...reference, extracted_design: { ...design, logo: publicLogo(design.logo, host), ...icons } };
 }
 
-/** Moves a just-added link reference along: pending → ready after a few GETs, like the worker. */
+/** Moves a reference being read along: pending → ready after a few GETs, like the worker (a link from its add, an
+ *  upload from its upload-complete call, `reading`). */
 function advancePending(reference) {
-  if (reference.status !== 'pending' || !reference.url) return;
+  if (reference.status !== 'pending' || !(reference.url || reference.reading)) return;
   const reads = (pendingReads.get(reference.id) ?? 0) + 1;
   pendingReads.set(reference.id, reads);
   if (reads < READS_UNTIL_READY) return;
+  pendingReads.delete(reference.id);
+  if (!reference.url) {
+    Object.assign(reference, { status: 'ready', reading: false, extracted_summary: 'Uploaded in the mock: dark surfaces, purple accent.' });
+    return;
+  }
   const template = reference.kind === 'github' ? GITHUB_REFERENCE : WEBSITE_REFERENCE;
   Object.assign(reference, { status: 'ready', extracted_summary: template.extracted_summary, extracted_design: template.extracted_design });
 }

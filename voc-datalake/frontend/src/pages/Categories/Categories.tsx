@@ -36,6 +36,8 @@ import { CenteredSpinner, ExportPageHeader } from './ExportPageHeader'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import ScopeNotice from '../../components/ScopeNotice/ScopeNotice'
 import { cleanReviewText } from '../../utils/cleanReviewText'
+import { UrlRangeNotice } from './UrlRangeNotice'
+import { useUrlDateRange } from './useUrlDateRange'
 
 function exportFeedbackCsv(items: FeedbackItem[]): void {
   const csv = [
@@ -115,7 +117,9 @@ function AnalyticsCards({ analytics, filters }: Readonly<{ analytics: CategoryAn
 export default function Categories() {
   const { t } = useTranslation(['common', 'categories'])
   const { timeRange, customDays, dateBasis, config } = useConfigStore()
-  const dateParams = getDateRangeParams(timeRange, customDays, dateBasis)
+  // A link's range (`?from=&to=`, the brief's release window) wins over the header's time range (8.00.00).
+  const pageWindow = useUrlDateRange(getDateRangeParams(timeRange, customDays, dateBasis))
+  const dateParams = pageWindow.dateParams
 
   const filters = useCategoryFilters()
   const labels = useDisplayLabels()
@@ -136,7 +140,8 @@ export default function Categories() {
     wordCloudData: analytics.wordCloudData,
     totalIssues: analytics.totalIssues,
     avgSentiment: analytics.avgSentiment,
-    timeRange: getTimeRangeLabel(timeRange, customDays, dateBasis),
+    timeRange: pageWindow.range === null ? getTimeRangeLabel(timeRange, customDays, dateBasis)
+      : `${pageWindow.range.from} – ${pageWindow.range.to}`,
     selectedSource: filters.selectedSources.length > 0 ? filters.selectedSources.map(labels.source).join(', ') : null,
     items: feedback.filteredFeedback,
   }))
@@ -162,6 +167,8 @@ export default function Categories() {
       />
 
       <ScopeNotice />
+
+      {pageWindow.range !== null && <UrlRangeNotice range={pageWindow.range} onClear={pageWindow.clearRange} />}
 
       <FilterBar
         searchText={filters.searchText}

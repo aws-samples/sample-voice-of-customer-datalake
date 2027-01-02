@@ -6,11 +6,11 @@ phones). Neither bundle may import the other, so everything they must agree on
 lives here: the default setup, the stored shape, the validation of an admin's
 edit, the ids minted for new metrics, and the composite formula.
 
-One WORKSPACE-level setup (docs/prioritization.md): the board ranks rows of
+One setup per board (docs/prioritization.md; the deployment's, or each workspace's own since 3h-S3c): the board ranks rows of
 every project against each other, so every reviewer scores with the same
 metrics. Admins edit it; everyone scores with it.
 
-Stored as ONE item in voc-aggregates, ``pk=PRIORITIZATION, sk=CONFIG``:
+Stored as ONE item in voc-aggregates, ``pk=PRIORITIZATION, sk=CONFIG`` (a workspace's: ``pk=WS#{ws}#PRIORITIZATION``, 3h-S3c):
 ``{axes: [Axis], config_version: int, updated_at, updated_by}``. No item means
 the default setup at ``config_version`` 0 — today's four built-in axes with
 today's ids and weights, which is why ballots stored before this module existed
@@ -35,6 +35,8 @@ from botocore.exceptions import ClientError
 
 from shared.exceptions import ConflictError, ValidationError
 from shared.prioritization_keys import PRIORITIZATION_PK
+from shared.scoped_keys import scoped_pk
+from shared.ws_repo import WorkspaceScope
 
 CONFIG_SK: Final = 'CONFIG'
 
@@ -171,6 +173,11 @@ def stored_axes(raw: Any) -> list[dict] | None:
     return axes if any(not axis['archived'] for axis in axes) else None
 
 
+#: The setup's editor's subject (the ballots' ``user:{sub}`` half), kept beside its label for an erasure to match by
+#: (jobs/retention/board_ballots.py); a setup saved before the field existed holds none.
+EDITOR_SUB_FIELD: Final = 'updated_by_sub'
+
+
 def config_from_item(item: Any) -> dict:
     """The setup a stored CONFIG item describes; the default when there is none."""
     if not isinstance(item, Mapping):
@@ -195,10 +202,11 @@ def config_from_partition(items: Iterable[Any]) -> dict:
     return default_config()
 
 
-def read_config(table: Any, *, consistent: bool = False) -> dict:
-    """The stored setup, one keyed read. Raises on a failed read: scoring with a
-    guessed setup could accept a metric that was archived, or refuse one that exists."""
-    response = table.get_item(Key={'pk': PRIORITIZATION_PK, 'sk': CONFIG_SK}, ConsistentRead=consistent)
+def read_config(table: Any, *, workspace: WorkspaceScope | None, consistent: bool = False) -> dict:
+    """The stored setup of ``workspace``'s board (None: the deployment's), one keyed read. Raises on a failed read:
+    scoring with a guessed setup could accept a metric that was archived, or refuse one that exists."""
+    response = table.get_item(Key={'pk': scoped_pk(workspace, PRIORITIZATION_PK), 'sk': CONFIG_SK},
+                              ConsistentRead=consistent)
     return config_from_item(response.get('Item'))
 
 
@@ -412,15 +420,22 @@ def validated_base_version(raw: Any) -> int:
     return raw
 
 
-def write_config(table: Any, axes: list[dict], base_version: int, *, now: str, updated_by: str) -> dict:
-    """Store the setup iff the stored version is still ``base_version``; 409 otherwise.
+def write_config(table: Any, axes: list[dict], base_version: int, *, workspace: WorkspaceScope | None, now: str,
+                 updated_by: str, updated_by_sub: str | None = None) -> dict:
+    """Store ``workspace``'s setup (None: the deployment's) iff the stored version is still ``base_version``; 409
+    otherwise.
+
+    ``updated_by`` is the editor's display label, every reader's; ``updated_by_sub`` (``EDITOR_SUB_FIELD``) the
+    editor's subject as the ballots key it, kept for an erasure to match the editor exactly
+    (jobs/retention/board_ballots.py) and never read back (``config_from_item`` leaves it out).
 
     The condition is the authority (two admins saving at once: one wins, the other
     is told to reload), so no read-then-write window exists.
     """
     item = {
-        'pk': PRIORITIZATION_PK, 'sk': CONFIG_SK, 'axes': wire_axes(axes),
+        'pk': scoped_pk(workspace, PRIORITIZATION_PK), 'sk': CONFIG_SK, 'axes': wire_axes(axes),
         'config_version': base_version + 1, 'updated_at': now, 'updated_by': updated_by,
+        **({EDITOR_SUB_FIELD: updated_by_sub} if updated_by_sub else {}),
     }
     condition: dict[str, Any] = (
         {'ConditionExpression': 'attribute_not_exists(sk)'} if base_version == 0 else {

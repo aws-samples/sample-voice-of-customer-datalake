@@ -92,12 +92,90 @@ export const PAGE_TOOL_PACKS: Record<PageKind, readonly ToolPack[]> = {
   other: ['core', 'insights'],
 };
 
-/** Packs whose tools are only offered to callers in the `admins` group. */
-export const ADMIN_ONLY_PACKS: readonly ToolPack[] = ['settings'];
+/**
+ * Read tools a page offers beyond its packs, none of them a write: on the chat, what is set up and what is running
+ * (the owner, 2026-12-02: "make sure the agent can read and see what's running"): the scrapers, app connectors and
+ * review pages, a scraper's latest run, a source's run (its newest, or one by execution_id; administrators), the
+ * recent import runs (administrators). Setting one up or starting an import stays a plan card. A tool here keeps its own pack (plans name it by that pack) and its
+ * admin gate.
+ */
+export const PAGE_READ_TOOLS: Partial<Record<PageKind, readonly ServerToolName[]>> = {
+  chat: ['list_scrapers', 'get_scraper_status', 'get_source_run', 'list_source_runs', 'list_import_runs'],
+};
 
-/** The packs a caller actually gets on a page — the single place admin gating of packs lives. */
-export function packsForPage(kind: PageKind, isAdmin: boolean): ToolPack[] {
-  return PAGE_TOOL_PACKS[kind].filter((pack) => isAdmin || !ADMIN_ONLY_PACKS.includes(pack));
+/**
+ * Packs whose tools are only offered to an administrator of the scope the request acts in (`AdminRights.scope`):
+ * outside a workspace the deployment's `admins` group, inside one the caller's own `admin` role there. `participants`
+ * (8.00.00): its read and every precheck read the scope's lists, which only its administrators may
+ * (lambda/shared/participants_access.py `require_participants_reader`), so anyone else's tools could only answer 403.
+ */
+export const ADMIN_ONLY_PACKS: readonly ToolPack[] = ['settings', 'participants'];
+
+/**
+ * What a caller administers, as the domain APIs decide it (docs/multi-workspace.md, "Request flow"):
+ * - `scope`: the scope the request acts in. Outside a workspace the deployment's `admins` group; inside one the
+ *   caller's own `admin` role there (lambda/shared/workspace.py `is_workspace_admin`; the `admins` group grants
+ *   nothing there, `require_settings_admin`).
+ * - `deployment`: the deployment's `admins` group, in every scope: the user directory's routes (`/users`, `require_admin`)
+ *   never act in a workspace.
+ */
+export interface AdminRights {
+  readonly scope: boolean;
+  readonly deployment: boolean;
+}
+
+/** Which admin an admin-only tool needs beyond the default, the scope's (`AdminRights.scope`). */
+type AdminNeed = 'deployment' | 'scope_and_deployment';
+
+/**
+ * The admin-only tools that need the deployment's `admins` group (lambda/api/users_handler.py `require_admin`): the
+ * user directory, in every scope. `set_user_access` also needs the scope's admin: its route is the scope's
+ * (`require_settings_admin`), its precheck reads the directory (`GET /users`). Every other admin-only tool, and every
+ * tool of an ADMIN_ONLY_PACKS pack, needs the scope's admin alone.
+ */
+const ADMIN_NEED_BY_TOOL: readonly (readonly [ClientToolName | ServerToolName, AdminNeed])[] = [
+  ['list_users', 'deployment'],
+  ['create_user', 'deployment'],
+  ['create_users', 'deployment'],
+  ['update_user', 'deployment'],
+  ['set_user_access', 'scope_and_deployment'],
+];
+const ADMIN_NEEDS: ReadonlyMap<string, AdminNeed> = new Map<string, AdminNeed>(ADMIN_NEED_BY_TOOL);
+
+/**
+ * A run's rights from its context's flags: `isAdmin` is the scope's admin, `deploymentAdmin` the `admins` group
+ * (absent: the same as `isAdmin`, as for every run outside a workspace, where the two are one).
+ */
+export function adminRightsOf(caller: { readonly isAdmin: boolean; readonly deploymentAdmin?: boolean }): AdminRights {
+  return { scope: caller.isAdmin, deployment: caller.deploymentAdmin ?? caller.isAdmin };
+}
+
+/** Whether `rights` hold the admin the admin-only tool `name` needs (ADMIN_NEEDS; the scope's by default). */
+export function holdsAdminFor(name: string, rights: AdminRights): boolean {
+  const need = ADMIN_NEEDS.get(name);
+  if (need === 'deployment') return rights.deployment;
+  if (need === 'scope_and_deployment') return rights.scope && rights.deployment;
+  return rights.scope;
+}
+
+/**
+ * Whether a caller gets the admin-only pack `pack`: the scope's admin, or the deployment's when the pack holds a tool
+ * that needs that admin alone (the settings pack's user directory, for a deployment admin who is no admin of the
+ * workspace the request acts in; registry.ts then offers that pack's tools by `holdsAdminFor`).
+ */
+function getsAdminPack(pack: ToolPack, rights: AdminRights): boolean {
+  if (rights.scope) return true;
+  const tools: readonly string[] = [...SERVER_TOOLS[pack], ...CLIENT_TOOLS[pack]];
+  return rights.deployment && tools.some((tool) => ADMIN_NEEDS.get(tool) === 'deployment');
+}
+
+/**
+ * The packs a caller actually gets on a page — the single place admin gating of packs lives. `deploymentAdmin`
+ * defaults to `isAdmin` (a run outside any workspace, where the scope's admin is the `admins` group).
+ */
+export function packsForPage(kind: PageKind, isAdmin: boolean, deploymentAdmin: boolean = isAdmin): ToolPack[] {
+  const rights: AdminRights = { scope: isAdmin, deployment: deploymentAdmin };
+  return PAGE_TOOL_PACKS[kind].filter((pack) => !ADMIN_ONLY_PACKS.includes(pack) || getsAdminPack(pack, rights));
 }
 
 // ── Tools ──────────────────────────────────────────────────────────────────
@@ -110,20 +188,26 @@ export const SERVER_TOOLS = {
     'get_radar', 'search_feature_requests', 'library_search',
   ],
   insights: ['get_urgent_feedback', 'list_feedback', 'get_entities', 'get_resolved_problems'],
-  project: ['get_documents', 'get_persona', 'get_product_context', 'list_project_jobs', 'consult_personas'],
+  project: [
+    'get_documents', 'get_persona', 'get_product_context', 'list_project_jobs', 'consult_personas', 'get_prototype_feedback',
+    'get_prototype_outline',
+  ],
   forms: ['list_feedback_forms', 'get_feedback_form_stats', 'get_feedback_form_submissions'],
   prioritization: ['get_prioritization'],
-  scrapers: ['list_scrapers', 'get_scraper_status', 'analyze_scraper_url', 'get_source_run', 'find_app_store_app'],
+  scrapers: [
+    'list_scrapers', 'get_scraper_status', 'analyze_scraper_url', 'get_source_run', 'list_source_runs', 'find_app_store_app',
+    'list_review_site_methods', 'list_import_runs',
+  ],
   settings: ['get_categories_config', 'get_brand_settings', 'list_users', 'get_user_access'],
   memory: ['get_memory_review'],
-  agents: ['list_agents', 'get_agent', 'get_workflow', 'list_agent_runs', 'get_agent_run', 'validate_workflow'],
+  agents: ['list_agents', 'get_agent', 'get_workflow', 'list_agent_runs', 'get_agent_run', 'validate_workflow', 'get_engineering_run'],
   company: ['get_company_context', 'get_my_context', 'get_design_system'],
   participants: ['list_participant_lists'],
 } as const satisfies Record<ToolPack, readonly string[]>;
 
 /** Write tools: proposed by the model, approved by a human, executed by the SPA. */
 export const CLIENT_TOOLS = {
-  core: ['create_project', 'remember', 'update_company_memory', 'propose_plan', 'cancel_plan'],
+  core: ['create_project', 'remember', 'update_company_memory', 'save_categories', 'propose_plan', 'cancel_plan'],
   insights: ['set_problem_resolved', 'set_feedback_category'],
   project: [
     'update_document',
@@ -138,6 +222,10 @@ export const CLIENT_TOOLS = {
     'generate_personas',
     'merge_documents',
     'build_prototype',
+    'draft_prototype_revision',
+    'set_prototype_walkthrough',
+    'restore_document_version',
+    'update_prototype_pin',
   ],
   forms: ['update_feedback_form', 'draft_feedback_form'],
   prioritization: [],
@@ -154,6 +242,7 @@ export const CLIENT_TOOLS = {
     'create_workflow',
     'update_workflow',
     'duplicate_workflow',
+    'propose_knowledge_refresh',
   ],
   company: ['update_company_context', 'update_my_context', 'update_design_system'],
   participants: ['create_participant_list', 'add_participants'],
@@ -165,8 +254,13 @@ export type ClientToolName = (typeof CLIENT_TOOLS)[ToolPack][number];
 /** Client tools whose approval card must use destructive styling. */
 export const DESTRUCTIVE_CLIENT_TOOLS: readonly ClientToolName[] = ['delete_document', 'forget_memory', 'merge_memories'];
 
-/** Client tools that need the `admins` group (on top of ADMIN_ONLY_PACKS). */
+/** Client tools that need an administrator (on top of ADMIN_ONLY_PACKS): the scope's, unless ADMIN_NEEDS says otherwise
+ *  (`holdsAdminFor`). */
 export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
+  // PUT /settings/categories is an administrator's (require_settings_admin: in a workspace its admins, else the
+  // deployment's): offered to the scope's administrators only, like the data source tools the categories-first rule
+  // precedes.
+  'save_categories',
   'run_scraper',
   'create_scraper',
   'update_scraper',
@@ -192,20 +286,33 @@ export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
   'create_workflow',
   'update_workflow',
   'duplicate_workflow',
+  // Its card starts an engineering run (POST /agents/engineering/runs, require_admin_caller): administrators only.
+  'propose_knowledge_refresh',
   'update_company_context',
   'update_design_system',
 ];
 
 /**
- * Read-only server tools that need the `admins` group: the route they wrap is
- * admin-only (analyze-url fetches a caller-chosen URL and spends a Bedrock call;
- * the user listings expose the directory). Dropped from a non-admin's toolset
- * and refused when called.
+ * Read-only server tools that need an administrator (the scope's, unless ADMIN_NEEDS says otherwise): the route they
+ * wrap is admin-only (analyze-url fetches a caller-chosen URL and spends a Bedrock call; the user listings expose the
+ * directory). Dropped from the toolset of anyone without that admin, and refused when called.
  */
-export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = ['analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run'];
+export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = [
+  'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run', 'list_import_runs',
+  'list_source_runs',
+];
 
 /**
- * Tools introduced for plan mode (docs/assistant-plan-mode.md → "New tools"),
+ * Read-only server tools whose route answers only an administrator: outside a workspace the `admins` group, inside one
+ * the workspace's own admins, decided by the API from the workspace role (`list_participant_lists`:
+ * lambda/shared/participants_access.py). Not in ADMIN_ONLY_SERVER_TOOLS: their pack is admin-only (ADMIN_ONLY_PACKS),
+ * which gates them. A plan think step of their pack runs with `admins` while its approver still is one
+ * (`admin_read_packs`, 8.00.00), so an administrator's step reads them as their chat on the page would.
+ */
+export const ADMIN_SCOPED_SERVER_TOOLS: readonly ServerToolName[] = ['list_participant_lists'];
+
+/**
+ * Tools introduced for plan mode (docs/assistant-plan-mode.md → "Tools used by plans"),
  * named here before they were implemented. Every one is now built and listed
  * in SERVER_TOOLS / CLIENT_TOOLS (and `run_source` in ADMIN_ONLY_CLIENT_TOOLS),
  * so the lists are empty; the export stays because the plan contract
@@ -278,6 +385,13 @@ export const CUSTOM_EVENTS = {
    * cancel marker the run polls, session/cancel.ts): the answer so far is all there is.
    */
   stopped: 'assistant.stopped',
+  /**
+   * A persona focus group's state (`FocusGroupEvent`, runtime/focus-group.ts): once when it starts (`status:
+   * 'running'`, its `config`) and once when it ends (`finished` with its `synthesis` and citations, or `stopped`).
+   * The session stores the last one on the run's last assistant message (`metadata.voc.focusGroup`), so the
+   * synthesis card, Save and Regenerate survive a reload.
+   */
+  focusGroup: 'assistant.focus_group',
 } as const;
 
 /**
@@ -297,12 +411,31 @@ export const SESSION_RUN_STATUSES = ['running', 'finished', 'failed', 'interrupt
  */
 export const STALE_RUN_SECONDS = 960;
 
+/**
+ * The RUN_ERROR code of a run the model check refused (no model of the chat's walk passes): the client shows its own
+ * words for it and an administrator the AI models page (runtime/errors.ts writes it; the SPA's panel reads it).
+ */
+export const MODEL_UNAVAILABLE_CODE = 'model_unavailable';
+
+/**
+ * The RUN_ERROR code of a run refused because its workspace used its daily tokens (8.00.00, the optional
+ * `-c workspaceDailyTokens` cap, lib/workspace-token-cap.ts): the chat says it in the person's language. LOCKSTEP with
+ * lambda/shared/workspace_token_cap.py `CAP_CODE`, the 429 code of the Python API.
+ */
+export const WORKSPACE_TOKEN_CAP_CODE = 'workspace_token_cap';
+
 // ── forwardedProps ─────────────────────────────────────────────────────────
 
 export const MAX_ID_LENGTH = 128;
+/** An engineering run's id: a ULID (lambda/engineering/bus/schema.py ULID, runtime/interface.py check_run_id). */
+export const ENGINEERING_RUN_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** `forwardedProps.days = 0` is the all-time window (lambda/shared/api.py `ALL_TIME_DAYS`). */
 export const ALL_TIME_DAYS = 0;
+/** The analysis window of a request that names none (a scheduled or API run): the browser's own default (frontend
+ * DEFAULT_TIME_RANGE, 14 days), the one the system prompt describes and the tools read. A plan step keeps its own
+ * (plan/write-requests.ts DEFAULT_PLAN_DAYS). */
+export const DEFAULT_WINDOW_DAYS = 14;
 
 /**
  * The filters a page shows, from its URL query, so the assistant sees what is on screen (5.35):
@@ -379,9 +512,16 @@ export const pageContextSchema = z.object({
   path: z.string().max(200),
   projectId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
   feedbackId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
+  /**
+   * The project document on screen: set on a prototype's pane (docs/prototype-builder.md, part 2), so
+   * "this prototype" names that version. A hint only: every route a tool calls with it checks access.
+   */
+  documentId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
   /** The autonomous agent on screen (`agent` page: agent detail / workflow editor / runs). */
   agentId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
-  /** Active tab on pages that have tabs (`?tab=` or local state). */
+  /** The engineering run on screen (its monitor, `/agents/engineering/<run_id>`): a ULID, get_engineering_run's default. */
+  engineeringRunId: z.string().regex(ENGINEERING_RUN_ID).optional(),
+  /** Active tab on pages that have tabs: its path segment (`/admin/<tab>/…`, `/memory/<tab>`; 7.49.00) or local state. */
   tab: z.string().max(64).optional(),
   /** Human title of the entity on screen (project name, …), ≤120 chars. */
   title: z.string().max(120).optional(),
@@ -407,6 +547,10 @@ export const MENTION_ALL_PERSONAS = 'all';
  */
 export const MENTION_TOOL_CALL_PREFIX = 'mention_';
 
+/** The Documents Library items a turn names, by id (docs/documents-library.md): its mentions' and a focus group's. */
+const libraryMentionsSchema = z.array(z.object({ item_id: z.string().regex(LIBRARY_ITEM_ID) }))
+  .min(1).max(MENTION_LIMITS.maxLibraryItems).optional();
+
 export const mentionsSchema = z.object({
   personas: z.union([
     z.literal(MENTION_ALL_PERSONAS),
@@ -418,21 +562,84 @@ export const mentionsSchema = z.object({
     version: z.number().int().min(1).max(MENTION_LIMITS.maxDocumentVersion).optional(),
   })).min(1).max(MENTION_LIMITS.maxDocuments).optional(),
   /** `#slug` of a Documents Library item (docs/documents-library.md), on every page the assistant runs on. */
-  library: z.array(z.object({ item_id: z.string().regex(LIBRARY_ITEM_ID) }))
-    .min(1).max(MENTION_LIMITS.maxLibraryItems).optional(),
+  library: libraryMentionsSchema,
 });
 export type Mentions = z.infer<typeof mentionsSchema>;
+
+/**
+ * A persona focus group (docs/project-workspace.md "Persona focus groups"), started from the project's Focus groups
+ * tab or its assistant: 2 to 6 of the project's personas, a topic (the message's own text), 1 to 3 rounds, and the
+ * project documents and Documents Library items every persona reads. Round 1 is independent; from round 2 each
+ * persona reads an anonymised digest of the others' points after one moderator follow-up; a synthesis ends it.
+ * Every statement is synthetic and cites real feedback as `[fb:<id>]` from the persona's evidence pack only.
+ */
+export const FOCUS_GROUP_LIMITS = { minPersonas: 2, maxPersonas: 6, maxRounds: 3, maxTopicChars: 2000 } as const;
+/**
+ * What every persona call reads besides its profile and evidence, in characters: the chosen project documents' text,
+ * all of them together, shared equally (`documents`), and a focus group's Documents Library passages (`library`). The
+ * stream bounds the prompts by these; the Focus groups tab's cost line counts them before the start.
+ */
+export const PERSONA_READING_CHARS = { documents: 30_000, library: 12_000 } as const;
+/**
+ * Tool call ids of a focus group's persona answers start with this, then the round (`focus_r2_…`): each answer is a
+ * `consult_personas` call the server makes itself, the persona round's shape (MENTION_TOOL_CALL_PREFIX).
+ */
+export const FOCUS_GROUP_TOOL_CALL_PREFIX = 'focus_';
+/**
+ * A review citation in a persona's answer or the synthesis: `[fb:<feedback_id>]`. The server strips every id outside
+ * the persona's evidence pack (runtime/focus-group.ts) before it is shown or stored; the SPA renders the rest as
+ * chips that open the review. LOCKSTEP with lambda/shared/focus_group_documents.py CITATION.
+ */
+export const FEEDBACK_CITATION = /\[fb:([A-Za-z0-9_-]{1,128})\]/g;
+
+export const focusGroupSchema = z.object({
+  persona_ids: z.array(z.string().min(1).max(MAX_ID_LENGTH))
+    .min(FOCUS_GROUP_LIMITS.minPersonas).max(FOCUS_GROUP_LIMITS.maxPersonas)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each persona takes part once'),
+  rounds: z.number().int().min(1).max(FOCUS_GROUP_LIMITS.maxRounds),
+  documents: z.array(z.object({ document_id: z.string().min(1).max(MAX_ID_LENGTH) }))
+    .min(1).max(MENTION_LIMITS.maxDocuments).optional(),
+  library: libraryMentionsSchema,
+}).strict();
+export type FocusGroup = z.infer<typeof focusGroupSchema>;
+
+/** One point of a synthesis: a sentence, its citations inline. */
+const synthesisPoints = z.array(z.string().max(1000)).max(8);
+export const focusGroupSynthesisSchema = z.object({
+  agreements: synthesisPoints,
+  disagreements: synthesisPoints,
+  open_questions: synthesisPoints,
+});
+export type FocusGroupSynthesis = z.infer<typeof focusGroupSynthesisSchema>;
+
+export const FOCUS_GROUP_STATUSES = ['running', 'finished', 'stopped'] as const;
+/** The `assistant.focus_group` CUSTOM event's value (CUSTOM_EVENTS.focusGroup). */
+export const focusGroupEventSchema = z.object({
+  status: z.enum(FOCUS_GROUP_STATUSES),
+  config: focusGroupSchema,
+  /** The rounds every persona was asked (fewer than `config.rounds` when stopped). */
+  rounds_completed: z.number().int().min(0).max(FOCUS_GROUP_LIMITS.maxRounds),
+  synthesis: focusGroupSynthesisSchema.optional(),
+  /** Every review cited in the answers and the synthesis, each from a pack: the saved document's lineage. */
+  cited_feedback_ids: z.array(z.string().min(1).max(MAX_ID_LENGTH)).max(120),
+  /** Personas the project no longer has; personas without an answer are named in their cards. */
+  missing_persona_ids: z.array(z.string().min(1).max(MAX_ID_LENGTH)).max(FOCUS_GROUP_LIMITS.maxPersonas),
+});
+export type FocusGroupEvent = z.infer<typeof focusGroupEventSchema>;
 
 export const forwardedPropsSchema = z.object({
   page: pageContextSchema,
   /** Personas and documents (project pages only) and library items (any page) mentioned in THIS message. */
   mentions: mentionsSchema.optional(),
+  /** A persona focus group on this message's topic (project pages only; FOCUS_GROUP_LIMITS). */
+  focusGroup: focusGroupSchema.optional(),
   /** Global time-range picker, 0–9999 (0 = all time), default 7. 9999 = MAX_WINDOW_DAYS (pinned in server-tools.test.ts). */
   days: z.number().int().min(ALL_TIME_DAYS).max(9999).optional(),
   dateBasis: z.enum(['imported', 'review']).optional(),
   /** UI language (i18n.language); unsupported values degrade to English. */
   responseLanguage: z.string().max(16).optional(),
-  /** Opt-in public web search; ignored when the gateway is not deployed. */
+  /** Public web search for this message: the person's choice (the composer's globe; on by default since 7.41.00, a
+   *  stored choice kept); ignored when the gateway is not deployed. */
   useWebSearch: z.boolean().optional(),
   /** The /chat filter panel's scope (chatScopeSchema); the page filters are a floor too. */
   scope: chatScopeSchema.optional(),

@@ -17,7 +17,8 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import type { RouteHandler } from '@test/fetchApiRoutes'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const { default: MemoryList } = await import('./MemoryList')
 
@@ -149,7 +150,8 @@ describe('Editing and confirming your own memory', () => {
     route(routes)
     const user = userEvent.setup()
     renderWithQueryClient(<MemoryList scope="personal" canCurate={false} />)
-    await user.click(await screen.findByRole('button', { name: 'Edit memory: I like short answers' }))
+    await user.click(await screen.findByRole('button', { name: 'More actions for I like short answers' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
     return user
   }
 
@@ -197,6 +199,6 @@ describe('Editing and confirming your own memory', () => {
     route({ 'GET /memory': () => ({ items: [mine] }) })
     renderWithQueryClient(<MemoryList scope="personal" canCurate={false} />)
     const button = await screen.findByRole('button', { name: 'Still true: I like short answers' })
-    expect(button).toHaveAttribute('title', 'Confirm this is still true, so it is not archived after 90 unused days')
+    expect(button).toHaveAccessibleDescription('Confirm this is still true, so it is not archived after 90 unused days')
   })
 })

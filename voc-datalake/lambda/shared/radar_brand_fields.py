@@ -16,12 +16,11 @@ the SSRF guard, which judges every hop and pins the connection.
 
 from __future__ import annotations
 
-import ipaddress
 from collections.abc import Iterable
 from typing import Final
 from urllib.parse import urlparse
 
-from shared.url_policy import BLOCKED_HOSTNAMES
+from shared.url_policy import BLOCKED_HOSTNAMES, is_ip_literal
 
 __all__ = [
     'DEFAULT_LANGUAGE',
@@ -65,14 +64,6 @@ def effective_language(language: str | None, domains: Iterable[str]) -> str:
     return TLD_LANGUAGES.get(first.rsplit('.', 1)[-1], DEFAULT_LANGUAGE) if first else DEFAULT_LANGUAGE
 
 
-def _is_ip_literal(host: str) -> bool:
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return True
-
-
 def _feed_url_problem(url: str) -> str | None:
     """Why ``url`` is not an acceptable feed URL (shape only, no DNS), or None."""
     if len(url) > MAX_FEED_URL_CHARS:
@@ -89,7 +80,7 @@ def _feed_url_problem(url: str) -> str | None:
         (parsed.scheme != 'https', 'must start with https://'),
         ('@' in parsed.netloc, 'must not hold credentials'),
         ('#' in url, 'must not have a #fragment'),
-        (not host or '.' not in host or host in BLOCKED_HOSTNAMES or _is_ip_literal(host),
+        (not host or '.' not in host or host in BLOCKED_HOSTNAMES or is_ip_literal(host),
          'needs a public host name like example.com'),
     )
     return next((message for failed, message in problems if failed), None)

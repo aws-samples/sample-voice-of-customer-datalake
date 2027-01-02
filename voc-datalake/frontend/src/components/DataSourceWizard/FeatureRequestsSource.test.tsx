@@ -14,6 +14,7 @@ import type { FeatureBoard } from '../../api/featureBoardsSchema'
 const listBoards = vi.hoisted(() => vi.fn())
 vi.mock('../../api/featureRequestsApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../api/featureRequestsApi')>(),
+  // The current scope's boards (8.00.00: in a workspace its own), the board pages' own API.
   appFeatureRequestsApi: { listBoards },
 }))
 vi.mock('../../hooks/useDisplayLabels', () => ({ useDisplayLabels: () => ({ source: (id: string) => id, category: (id: string) => id }) }))

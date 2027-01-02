@@ -64,6 +64,10 @@
     "label": "Vue des données"
   },
   "title": "Explorateur de données",
+  "workspaceAdminsOnly": {
+    "title": "Réservé aux administrateurs de cet espace de travail",
+    "body": "Seuls les administrateurs de {{name}} peuvent y utiliser l'Explorateur de données. Demandez à l'un d'eux de vous nommer administrateur de l'espace de travail, ou ouvrez l'Explorateur de données hors de l'espace de travail pour voir les données du déploiement."
+  },
   "details": {
     "title": "Titre",
     "text": "Avis",
@@ -84,7 +88,7 @@
     "loading": "Chargement de la qualité des données…",
     "empty": "Aucun retour sur cette période.",
     "unratedShare": "{{share}} des retours de cette période ne sont pas encore évalués.",
-    "backfillHint": "Les retours enregistrés avant l'existence des évaluations n'ont pas de niveau ; un retraitement des catégories (Administration → Taxonomie) les évalue.",
+    "backfillHint": "Les retours enregistrés avant l'existence des évaluations n'ont pas de niveau ; un retraitement des catégories (Administration → Taxonomie → Catégories) les évalue.",
     "chartTop_one": "Le graphique montre la source la plus active ; le tableau liste toutes les sources.",
     "chartTop_other": "Le graphique montre les {{count, number}} sources les plus actives ; le tableau liste toutes les sources.",
     "chartTop_many": "Le graphique présente les {{count, number}} de sources les plus actives ; le tableau répertorie toutes les sources.",
@@ -138,10 +142,39 @@
   },
   "fields": {
     "title": "Champs",
+    "datasets": {
+      "label": "Jeu de données",
+      "feedback": "Retours",
+      "projects": "Projets",
+      "documents": "Documents",
+      "personas": "Personas",
+      "aggregates": "Agrégats",
+      "settings": "Paramètres",
+      "jobs": "Tâches",
+      "audit": "Audit"
+    },
     "description": "Ce que signifie chaque champ enregistré d’un retour : son type, l’étape qui le renseigne, s’il contient des données personnelles, ce qu’une règle de source de masquage ou de résumé seul lui fait, et ses valeurs autorisées. Les significations sont en anglais.",
+    "datasetDescriptions": {
+      "projects": "Ce que signifie chaque attribut enregistré d’un projet : son type, l’étape qui le définit, s’il contient des données personnelles et ses valeurs autorisées. Aucune politique de confidentialité d’une source ne s’y applique. Les significations sont en anglais.",
+      "documents": "Ce que signifie chaque attribut enregistré d’un document de projet : son type, l’étape qui le définit, s’il contient des données personnelles et ses valeurs autorisées. Aucune politique de confidentialité d’une source ne s’y applique. Les significations sont en anglais.",
+      "personas": "Ce que signifie chaque attribut enregistré d’une persona : son type, l’étape qui le définit, s’il contient des données personnelles et ses valeurs autorisées. Aucune politique de confidentialité d’une source ne s’y applique. Les significations sont en anglais.",
+      "aggregates": "Ce que signifie chaque attribut des compteurs précalculés (les lignes de métriques Gold) : son type, l’étape qui le définit et ses valeurs autorisées. Les significations sont en anglais.",
+      "settings": "Ce que signifie chaque attribut des lignes de configuration : son type, l’étape qui le définit, s’il contient des données personnelles et ses valeurs autorisées. Les significations sont en anglais.",
+      "jobs": "Ce que signifie chaque attribut des lignes de tâches (effacements, retraitements, exports et leurs verrous) : son type, l’étape qui le définit, s’il contient des données personnelles et ses valeurs autorisées. Les significations sont en anglais.",
+      "audit": "Ce que signifie chaque attribut des lignes d’audit (pierres tombales, suppressions, écritures et passages de rétention) : son type, l’étape qui le définit, s’il contient des données personnelles et ses valeurs autorisées. Les significations sont en anglais."
+    },
     "loading": "Chargement des champs…",
     "empty": "L’API n’a renvoyé aucun champ.",
     "caption": "Champs d’un retour ({{table}})",
+    "captions": {
+      "projects": "Champs d’un projet ({{table}})",
+      "documents": "Champs d’un document de projet ({{table}})",
+      "personas": "Champs d’une persona ({{table}})",
+      "aggregates": "Champs d’une ligne de métriques ({{table}})",
+      "settings": "Champs d’une ligne de configuration ({{table}})",
+      "jobs": "Champs d’une ligne de tâche ({{table}})",
+      "audit": "Champs d’une ligne d’audit ({{table}})"
+    },
     "keyBadge": "clé",
     "redact": "Masquage : {{effect}}",
     "summaryOnly": "Résumé seul : {{effect}}",

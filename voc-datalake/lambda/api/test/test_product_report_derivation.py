@@ -31,7 +31,7 @@ def _generate(table):
          patch.object(product_context, 'get_context', return_value={'context': CONTEXT}), \
          patch.object(product_context, 'build_product_context_block', return_value='### Structured product context\n**Product**: Acme'), \
          patch('shared.converse.converse', return_value='# Product description\n\nAcme does the thing.'):
-        return product_context.generate_report('proj-1', {})
+        return product_context.generate_report('proj-1', {}, workspace=None)
 
 
 class TestProductReportDerivation:

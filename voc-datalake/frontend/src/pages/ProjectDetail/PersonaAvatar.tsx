@@ -3,7 +3,7 @@
  */
 import clsx from 'clsx'
 import { useState } from 'react'
-import { SIZE_CLASSES } from './types'
+import { SIZE_CLASSES, SIZE_PIXELS } from './types'
 import type { PersonaAvatarProps } from './types'
 
 // Fallback gradient avatar component - defined outside to avoid recreation during render
@@ -37,6 +37,11 @@ export default function PersonaAvatar({
           src={avatarUrl}
           alt={persona.name}
           data-testid="persona-avatar"
+          width={SIZE_PIXELS[size]}
+          height={SIZE_PIXELS[size]}
+          // The large avatar is a persona page's one picture, at its top: loaded at once. The small ones are lists.
+          loading={size === 'lg' ? 'eager' : 'lazy'}
+          decoding="async"
           className={clsx(sizeClass, 'rounded-full object-cover border-2 border-accent/30 flex-shrink-0')}
           onError={() => setFailedUrl(avatarUrl)}
         />

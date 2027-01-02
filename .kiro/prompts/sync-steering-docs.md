@@ -36,10 +36,11 @@ Read these files to extract accurate technical details:
 
 **Lambda Functions (for structure.md):**
 - List all files in `voc-datalake/lambda/api/` and `voc-datalake/plugins/`
-- Check the other lambda subdirectories (`processor`, `aggregator`, `research`, `jobs`, `memory`, `agents`, `stream`, `shared`)
+- Check the other lambda subdirectories (`ls voc-datalake/lambda`: `processor`, `aggregator`, `research`, `jobs`,
+  `memory`, `agents`, `engineering`, `briefing`, `stream`, `shared` and the rest)
 
 **Frontend Dashboard (for structure.md):**
-- `voc-datalake/frontend/src/App.tsx` - Main app structure
+- `voc-datalake/frontend/src/App.tsx` and `src/routes.tsx` - Main app structure and the router
 - List all components in `voc-datalake/frontend/src/components/`
 - List all pages in `voc-datalake/frontend/src/pages/`
 - `voc-datalake/frontend/src/api/client.ts` - API client types
@@ -61,12 +62,13 @@ For each steering file, check:
 - [ ] File descriptions are accurate
 
 #### tech.md
-- [ ] Python version matches Lambda runtime in CDK stack
+- [ ] Python and Node.js versions match the Lambda runtimes in the CDK stacks
 - [ ] React/Vite versions match package.json
 - [ ] AWS services list is complete
 - [ ] API endpoints match actual Lambda handlers
 - [ ] S3 bucket names/purposes are accurate
-- [ ] AI model (Bedrock) configuration is current
+- [ ] AI model (Bedrock) configuration is current (`lib/utils/model-allowlist.ts`, `lambda/shared/model_config.py`)
+- [ ] Context flags and their defaults match the CDK code (`-c` keys read with `tryGetContext`)
 
 #### product.md
 - [ ] Features list matches implemented functionality

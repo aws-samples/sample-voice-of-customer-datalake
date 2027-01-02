@@ -24,6 +24,7 @@ they cannot see:
 import importlib
 import os
 import sys
+from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -187,6 +188,7 @@ class TestTheStoredItemIsExactlyTheDocumentedShape:
             'sk': 'CONV#c1',
             'conversation_id': 'c1',
             'kind': 'assistant',
+            'scope_kind': 'assistant',
             'title': 'Churn deep-dive',
             'messages_json': '[{"role":"user","content":"字 1.5"}]',
             'page_json': '{"kind":"project","name":"é"}',
@@ -208,7 +210,7 @@ class TestTheStoredItemIsExactlyTheDocumentedShape:
         mock_table = MagicMock()
         mock_table.get_item.return_value = {'Item': {'created_at': '2025-12-31T00:00:00+00:00'}}
         with patch.object(chat_handler, 'conversations_table', mock_table):
-            chat_handler._save_assistant_conversation(PK_A, 'c1', _body(conv_id='c1'))
+            chat_handler._save_assistant_conversation(chat_handler._Caller(PK_A, None), 'c1', _body(conv_id='c1'))
         mock_table.get_item.assert_called_once_with(
             Key={'pk': PK_A, 'sk': 'CONV#c1'},
             ProjectionExpression='#created, #updated, #rid, #rs, #rev, #ct, #kind',
@@ -235,13 +237,16 @@ class TestTheStoredItemIsExactlyTheDocumentedShape:
 
 class TestTheLegacySaveIsByteForByte:
     def test_a_generated_id_is_conv_plus_a_20_digit_utc_stamp(self, table):
+        before = datetime.now(UTC).strftime('%Y%m%d%H%M%S')
         with _as(USER_A, body={'title': 'T'}):
             result = chat_handler.save_conversation(conversation_id='new')
+        after = datetime.now(UTC).strftime('%Y%m%d%H%M%S')
         generated = result['id']
         assert generated.startswith('conv-')
         assert len(generated) == len('conv-') + 20
         assert generated[len('conv-'):].isdigit()
-        assert generated[len('conv-'):][:4] == '2026'
+        # the stamp is the save's UTC time to the second (then six more digits), not a fixed year
+        assert before <= generated[len('conv-'):][:14] <= after
         assert table.items[(PK_A, f'CONV#{generated}')]['conversation_id'] == generated
 
     def test_every_default_of_the_old_shape(self, table):
@@ -254,7 +259,8 @@ class TestTheLegacySaveIsByteForByte:
         assert item['filters'] == {}
         assert chat_handler._is_iso_timestamp(item['created_at']) is True
         assert chat_handler._is_iso_timestamp(item['updated_at']) is True
-        assert set(item) == {'pk', 'sk', 'conversation_id', 'title', 'messages', 'filters',
+        # (8.00.00, W7b) and its kind, so the erasure's citation walk reaches it by Query (shared/conversations.py)
+        assert set(item) == {'pk', 'sk', 'conversation_id', 'title', 'messages', 'filters', 'kind',
                              'created_at', 'updated_at'}
 
     def test_every_field_of_the_body_is_stored_under_its_own_name(self, table):
@@ -268,7 +274,7 @@ class TestTheLegacySaveIsByteForByte:
         assert table.items[(PK_A, 'CONV#legacy-1')] == {
             'pk': PK_A, 'sk': 'CONV#legacy-1', 'conversation_id': 'legacy-1', 'title': 'Old chat',
             'messages': [{'role': 'user', 'content': 'hi'}],
-            'filters': {'days': 7, 'source': 'webscraper'},
+            'filters': {'days': 7, 'source': 'webscraper'}, 'kind': 'chat',
             'created_at': '2020-01-01T00:00:00Z', 'updated_at': FIXED_NOW,
         }
 
@@ -454,18 +460,24 @@ class TestTheRoutesCheckIdentityThenConfiguration:
         assert chat_handler._conversations_store() is table
 
     def test_a_delete_targets_exactly_the_callers_key(self, table):
+        table.get_item = MagicMock(return_value={})
         table.delete_item = MagicMock(return_value={})
         table.put_item = MagicMock()
         with _as(USER_A):
             assert chat_handler.delete_conversation(conversation_id='conv_1') == {'success': True}
-        table.delete_item.assert_called_once_with(Key={'pk': PK_A, 'sk': 'CONV#conv_1'}, ReturnValues='ALL_OLD')
+        table.get_item.assert_called_once_with(Key={'pk': PK_A, 'sk': 'CONV#conv_1'}, ConsistentRead=True,
+                                               ProjectionExpression='pk')
+        table.delete_item.assert_called_once_with(Key={'pk': PK_A, 'sk': 'CONV#conv_1'})
         table.put_item.assert_not_called()  # nothing was there: no delete record
 
-    def test_a_delete_that_removed_a_conversation_is_recorded_as_the_caller(self, table):
-        table.delete_item = MagicMock(return_value={'Attributes': {'pk': PK_A, 'sk': 'CONV#conv_1'}})
-        table.put_item = MagicMock()
+    def test_a_delete_of_a_conversation_is_recorded_as_the_caller_before_it_runs(self, table):
+        order = MagicMock()
+        table.get_item = MagicMock(return_value={'Item': {'pk': PK_A}})
+        table.delete_item = MagicMock(side_effect=lambda **kw: order('delete', kw) or {})
+        table.put_item = MagicMock(side_effect=lambda **kw: order('record', kw['Item']['pk']))
         with _as(USER_A):
             chat_handler.delete_conversation(conversation_id='conv_1')
+        assert [entry.args[0] for entry in order.call_args_list] == ['record', 'delete']
         item = table.put_item.call_args.kwargs['Item']
         assert (item['pk'], item['kind'], item['target']) == ('AUDIT#delete', 'conversation', {'conversation_id': 'conv_1'})
         assert item['actor']['kind'] == 'user'

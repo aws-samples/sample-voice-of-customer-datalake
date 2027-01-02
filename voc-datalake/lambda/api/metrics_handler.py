@@ -2,6 +2,16 @@
 VoC Metrics API Lambda
 Handles read-only queries: /feedback/*, /metrics/*
 Split from main handler to reduce Lambda resource policy size.
+
+Two paths (docs/multi-workspace.md, "Request flow"; shared/workspace_request.py): a request that sends
+``X-Workspace-Id`` acts in that workspace (resolved before the route runs: 400 for an empty header, the one 404 for
+a non-member, an unknown or deleting workspace; a platform admin enters as admin, live-checked and audited), and
+every read then goes through shared/ws_repo.py ``ws_table`` on the workspace's partitions: the items by id
+(``WS#{ws}#FEEDBACK#…``), by date, category, urgency and channel (``WS#{ws}#DATE#…`` …), the counters
+(``WS#{ws}#METRIC#…``, ``metric_type`` ``WS#{ws}#<type>``), its data_version and watermark, and the response cache
+keyed by the workspace too. A request with no such header reads the deployment, exactly as before. The categories,
+dimensions and restricted sources a route reads are the request's workspace's (since 7.08.00; the deployment's
+without the header); the caller's own category-access row stays the deployment's (phase 3).
 """
 
 import os
@@ -12,10 +22,18 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from aws_lambda_powertools.event_handler.exceptions import NotFoundError
-from boto3.dynamodb.conditions import ConditionBase, Key
+from boto3.dynamodb.conditions import ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import category_access, data_quality, feedback_catalogue, other_category, release_watch, source_profile
+from shared import (
+    adoption_metrics_routes,
+    category_access,
+    data_catalogue,
+    data_quality,
+    other_category,
+    release_watch,
+    source_profile,
+)
 from shared import category_scope_query as scope_query
 from shared.api import (
     DATE_BASIS_IMPORTED,
@@ -32,6 +50,9 @@ from shared.api import (
     validate_int,
     validate_limit,
 )
+from shared.app_feedback import APP_FEEDBACK_KIND
+from shared.app_feedback import DEPLOYMENT_KEY as APP_FEEDBACK_KEY
+from shared.app_feedback_tag import readable_by_id
 from shared.aws import get_dynamodb_resource
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_event
@@ -39,18 +60,24 @@ from shared.channel_index import CHANNEL_INDEX_FIELDS, ChannelIndexUnavailable, 
 from shared.concurrency import concurrently, ordered_map
 from shared.data_version import VersionRead
 from shared.dimension_config import allowed_values, load_dimensions_config
-from shared.exceptions import ConfigurationError, ValidationError
+from shared.exceptions import ConfigurationError, ServiceError, ValidationError
 from shared.feedback import (
     PERSONA_PREFIX,
     basis_date,
     has_legacy_persona_buckets,
     persona_bucket,
-    window_cutoff,
 )
 from shared.feedback_cursor import decode_key_cursor, decode_offset_cursor, encode_key_cursor, encode_offset_cursor
+from shared.feedback_partitions import (
+    FEEDBACK_ID_INDEX_PARTITION,
+    category_partition,
+    date_partition,
+    feedback_id_partition,
+    urgency_partition,
+)
 from shared.feedback_similarity import rank_similar
 from shared.feedback_types import FEEDBACK_TYPE_KEY
-from shared.github_metrics import GITHUB_SOURCE, github_breakdown, issue_attributes, matches_issue_filters
+from shared.github_metrics import ISSUE_SOURCE, github_breakdown, issue_attributes, matches_issue_filters
 from shared.indexes import (
     AGGREGATES_BY_METRIC_TYPE_INDEX,
     FEEDBACK_BY_CATEGORY_INDEX,
@@ -71,14 +98,25 @@ from shared.metric_keys import (
     SENTIMENT_PREFIX,
     SOURCE_PREFIX,
     TAG_PREFIX,
+    URGENT_PK,
     USEFULNESS_METRIC_TYPE,
     USEFULNESS_PREFIX,
+    metric_partition,
+    metric_type_partition,
 )
 from shared.problem_aggregation import PROBLEM_READ, SlimRead, aggregate_problems, parse_problem_query
 from shared.response_cache import memoized_route, request_versions
+from shared.review_date_index import index_ready, read_review_window
+from shared.scoped_query import SortRange, query_partition
+from shared.source_erasure import counted_sources
 from shared.time_budget import ROW_CAP_PARTIAL_REASON, WalkBudget, budgeted_days
 from shared.urgent_pages import URGENCY_KEY_FIELDS, UrgentPage, read_urgent_page
 from shared.usefulness import USEFULNESS_FIELD
+from shared.window_end import Day, as_until, before_end, end_moment, parse_until
+from shared.workspace import WorkspaceContext
+from shared.workspace_config import get_config_item
+from shared.workspace_request import RequestWorkspace
+from shared.ws_repo import WorkspaceScope, optional_scope, ws_table
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.service_resource import Table
@@ -115,8 +153,9 @@ BATCH_GET_BACKOFF_SECONDS = 0.05
 # GSI rows may be dropped, so read this many candidates per requested item.
 URGENT_FILTERED_OVERFETCH = 5
 
-# The urgency index partition every urgent read (and its next_token) stays in.
-URGENT_PARTITION = 'URGENCY#high'
+# The urgency every urgent read (and its next_token) stays in: the partition `URGENCY#high`, or the
+# workspace's `WS#{ws}#URGENCY#high` (`_urgent_partition`).
+URGENT_URGENCY = 'high'
 
 # The fields `/feedback/search` matches `q` against (substring, case-insensitive).
 SEARCH_TEXT_FIELDS = ('original_text', 'title', 'problem_summary')
@@ -130,13 +169,14 @@ SIMILAR_CANDIDATE_ROWS = 100
 # What the day walks of the metric routes and the `/feedback` candidate window read
 # off a review: the table keys (a list page is fetched in full by key), every field a
 # metric or a list filter reads (`CHANNEL_INDEX_FIELDS`, the same contract the channel
-# index serves those routes with) and the channel. A projected row is a tenth of a
+# index serves those routes with, the channel included). A projected row is a tenth of a
 # full review, and decoding thousands of full reviews was most of these routes' CPU.
 # The caps and page size are the full-row walk's, so the walk reads exactly the same
 # rows, pages and partial flags as before; only the attributes decoded shrink.
-METRIC_ROW_FIELDS = ('pk', 'sk', *CHANNEL_INDEX_FIELDS, 'source_channel')
-# `/feedback/entities`' issue sample reads only the problem summary.
-ISSUE_SAMPLE_PROJECTION = {'ProjectionExpression': '#ps', 'ExpressionAttributeNames': {'#ps': 'problem_summary'}}
+METRIC_ROW_FIELDS = ('pk', 'sk', *CHANNEL_INDEX_FIELDS)
+# `/feedback/entities`' issue sample reads only the problem summary, and the tags its filter reads (7.66.00).
+ISSUE_SAMPLE_PROJECTION = {'ProjectionExpression': '#ps, #tags',
+                           'ExpressionAttributeNames': {'#ps': 'problem_summary', '#tags': 'tags'}}
 
 def _metric_row_read() -> SlimRead:
     """`METRIC_ROW_FIELDS` with the full-row walk's caps, read at call time like the walk reads them.
@@ -174,14 +214,14 @@ feedback_table = dynamodb.Table(FEEDBACK_TABLE) if FEEDBACK_TABLE else None
 aggregates_table = dynamodb.Table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None
 
 
-def _feedback_table() -> Table:
+def _feedback_table() -> 'Table':
     """The feedback table; ConfigurationError when FEEDBACK_TABLE is unset."""
     if feedback_table is None:
         raise ConfigurationError('Feedback table not configured')
     return feedback_table
 
 
-def _aggregates_table() -> Table:
+def _aggregates_table() -> 'Table':
     """The aggregates table; ConfigurationError when AGGREGATES_TABLE is unset."""
     if aggregates_table is None:
         raise ConfigurationError('Aggregates table not configured')
@@ -189,6 +229,68 @@ def _aggregates_table() -> Table:
 
 # API resolver with standard CORS
 app = create_api_resolver()
+
+# The workspace a request acts in (shared/workspace_request.py): its warm container's memberships (30 s).
+_workspace = RequestWorkspace()
+WORKSPACE_CONTEXT_KEY = 'metrics_membership'
+WORKSPACE_NOT_RESOLVED = 'Could not read the data. Please retry.'
+
+
+def _ws_context() -> WorkspaceContext | None:
+    """The membership THIS request acts in (None: deployment-wide), resolved once per request.
+
+    Set only by `_workspace_first`, which resolves it afresh at the start of every request (overwriting whatever
+    the context holds), so a caller who is no member is refused before anything is read, and a value left on the
+    context can never stand in for this request's. Fails closed: when the key is absent (a data helper reached
+    without the middleware), it raises `WorkspaceNotResolved` (a 500, logged), never resolves the header again
+    (Powertools keeps the last event after a `resolve`, so that could be an EARLIER request's) and never falls back
+    to deployment-wide.
+    """
+    if WORKSPACE_CONTEXT_KEY not in app.context:
+        # The answer is the fixed 500 text; the shared exception handler logs it with its stack (ServiceError).
+        raise WorkspaceNotResolved(WORKSPACE_NOT_RESOLVED)
+    return app.context[WORKSPACE_CONTEXT_KEY]
+
+
+def _ws_scope() -> WorkspaceScope | None:
+    """The workspace THIS request acts in (None: deployment-wide): `_ws_context`'s scope."""
+    return optional_scope(_ws_context())
+
+
+class WorkspaceNotResolved(ServiceError):
+    """A programming error: a data read outside `_workspace_first` (answered as a fixed 500, logged)."""
+
+
+def _request_context() -> WorkspaceContext | None:
+    """The current event's resolved membership (shared/workspace_request.py), None when there is no event."""
+    event = getattr(app, 'current_event', None)
+    raw = getattr(event, 'raw_event', None) if event is not None else None
+    return _workspace.context(raw) if isinstance(raw, dict) else None
+
+
+def _workspace_first(resolver: Any, next_middleware: Any) -> Any:
+    """Resolver middleware: the request's workspace is resolved (or refused) before its route reads anything, and
+    kept on the context for the request (never a value an earlier call left there)."""
+    resolver.append_context(**{WORKSPACE_CONTEXT_KEY: _request_context()})
+    return next_middleware(resolver)
+
+
+app.use(middlewares=[_workspace_first])
+# The leadership view (7.70.00), GET /metrics/adoption (shared/adoption_metrics_routes.py), on this module's table.
+adoption_metrics_routes.bind_aggregates_table(lambda: aggregates_table)
+app.include_router(adoption_metrics_routes.app)
+
+
+def _feedback_query(partition_attribute: str, partition: str, *, sort: SortRange | None = None,
+                    **kwargs: Any) -> dict:
+    """One page of a voc-feedback (index) partition, in the request's scope (shared/scoped_query.py)."""
+    return query_partition(_ws_scope(), _feedback_table(), partition_attribute, partition, sort=sort, **kwargs)
+
+
+def _aggregates_query(partition_attribute: str, partition: str, *, sort: SortRange | None = None,
+                      **kwargs: Any) -> dict:
+    """One page of a voc-aggregates (index) partition, in the request's scope (shared/scoped_query.py)."""
+    return query_partition(_ws_scope(), _aggregates_table(), partition_attribute, partition, sort=sort, **kwargs)
 
 
 # ============================================
@@ -204,20 +306,24 @@ app = create_api_resolver()
 # A review can never be imported before it was written, so at date granularity
 # `date(source_created_at) <= date`. That means the import-date window queried
 # via gsi1-by-date always CONTAINS every item whose review date falls in the
-# same window — review-basis filtering is a post-filter over the same window,
-# with no extra GSI required.
+# same window — review-basis filtering is a post-filter over the same window.
+# Since 8.00.00 a review window reads its own days from gsi6-by-review-date once
+# the scope's backfill mark exists (`_review_index_rows`, shared/review_date_index.py),
+# and walks the import days as above until then (and for all time, and for a read whose filters or caller's scope
+# narrow its rows: they are pushed down there).
 
 
 def _query_partition(
     index_name: str,
-    key_expr,
+    partition_attribute: str,
+    partition: str,
     max_matched: int,
     sources: tuple[str, ...] = (),
     scope: CategoryScope | None = None,
     row_condition: ConditionBase | None = None,
     read: SlimRead | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Page one GSI partition via LastEvaluatedKey.
+    """Page one GSI partition (``partition_attribute`` = ``partition``, in the request's scope) via LastEvaluatedKey.
 
     ``read`` (a :class:`SlimRead`) projects each row to its fields and lifts the
     page size and the per-partition scan ceiling to what such rows afford.
@@ -244,12 +350,11 @@ def _query_partition(
     last_key = None
     has_more = False
     row_filter = scope_query.combine(
-        any_of('source_platform', sources), scope_query.scope_filter(scope), row_condition)
+        any_of('source_platform', sources), _scope_filter(scope), row_condition)
     max_scanned = read.max_scanned_per_partition if read else MAX_SCANNED_PER_PARTITION
     while True:
         kwargs: dict[str, Any] = {
             'IndexName': index_name,
-            'KeyConditionExpression': key_expr,
             'Limit': read.page_limit if read else DATE_QUERY_LIMIT,
             'ScanIndexForward': False,
             **(read.query_kwargs() if read else {}),
@@ -258,7 +363,7 @@ def _query_partition(
             kwargs['FilterExpression'] = row_filter
         if last_key:
             kwargs['ExclusiveStartKey'] = last_key
-        response = _feedback_table().query(**kwargs)
+        response = _feedback_query(partition_attribute, partition, **kwargs)
         matched.extend(response.get('Items', []))
         scanned += response.get('ScannedCount', len(response.get('Items', [])))
         last_key = response.get('LastEvaluatedKey')
@@ -324,11 +429,11 @@ def _scan_recent_items(
     items: list[dict[str, Any]] = []
     is_partial = False
     previous: str | None = None
-    for i, date in enumerate(budgeted_days(days, budget)):
+    for i, date in enumerate(budgeted_days(days, budget, _window_now())):
         remaining = soft_cap - len(items)
         day_items, day_has_more = _query_partition(
             FEEDBACK_BY_DATE_INDEX,
-            Key('gsi1pk').eq(f'DATE#{date}'),
+            'gsi1pk', date_partition(_ws_scope(), date),
             max_matched=min(per_day_limit, remaining) if per_day_limit else remaining,
             sources=sources,
             scope=scope,
@@ -363,8 +468,13 @@ def _scan_window_items(
     containment note above).
     """
     channel_rows = _channel_rows(days, extra, scope) if slim else None
+    review_rows = None if channel_rows is not None else _review_index_rows(days, date_basis, extra, read, scope)
     if channel_rows is not None:
         items, is_partial = channel_rows
+        # (the channel index is read from the window's first day on: a window ending on `until` stops there)
+        items = before_end(items, _window_until())
+    elif review_rows is not None:
+        items, is_partial = review_rows
     else:
         items, is_partial = _scan_recent_items(
             days, sources=extra.sources, scope=scope, row_condition=extra.row_condition(),
@@ -375,6 +485,29 @@ def _scan_window_items(
     return items, is_partial
 
 
+def _review_index_rows(
+    days: int, date_basis: str, extra: ItemFilters, read: SlimRead | None, scope: CategoryScope | None = None,
+) -> tuple[list[dict[str, Any]], bool] | None:
+    """A review-date window's rows from ``gsi6-by-review-date`` (shared/review_date_index.py): the reviews written in
+    the requested window, each read from the table (``read``'s fields, or whole rows), at most the walk's soft cap.
+
+    None on the import basis, before the request's scope is backfilled (its mark), for an all-time window (no first
+    day), without the index, or (8.00.00 review) when the request narrows the rows a DynamoDB filter can test (its
+    sources, channel, urgent or list facets, or the caller's category or source scope): the index's keys carry no
+    attribute to filter on, so its row cap would be spent on rows the caller then drops; the import walk pushes those
+    filters down and counts only the rows that match. The filters are applied again by the caller
+    (``_scoped_window_items``) and the review cutoff by ``_scan_window_items``.
+    """
+    if date_basis != DATE_BASIS_REVIEW or not index_ready(_ws_scope()):
+        return None
+    if scope_query.combine(extra.source_condition(), extra.row_condition(), _scope_filter(scope)):
+        return None
+    projected = _read_with_filters(read, extra)
+    return read_review_window(
+        _feedback_table(), _ws_scope(), _basis_cutoff(days), fields=projected.fields if projected else (),
+        budget=_walk_budget(), max_rows=projected.soft_cap if projected else MAX_FEEDBACK_OFFSET)
+
+
 def _caller_scope() -> CategoryScope:
     """The caller's category scope, read once per invocation.
 
@@ -383,9 +516,40 @@ def _caller_scope() -> CategoryScope:
     """
     scope = app.context.get('category_scope')
     if not isinstance(scope, CategoryScope):
-        scope = scope_for_event(app.current_event.raw_event, aggregates_table)
+        # Against the request's workspace's categories and restricted sources (the deployment's without one), where
+        # its admin role, never the deployment's `admins` group, sees everything.
+        scope = scope_for_event(app.current_event.raw_event, aggregates_table, context=_ws_context())
         app.append_context(category_scope=scope)
     return scope
+
+
+def _scope_filter(scope: CategoryScope | None) -> ConditionBase | None:
+    """``scope`` as the item walks' DynamoDB filter (shared/category_scope_query.py), an explicit source grant included.
+
+    A grant admits a stored name by its key too, so it is pushed down with the request's workspace's counted sources
+    (``METRIC#daily_source#<name>`` keys, one keys-only read per scope per ``KNOWN_SOURCES_TTL_SECONDS`` per warm
+    container, ``shared.source_erasure.counted_sources``): the walk's cap then counts only rows the caller may see.
+    Without that read (it failed) the grant is not pushed down and ``filter_items`` alone applies it, as before.
+    """
+    if scope is None or not scope.source_allow:
+        return scope_query.scope_filter(scope)
+    return scope_query.scope_filter(scope, _request_source_names())
+
+
+def _request_source_names() -> frozenset[str] | None:
+    """The request's workspace's counted sources, read once per request (a day walk asks per day); None when unread."""
+    # (kept on the resolver context, which Powertools clears after every `resolve`, like `_caller_scope`'s)
+    if 'counted_source_names' in app.context:
+        cached = app.context['counted_source_names']
+        return cached if isinstance(cached, frozenset) else None
+    names: frozenset[str] | None
+    try:
+        names = counted_sources(_aggregates_table(), _ws_scope())
+    except (BotoCoreError, ClientError, ConfigurationError) as error:
+        logger.warning('Counted sources unread; the source grant is applied after the read', extra={'error': str(error)})
+        names = None
+    app.append_context(counted_source_names=names)
+    return names
 
 
 def _channel_rows(
@@ -402,10 +566,11 @@ def _channel_rows(
         return None
     if scope is not None and scope_query.admits_nothing(scope):
         return [], False
-    row_filter = scope_query.combine(extra.source_condition(), scope_query.scope_filter(scope))
+    row_filter = scope_query.combine(extra.source_condition(), _scope_filter(scope))
     try:
         return walk_channel(
-            _feedback_table(), extra.channel, window_cutoff(days), _walk_budget(), row_filter=row_filter)
+            _feedback_table(), extra.channel, _window_cutoff(days), _walk_budget(), row_filter=row_filter,
+            scope=_ws_scope())
     except ChannelIndexUnavailable:
         logger.warning('gsi5-by-channel unavailable; channel filter falls back to the day walk')
         return None
@@ -431,7 +596,9 @@ def _scoped_window_items(
         read = _aggregate_row_read()
     items, is_partial = _scan_window_items(
         days, date_basis, scope=scope, extra=extra or NO_ITEM_FILTERS, slim=slim, read=read)
-    items = extra.filter(items) if extra is not None else items
+    # (the filters leave the VoC app's own micro-feedback out, whatever the request asks, as the aggregates the
+    # unfiltered routes read do: shared/item_filters.py)
+    items = (extra or NO_ITEM_FILTERS).filter(items)
     return category_access.filter_items(scope, items), is_partial
 
 
@@ -468,9 +635,11 @@ def _query_metric_window(
     """
     oldest = (current_date - timedelta(days=days - 1)).strftime('%Y-%m-%d')
     newest = current_date.strftime('%Y-%m-%d')
-    condition = Key('pk').eq(pk) & Key('sk').between(oldest, newest)
+    # `pk` is the deployment's spelling; a workspace's request reads its own `WS#{ws}#METRIC#…` row.
+    partition = metric_partition(_ws_scope(), pk)
+    window = SortRange('sk', 'between', oldest, newest)
     items: list[dict] = []
-    kwargs: dict = {'KeyConditionExpression': condition, 'ScanIndexForward': False}
+    kwargs: dict = {'ScanIndexForward': False}
     # A 365-day window of counter items sits far inside one 1 MB page today, but
     # that rests on item width the aggregator controls. So follow the cursor --
     # but bounded, never `while True`: one date yields at most one item and an
@@ -478,7 +647,7 @@ def _query_metric_window(
     # span more than `days` pages. A bound also means a surprising response
     # shape degrades to a short read instead of spinning.
     for _ in range(days):
-        response = _aggregates_table().query(**kwargs)
+        response = _aggregates_query('pk', partition, sort=window, **kwargs)
         items.extend(response.get('Items', []))
         last_key = response.get('LastEvaluatedKey')
         if not last_key:
@@ -524,12 +693,13 @@ def _walk_partial_fields() -> dict[str, str]:
 def _versions() -> VersionRead:
     """This request's cache versions + the earliest-data watermark: ONE BatchGetItem,
     the round trip the lone watermark `get_item` used to cost (docs/caching.md)."""
-    return request_versions(app, aggregates_table)
+    return request_versions(app, aggregates_table, scope=_ws_scope())
 
 
 # Opt-in warm-container memo for the read routes below (shared/response_cache.py).
-# The scope is resolved for every request before the memo is consulted.
-_memoized = memoized_route(app, scope=_caller_scope, versions=_versions)
+# The workspace and the scope are resolved for every request before the memo is consulted; the workspace is part
+# of the key, so no answer crosses from the deployment to a workspace or between workspaces.
+_memoized = memoized_route(app, scope=_caller_scope, versions=_versions, workspace=_ws_scope)
 
 
 def _window_days(params: dict, default: int) -> int:
@@ -542,8 +712,28 @@ def _window_days(params: dict, default: int) -> int:
     (`_basis_cutoff`).
     """
     days = validate_days(params.get('days'), default=default)
-    app.append_context(requested_days=days)
-    return effective_window_days(days, _versions().earliest_date, datetime.now(UTC).date())
+    # `until` (8.00.00, G231; shared/window_end.py): the window ends on that day instead of today, on the routes
+    # the Categories page reads only, and on the imported date only (a 400 otherwise).
+    until = parse_until(params.get('until'), datetime.now(UTC).date(), path=app.current_event.path,
+                        review_basis=validate_date_basis(params.get('date_basis')) == DATE_BASIS_REVIEW)
+    app.append_context(requested_days=days, window_until=until)
+    return effective_window_days(days, _versions().earliest_date, _window_now().date())
+
+
+def _window_until() -> Day | None:
+    """The day the request's window ends on (``until``), None when it ends today."""
+    return as_until(app.context.get('window_until'))
+
+
+def _window_now() -> datetime:
+    """The moment the request's window ends at: ``until``'s day, or now (shared/window_end.py ``end_moment``)."""
+    return end_moment(_window_until())
+
+
+def _window_cutoff(days: int) -> str:
+    """The oldest import day of a ``days``-long window ending at ``_window_now`` (shared/feedback.py
+    ``window_cutoff``'s rule, ending on ``until`` when the request names one)."""
+    return (_window_now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
 
 
 def _basis_cutoff(walk_days: int) -> str:
@@ -552,15 +742,15 @@ def _basis_cutoff(walk_days: int) -> str:
     From the days the caller ASKED for (`requested_window_cutoff`), not the walk's
     clamped count: clamping to "days since the earliest import" made the review-date
     cutoff the first import day, so every review written before it vanished (all
-    time and 365 days collapsed to the import history; TODO Plan 0). On the import
+    time and 365 days collapsed to the import history: fixed). On the import
     basis both cutoffs admit the same rows (nothing is imported before the history
     starts). A route that never resolved `days` through `_window_days` keeps the
     walk's own window.
     """
     requested = app.context.get('requested_days')
     if not isinstance(requested, int):
-        return window_cutoff(walk_days)
-    return requested_window_cutoff(requested, datetime.now(UTC).date())
+        return _window_cutoff(walk_days)
+    return requested_window_cutoff(requested, _window_now().date())
 
 
 def _index_read_was_truncated(response: Mapping[str, Any]) -> bool:
@@ -639,11 +829,15 @@ class _ItemFilters:
         self.extra = _extra_filters(params)
         # `cutoff_date` bounds the index read (import timestamps, the clamped walk);
         # `basis_cutoff` is the requested window on the selected basis ('' = all time).
-        self.cutoff_date = window_cutoff(days)
+        self.cutoff_date = _window_cutoff(days)
+        # (8.00.00) The day the window ends on when the request names `until` (shared/window_end.py).
+        self.until = _window_until()
         self.basis_cutoff = _basis_cutoff(days)
 
     def admits(self, item: dict) -> bool:
         if self.basis_cutoff and basis_date(item, self.date_basis) < self.basis_cutoff:
+            return False
+        if self.until is not None and not before_end([item], self.until):
             return False
         if not category_access.admits_item(self.scope, item):
             return False
@@ -725,7 +919,7 @@ def _dimensions_config() -> list[dict[str, Any]]:
     if isinstance(cached, list):
         return cached
     try:
-        config = load_dimensions_config(_aggregates_table())
+        config = load_dimensions_config(_aggregates_table(), _ws_scope())
     except (ClientError, BotoCoreError, ValueError) as exc:
         logger.warning('Dimensions config unreadable; answering without dimensions',
                        extra={'error_type': type(exc).__name__})
@@ -842,10 +1036,11 @@ def _metric_type_totals(
     the window by date, with the value read off the partition key after
     `pk_prefix`. Partial when the single read left rows behind.
     """
-    response = _aggregates_table().query(
-        IndexName=AGGREGATES_BY_METRIC_TYPE_INDEX,
-        KeyConditionExpression=Key('metric_type').eq(metric_type)
-    )
+    # Both named in the request's scope: a workspace's rows are `WS#{ws}#METRIC#…` on `WS#{ws}#<type>`.
+    scope = _ws_scope()
+    prefix = metric_partition(scope, pk_prefix)
+    response = _aggregates_query(
+        'metric_type', metric_type_partition(scope, metric_type), IndexName=AGGREGATES_BY_METRIC_TYPE_INDEX)
     is_partial = _index_read_was_truncated(response)
 
     totals: dict[str, int] = {}
@@ -856,7 +1051,7 @@ def _metric_type_totals(
     for item in items:
         sk = item.get('sk')
         if isinstance(sk, str) and oldest <= sk <= newest:
-            value = item['pk'].replace(pk_prefix, '')
+            value = item['pk'].replace(prefix, '')
             totals[value] = totals.get(value, 0) + int(item.get('count', 0))
     return totals, is_partial
 
@@ -873,15 +1068,21 @@ def _feedback_by_id(feedback_id: str) -> dict:
     """The one item with this `feedback_id`, or a 404.
 
     Also a 404 when the item's category is outside the caller's scope — the same
-    answer as a missing item, so restricted callers learn nothing about it.
+    answer as a missing item, so restricted callers learn nothing about it — and (8.00.00, G215) for the VoC app's
+    own micro-feedback unless the request names its form (`?form=<form id>`: its own pages' links;
+    shared/app_feedback_tag.py `readable_by_id`).
     """
-    response = _feedback_table().query(
+    # gsi4's partition in the request's scope (shared/feedback_partitions.py): deployment-wide a workspace's item never
+    # answers, and in a workspace only its own (another workspace's id, or the deployment's, is not found).
+    response = _feedback_query(
+        FEEDBACK_ID_INDEX_PARTITION, feedback_id_partition(_ws_scope(), feedback_id),
         IndexName=FEEDBACK_BY_ID_INDEX,
-        KeyConditionExpression=Key('feedback_id').eq(feedback_id),
         Limit=1
     )
     items = response.get('Items', [])
-    if not items or not category_access.admits_item(_caller_scope(), items[0]):
+    form_id = (app.current_event.query_string_parameters or {}).get('form')
+    if not items or not category_access.admits_item(_caller_scope(), items[0]) \
+            or not readable_by_id(items[0], form_id):
         raise NotFoundError(f"Feedback {feedback_id} not found")
     return items[0]
 
@@ -968,7 +1169,7 @@ def list_feedback():
         # paging still matters because one query returns at most one page.
         candidates, window_truncated = _query_partition(
             FEEDBACK_BY_CATEGORY_INDEX,
-            Key('gsi2pk').eq(f'CATEGORY#{extra.categories[0]}'),
+            'gsi2pk', category_partition(_ws_scope(), extra.categories[0]),
             max_matched=candidate_cap,
             # The partition IS the category; the rows are still re-checked in memory below.
             row_condition=replace(extra, categories=()).row_condition(),
@@ -977,6 +1178,8 @@ def list_feedback():
     else:
         candidates, window_truncated = _walk_feedback_days(
             days, candidate_cap, extra.sources, extra.row_condition(), read)
+    # A window ending on `until` (8.00.00): the category and channel indexes read past it, the day walk starts there.
+    candidates = before_end(candidates, _window_until())
 
     if date_basis == DATE_BASIS_REVIEW or by_category_index:
         # The `days` window applies to the selected basis date. The date-loop
@@ -1031,10 +1234,10 @@ def _walk_feedback_days(
     candidates: list[dict[str, Any]] = []
     window_truncated = False
     budget = _walk_budget()
-    for i, date in enumerate(budgeted_days(days, budget)):
+    for i, date in enumerate(budgeted_days(days, budget, _window_now())):
         day_items, day_has_more = _query_partition(
             FEEDBACK_BY_DATE_INDEX,
-            Key('gsi1pk').eq(f'DATE#{date}'),
+            'gsi1pk', date_partition(_ws_scope(), date),
             max_matched=candidate_cap - len(candidates),
             sources=sources,
             row_condition=row_condition,
@@ -1078,10 +1281,12 @@ def get_urgent_feedback():
     filters = _ItemFilters(params, days, _caller_scope())
     start_key = _urgent_start_key(params.get('next_token'), filters.cutoff_date)
 
-    has_post_filters = _urgent_has_post_filters(filters)
-    key_expr = Key('gsi3pk').eq(URGENT_PARTITION) & Key('gsi3sk').gte(filters.cutoff_date)
+    # (the urgency index projects no tags, so a COUNT of it would count the VoC app's own micro-feedback: once the
+    # scope chose an in-app feedback form, every urgent page is read in full and its total is the items it admits)
+    has_post_filters = _urgent_has_post_filters(filters) or _app_feedback_chosen()
+    since = SortRange('gsi3sk', 'gte', filters.cutoff_date)
     page = read_urgent_page(
-        lambda key, rows: _urgency_query(key_expr, filters.extra.sources, key, rows),
+        lambda key, rows: _urgency_query(since, filters.extra.sources, key, rows),
         _batch_get_feedback,
         filters.admits,
         limit=limit,
@@ -1094,7 +1299,7 @@ def get_urgent_feedback():
                     extra={'limit': limit, 'returned': len(page.items)})
     total = None
     if start_key is None:
-        total = _urgent_total(page, key_expr, filters.extra.sources, counted=not has_post_filters)
+        total = _urgent_total(page, since, filters.extra.sources, counted=not has_post_filters)
     return {
         'count': len(page.items),
         'total': total,
@@ -1102,6 +1307,20 @@ def get_urgent_feedback():
         'next_token': encode_key_cursor(page.next_key) if page.next_key else None,
         'items': page.items,
     }
+
+
+def _app_feedback_chosen() -> bool:
+    """Whether the request's scope ever chose a form for the in-app micro-feedback (its settings row exists, on or
+    off; shared/app_feedback.py): then items tagged ``voc_app`` may sit among the urgent ones (7.66.00)."""
+    if aggregates_table is None:
+        return False
+    try:
+        row = get_config_item(aggregates_table, APP_FEEDBACK_KIND, APP_FEEDBACK_KEY, _ws_scope(), consistent=False)
+    except (ClientError, BotoCoreError):
+        # (unknown: read the pages in full, the answer that can never count a micro-feedback item)
+        logger.warning('The in-app feedback settings could not be read; urgent pages are read in full')
+        return True
+    return bool(row)   # (get_config_item answers {} for no row, and for anything but a stored item)
 
 
 def _urgent_has_post_filters(filters: _ItemFilters) -> bool:
@@ -1115,25 +1334,39 @@ def _urgent_has_post_filters(filters: _ItemFilters) -> bool:
         or filters.extra.without_sources().active
         or filters.date_basis == DATE_BASIS_REVIEW
         or not filters.scope.all
+        # (a window ending on `until`: the index's key range has no upper bound, so its COUNT would overcount)
+        or filters.until is not None
     )
 
 
+def _urgent_partition() -> str:
+    """The urgency index partition of the request's scope: `URGENCY#high`, or `WS#{ws}#URGENCY#high`."""
+    return urgency_partition(_ws_scope(), URGENT_URGENCY)
+
+
 def _urgent_start_key(token: object, cutoff_date: str) -> dict[str, str] | None:
-    """The ExclusiveStartKey a `next_token` names; 400 when it is not one this window issued."""
+    """The ExclusiveStartKey a `next_token` names; 400 when it is not one this window issued.
+
+    The cursor must name this request's urgency partition (`_urgent_partition`) and, in a workspace, an item of
+    the workspace: a cursor the deployment or another workspace issued is refused here (400), before the workspace
+    layer, which would refuse it too (shared/ws_repo.py checks a cursor's partitions), reads anything.
+    """
     if token in (None, ''):
         return None
     try:
-        key = decode_key_cursor(str(token), URGENCY_KEY_FIELDS, ('gsi3pk', URGENT_PARTITION))
+        key = decode_key_cursor(str(token), URGENCY_KEY_FIELDS, ('gsi3pk', _urgent_partition()))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    if key['gsi3sk'] < cutoff_date:
+    scope = _ws_scope()
+    if key['gsi3sk'] < cutoff_date or (scope is not None and not scope.owns(key.get('pk'))):
         raise ValidationError('next_token is not valid')
     return key
 
 
-def _urgency_kwargs(key_expr, sources: tuple[str, ...], start_key: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The urgency-index Query arguments every urgent read shares (sources pushed down)."""
-    kwargs: dict[str, Any] = {'IndexName': FEEDBACK_BY_URGENCY_INDEX, 'KeyConditionExpression': key_expr}
+def _urgency_kwargs(sources: tuple[str, ...], start_key: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The urgency-index Query arguments every urgent read shares (sources pushed down), but the key condition
+    (`_urgency_read` builds it in the request's scope)."""
+    kwargs: dict[str, Any] = {'IndexName': FEEDBACK_BY_URGENCY_INDEX}
     source_filter = any_of('source_platform', sources)
     if source_filter is not None:
         kwargs['FilterExpression'] = source_filter
@@ -1142,16 +1375,20 @@ def _urgency_kwargs(key_expr, sources: tuple[str, ...], start_key: Mapping[str, 
     return kwargs
 
 
+def _urgency_read(since: SortRange, sources: tuple[str, ...], start_key: Mapping[str, Any] | None,
+                  **kwargs: Any) -> dict:
+    """One page of the urgency partition from `since`, in the request's scope."""
+    return _feedback_query('gsi3pk', _urgent_partition(), sort=since, **_urgency_kwargs(sources, start_key), **kwargs)
+
+
 def _urgency_query(
-    key_expr, sources: tuple[str, ...], start_key: Mapping[str, str] | None, rows: int,
+    since: SortRange, sources: tuple[str, ...], start_key: Mapping[str, str] | None, rows: int,
 ) -> Mapping[str, Any]:
     """One newest-first page of the urgency index."""
-    return _feedback_table().query(
-        **_urgency_kwargs(key_expr, sources, start_key), Limit=rows, ScanIndexForward=False,
-    )
+    return _urgency_read(since, sources, start_key, Limit=rows, ScanIndexForward=False)
 
 
-def _urgent_total(page: UrgentPage, key_expr, sources: tuple[str, ...], *, counted: bool) -> int | None:
+def _urgent_total(page: UrgentPage, since: SortRange, sources: tuple[str, ...], *, counted: bool) -> int | None:
     """The first page's window total: exact when known, None when it would need every item read."""
     if page.next_key is None:
         return len(page.items)
@@ -1161,7 +1398,7 @@ def _urgent_total(page: UrgentPage, key_expr, sources: tuple[str, ...], *, count
     scanned = 0
     start_key = None
     while True:
-        response = _feedback_table().query(**_urgency_kwargs(key_expr, sources, start_key), Select='COUNT')
+        response = _urgency_read(since, sources, start_key, Select='COUNT')
         total += int(response.get('Count', 0))
         scanned += int(response.get('ScannedCount', 0))
         start_key = response.get('LastEvaluatedKey')
@@ -1186,10 +1423,14 @@ def _batch_get_feedback(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]
     an error — the route degrades to a shorter page and says so). A key whose
     item no longer exists is simply absent, as `get_item` returning no `Item` was.
 
-    Issued on the resource's client, which takes and returns native Python values.
+    Issued on the resource's client, which takes and returns native Python values. In a workspace every key must
+    be the workspace's (the rows came from its own partitions; `ws_table` checks them before the call).
     """
     table = _feedback_table()
     keys = _feedback_keys(rows)
+    scope = _ws_scope()
+    if scope is not None:
+        keys = ws_table(scope, table).check_keys(keys)
     by_key: dict[tuple[Any, Any], dict[str, Any]] = {}
     unread = False
     for start in range(0, len(keys), BATCH_GET_MAX_KEYS):
@@ -1220,7 +1461,7 @@ def get_entities():
     limit = validate_limit(params.get('limit'), default=100, max_val=200)
     date_basis = validate_date_basis(params.get('date_basis'))
 
-    current_date = datetime.now(UTC)
+    current_date = _window_now()
 
     scope = _caller_scope()
     extra = _extra_filters(params)
@@ -1266,7 +1507,7 @@ def get_entities():
     # PERSONA_PREFIX, shared with the aggregator that BUILT this pk: two Lambdas
     # that cannot import each other must strip exactly what the other prepended,
     # or the bucket names come back mangled.
-    configured = get_configured_categories(aggregates_table)
+    configured = get_configured_categories(aggregates_table, workspace=_ws_scope())
     (category_totals, is_partial), (source_totals, sources_partial), (persona_counts, personas_partial), \
         (total_window, total_truncated) = concurrently(
             lambda: _metric_window_totals(CATEGORY_PREFIX, configured, days, current_date),
@@ -1284,14 +1525,15 @@ def get_entities():
     feedback_items = []
     for i in range(min(days, 7)):
         date = (current_date - timedelta(days=i)).strftime('%Y-%m-%d')
-        response = _feedback_table().query(
+        response = _feedback_query(
+            'gsi1pk', date_partition(_ws_scope(), date),
             IndexName=FEEDBACK_BY_DATE_INDEX,
-            KeyConditionExpression=Key('gsi1pk').eq(f'DATE#{date}'),
             Limit=50,
             ScanIndexForward=False,
             **ISSUE_SAMPLE_PROJECTION,
         )
-        feedback_items.extend(response.get('Items', []))
+        # (never the VoC app's own micro-feedback, as the counts beside it: shared/item_filters.py, 7.66.00)
+        feedback_items.extend(NO_ITEM_FILTERS.filter(response.get('Items', [])))
         if len(feedback_items) >= limit:
             break
 
@@ -1308,8 +1550,8 @@ def get_entities():
         'is_partial': is_partial,
         # Rows written before the persona axis moved come back exactly as stored, so
         # this window can carry free-text names and a capitalised `Unknown` beside the
-        # enum's values. Reported, never repaired — see `has_legacy_persona_buckets`.
-        'has_legacy_persona_buckets': has_legacy_persona_buckets(persona_counts),
+        # enum's values. Reported, never repaired — see `has_legacy_persona_buckets` (a zeroed row is not flagged).
+        'has_legacy_persona_buckets': has_legacy_persona_buckets(name for name, n in persona_counts.items() if n),
         'entities': {
             **_entities_payload(category_counts, issues, persona_counts, source_totals),
             **classification,
@@ -1471,12 +1713,15 @@ def get_feedback_access():
 @app.get("/feedback/catalogue")
 @tracer.capture_method
 def get_feedback_catalogue():
-    """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py).
+    """What every stored attribute of a feedback item means (TENETS.md D7; shared/feedback_catalogue.py); with
+    ``?dataset=projects|documents|personas|aggregates|settings|jobs|audit`` (8.00.00) a project's META, document or
+    persona row's, a Gold row's, or a configuration, job or audit row's, in
+    the same shape (shared/data_catalogue.py; an unknown dataset is a 400).
 
     Any signed-in user; no data and no configuration, so no scope applies and the answer is the same for
     everyone (ETag-revalidated like every GET). Static route: never read as a feedback id.
     """
-    return feedback_catalogue.catalogue()
+    return data_catalogue.catalogue_for((app.current_event.query_string_parameters or {}).get('dataset'))
 
 
 @app.get("/feedback/<feedback_id>")
@@ -1511,17 +1756,18 @@ def get_similar_feedback(feedback_id: str):
     source_item = _feedback_by_id(feedback_id)
     category = source_item.get('category', 'other')
 
-    response = _feedback_table().query(
+    response = _feedback_query(
+        'gsi2pk', category_partition(_ws_scope(), category),
         IndexName=FEEDBACK_BY_CATEGORY_INDEX,
-        KeyConditionExpression=Key('gsi2pk').eq(f'CATEGORY#{category}'),
         Limit=SIMILAR_CANDIDATE_ROWS,
         ScanIndexForward=source_item.get('sentiment_label') == 'negative',
     )
 
     # Filter the RESULTS too: the partition is keyed on gsi2pk, which is not
     # guaranteed to agree with each item's `category`, so admitting the source
-    # item does not admit its neighbours.
-    candidates = category_access.filter_items(_caller_scope(), response.get('Items', []))
+    # item does not admit its neighbours. Never the VoC app's own micro-feedback
+    # (shared/item_filters.py, 7.66.00): the index projects every attribute, tags too.
+    candidates = category_access.filter_items(_caller_scope(), NO_ITEM_FILTERS.filter(response.get('Items', [])))
     similar_items = rank_similar(source_item, candidates, limit)
 
     return {
@@ -1632,7 +1878,7 @@ def _metric_request() -> _MetricRequest:
 
 def _configured_category_names() -> list[str]:
     """The configured category names (or the defaults), in config order."""
-    return get_configured_categories(aggregates_table) or DEFAULT_CATEGORIES
+    return get_configured_categories(aggregates_table, workspace=_ws_scope()) or DEFAULT_CATEGORIES
 
 
 def _visible_category_names(scope: CategoryScope) -> list[str]:
@@ -1666,7 +1912,7 @@ def _category_counter_totals(scope: CategoryScope, days: int) -> tuple[dict[str,
     if scope.categories_all:
         windows, (total_rows, total_truncated) = concurrently(
             lambda: _visible_category_windows(scope, days),
-            lambda: _metric_window_pair(DAILY_TOTAL_PK, days, datetime.now(UTC)),
+            lambda: _metric_window_pair(DAILY_TOTAL_PK, days, _window_now()),
         )
     else:
         windows, total_rows, total_truncated = _visible_category_windows(scope, days), None, False
@@ -1681,7 +1927,7 @@ def _category_counter_totals(scope: CategoryScope, days: int) -> tuple[dict[str,
 def _visible_category_windows(scope: CategoryScope, days: int) -> list[tuple[str, list[dict], bool]]:
     """Each visible category's `METRIC#daily_category#<name>` window as `(name, rows, truncated)`."""
     names = _visible_category_names(scope)
-    windows = _metric_windows([f'{CATEGORY_PREFIX}{name}' for name in names], days, datetime.now(UTC))
+    windows = _metric_windows([f'{CATEGORY_PREFIX}{name}' for name in names], days, _window_now())
     return [(name, rows, truncated) for name, (rows, truncated) in zip(names, windows, strict=True)]
 
 
@@ -1740,7 +1986,7 @@ def get_summary():
 
 def _summary_from_aggregates(days: int) -> tuple[list[dict], list[dict], int, bool]:
     """Summary inputs from the pre-computed daily aggregates (the default basis)."""
-    current_date = datetime.now(UTC)
+    current_date = _window_now()
 
     # Three partitions, one flag: a short read of ANY of them makes the summary
     # incomplete, so they OR rather than each reporting for themselves. The
@@ -1748,7 +1994,7 @@ def _summary_from_aggregates(days: int) -> tuple[list[dict], list[dict], int, bo
     # branch used to omit the key entirely, which a caller reads as "complete".
     # The three are independent partitions, read concurrently.
     (total_items, is_partial), (sentiment_items, sentiment_truncated), (urgent_items, urgent_truncated) = (
-        _metric_windows([DAILY_TOTAL_PK, SENTIMENT_AVG_PK, 'METRIC#urgent'], days, current_date))
+        _metric_windows([DAILY_TOTAL_PK, SENTIMENT_AVG_PK, URGENT_PK], days, current_date))
     totals = [
         {'date': item['sk'], 'count': item.get('count', 0)}
         for item in total_items
@@ -1797,7 +2043,7 @@ def get_sentiment_metrics():
         # breakdown (and therefore `total` and every percentage) understated, so
         # truncation ORs across labels rather than being attributed to one.
         result, is_partial = _metric_window_totals(
-            SENTIMENT_PREFIX, sentiments, days, datetime.now(UTC))
+            SENTIMENT_PREFIX, sentiments, days, _window_now())
 
     total = sum(result.values())
     return {
@@ -1852,7 +2098,7 @@ def get_source_metrics():
         source_totals = _tally(items, 'source_platform', 'unknown')
     else:
         source_totals, is_partial = _metric_type_totals(
-            'source', SOURCE_PREFIX, days, datetime.now(UTC))
+            'source', SOURCE_PREFIX, days, _window_now())
 
     return {
         'period_days': days,
@@ -1890,14 +2136,14 @@ def get_persona_metrics():
     # PERSONA_PREFIX, shared with the aggregator that BUILT this pk — see the same
     # read in `get_entities`.
     personas, is_partial = _metric_type_totals(
-        'persona', PERSONA_PREFIX, days, datetime.now(UTC))
+        'persona', PERSONA_PREFIX, days, _window_now())
 
     return {
         'period_days': days,
         'is_partial': is_partial,
         # The stored rows, as stored — so this window can mix the enum's values with
-        # buckets only the old derivation could write. See `has_legacy_persona_buckets`.
-        'has_legacy_persona_buckets': has_legacy_persona_buckets(personas),
+        # buckets only the old derivation could write. See `has_legacy_persona_buckets` (a zeroed row is not flagged).
+        'has_legacy_persona_buckets': has_legacy_persona_buckets(name for name, n in personas.items() if n),
         'personas': _ranked(personas)
     }
 
@@ -1926,7 +2172,7 @@ def _dimension_from_items(key: str, items: list) -> tuple[dict[str, dict[str, in
 
 def _dimension_from_aggregates(key: str, days: int) -> tuple[dict[str, dict[str, int]], int, bool]:
     """The same from the aggregator's rows; unassigned = the window's total minus the assigned."""
-    current_date = datetime.now(UTC)
+    current_date = _window_now()
     (by_value, partial), (total_window, total_truncated) = concurrently(
         lambda: _dimension_sentiment_totals(key, days, current_date),
         lambda: _metric_window_pair(DAILY_TOTAL_PK, days, current_date),
@@ -1982,7 +2228,7 @@ def _quality_row_read() -> SlimRead:
 
 def _quality_from_counters(days: int) -> tuple[dict[str, Any], bool]:
     """The distribution and profile from the daily counters (one index read per metric type)."""
-    current_date = datetime.now(UTC)
+    current_date = _window_now()
     reads = [('source', SOURCE_PREFIX), (USEFULNESS_METRIC_TYPE, USEFULNESS_PREFIX),
              *((source_profile.PROFILE_METRIC_TYPES[prefix], prefix) for prefix in source_profile.FACET_PREFIXES.values())]
     (sources, sources_partial), (bands, bands_partial), *profile_reads = ordered_map(
@@ -2034,7 +2280,7 @@ def get_github_metrics():
     """
     params, days, date_basis = _metrics_window()
     repo = params.get('repo')
-    extra = replace(_extra_filters(params), sources=(GITHUB_SOURCE,))
+    extra = replace(_extra_filters(params), sources=(ISSUE_SOURCE,))
     items, is_partial = _scoped_window_items(days, date_basis, _caller_scope(), extra=extra)
     if repo:
         items = [i for i in items if issue_attributes(i).get('repo') == repo]

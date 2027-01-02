@@ -1,10 +1,11 @@
 /**
- * @fileoverview Administration → Privacy & access → Users → "Participant email"
- * (docs/participants.md): whether people outside the company domains may be added as
- * participants, the daily send cap, the sender name — and, read-only, whether email sending
+ * @fileoverview Administration → Privacy & access → Boards → "Participant email" (`/admin/access/boards#participants`, moved from
+ * Users in 7.54.00; docs/participants.md): whether people outside the company domains may be added as
+ * participants, the daily send cap (in a workspace at most the deployment's workspace maximum, which the deployment's
+ * administrators set here outside one: DailyCapFields), the sender name — and, read-only, whether email sending
  * is configured (`-c emailFrom`) and the board link to share. The company domains themselves
- * moved to Privacy & access → Boards (linked from here); this card never sends them, so its
- * partial save cannot overwrite them. Admin-only save.
+ * are the Company domains card above it (linked from here); this card never sends them, so its
+ * partial save cannot overwrite them. Admin-only save; "Saved" until the next edit.
  * @module pages/Settings/ParticipantSettingsCard
  */
 import { useState } from 'react'
@@ -12,26 +13,32 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Mail } from 'lucide-react'
+import SavedStatus from '../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import Switch from '../../components/Switch/Switch'
 import { MAX_SENDER_NAME_CHARS, participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { SettingsInput } from '../../api/participantsApi'
 import { MAX_DAILY_SEND_CAP } from '../../api/participantsSchema'
 import type { SettingsView } from '../../api/participantsSchema'
-import { useIsAdmin } from '../../store/authStore'
+import { useManagesParticipants } from '../Participants/useManagesParticipants'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { workspaceBoardsCardPath } from '../WorkspaceSettings/workspaceSettingsPaths'
 import { participantErrorMessage } from '../Participants/participantErrors'
 import SaveButton from '../Participants/SaveButton'
-import { canonicalSearch } from './adminTabs'
+import { adminPath } from './adminPaths'
 import { SettingsLoading, SettingsNotice } from './SettingsNotice'
 import { useSaveEngagementSettings } from './useSaveEngagementSettings'
+import DailyCapFields from './DailyCapFields'
+import { isValidCap } from './dailyCaps'
 
 /** What this card saves: every engagement setting but the company domains (Boards owns them). */
 type CardInput = Omit<SettingsInput, 'company_domains'>
 
-const BOARDS_SECTION = `/admin?${canonicalSearch({ tab: 'access', section: 'boards' })}`
-
-function isValidCap(value: number): boolean {
-  return Number.isInteger(value) && value >= 1 && value <= MAX_DAILY_SEND_CAP
+/** Where the company domains are edited: the workspace's boards page in a workspace, Administration's outside one. */
+function useDomainsCardPath(): string {
+  return useCurrentWorkspace() === null
+    ? adminPath({ tab: 'access', section: 'boards', card: 'domains' })
+    : workspaceBoardsCardPath('domains')
 }
 
 function StatusLines({ view }: Readonly<{ view: SettingsView }>) {
@@ -54,14 +61,15 @@ function StatusLines({ view }: Readonly<{ view: SettingsView }>) {
   )
 }
 
-/** The company domains, read-only: they are edited in Privacy & access → Boards. */
+/** The company domains, read-only: they are edited on the Company domains card. */
 function CompanyDomainsLine({ domains }: Readonly<{ domains: readonly string[] }>) {
   const { t } = useTranslation('settings')
+  const domainsCard = useDomainsCardPath()
   return (
     <p className="text-sm text-muted">
       {domains.length === 0 ? t('boards.participantCard.noDomains') : t('boards.participantCard.domains', { list: domains.join(', ') })}
       {' '}
-      <Link to={BOARDS_SECTION} className="link">{t('boards.participantCard.editInBoards')}</Link>
+      <Link to={domainsCard} className="link">{t('boards.participantCard.editInBoards')}</Link>
     </p>
   )
 }
@@ -74,10 +82,16 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
   view: SettingsView; canSave: boolean; saved: boolean; onSavedChange: (saved: boolean) => void
 }>) {
   const { t } = useTranslation('participants')
+  const inWorkspace = useCurrentWorkspace() !== null
+  // In a workspace its limit is at most the deployment's maximum (`daily_send_max`); outside one the deployment's
+  // administrators also set that maximum (`workspace_daily_max`, only sent from here).
+  const capMax = inWorkspace ? view.settings.daily_send_max ?? MAX_DAILY_SEND_CAP : MAX_DAILY_SEND_CAP
   const [draft, setDraft] = useState<CardInput>(() => ({
     allow_external_people: view.settings.allow_external_people,
     daily_send_cap: view.settings.daily_send_cap,
     sender_name: view.settings.sender_name,
+    ...(inWorkspace || !canSave || view.settings.workspace_daily_max === null
+      ? {} : { workspace_daily_max: view.settings.workspace_daily_max }),
   }))
   const save = useSaveEngagementSettings(onSavedChange)
   const patch = (next: Partial<CardInput>) => {
@@ -86,7 +100,8 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
   }
   // The API refuses an empty From name (participants_settings: 1-80 characters).
   const senderOk = draft.sender_name.trim() !== ''
-  const ready = canSave && isValidCap(draft.daily_send_cap) && senderOk && !save.isPending
+  const maxOk = draft.workspace_daily_max === undefined || isValidCap(draft.workspace_daily_max)
+  const ready = canSave && isValidCap(draft.daily_send_cap, capMax) && maxOk && senderOk && !save.isPending
 
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate({ ...draft, sender_name: draft.sender_name.trim() }) }}>
@@ -94,13 +109,8 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
       <Switch label={t('settings.allowExternal')} checked={draft.allow_external_people} disabled={!canSave}
         onChange={(allowed) => patch({ allow_external_people: allowed })} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="block text-sm font-medium text-text mb-1">{t('settings.dailyCap')}</span>
-          <input type="number" min={1} max={MAX_DAILY_SEND_CAP} step={1} value={Number.isNaN(draft.daily_send_cap) ? '' : draft.daily_send_cap} disabled={!canSave}
-            aria-invalid={!isValidCap(draft.daily_send_cap)}
-            onChange={(e) => patch({ daily_send_cap: e.target.valueAsNumber })} className="input w-full" />
-          <span className="block text-xs text-muted mt-1">{t('settings.dailyCapHint', { max: MAX_DAILY_SEND_CAP })}</span>
-        </label>
+        <DailyCapFields draft={draft} inWorkspace={inWorkspace} capMax={capMax} disabled={!canSave}
+          refused={save.error} onChange={patch} />
         <label className="block">
           <span className="block text-sm font-medium text-text mb-1">{t('settings.senderName')}</span>
           <input value={draft.sender_name} maxLength={MAX_SENDER_NAME_CHARS} disabled={!canSave}
@@ -110,10 +120,10 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
         </label>
       </div>
       {canSave ? (
-        <StickyActionBar variant="inline" className="flex flex-wrap items-center gap-3 py-2">
+        <StickyActionBar variant="footer" className="flex flex-wrap items-center gap-3 py-2">
           <SaveButton pending={save.isPending} disabled={!ready} className="btn btn-primary btn-sm" />
           {save.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(save.error, t)}</p> : null}
-          {saved ? <p role="status" className="text-sm text-ok">{t('settings.saved')}</p> : null}
+          <SavedStatus saved={saved} />
         </StickyActionBar>
       ) : null}
     </form>
@@ -122,7 +132,7 @@ function SettingsForm({ view, canSave, saved, onSavedChange }: Readonly<{
 
 export default function ParticipantSettingsCard() {
   const { t } = useTranslation('participants')
-  const isAdmin = useIsAdmin()
+  const isAdmin = useManagesParticipants()
   const view = useQuery({ queryKey: participantsKeys.settings(), queryFn: participantsApi.getSettings })
   const [saved, setSaved] = useState(false)
   return (

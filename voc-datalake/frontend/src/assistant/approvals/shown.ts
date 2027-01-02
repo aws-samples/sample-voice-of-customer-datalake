@@ -18,6 +18,12 @@
  *   diffed against.
  * - `radarBrandsBase` — the same for the stored Radar brand list the
  *   `save_radar_brands` diff was computed against.
+ * - `knowledgeRefresh` — what the `propose_knowledge_refresh` card's Approve does as it shows it right now (the
+ *   Understand flow and revision, the commit and the language; or the save of the flow from its template); the
+ *   executor re-reads the flows and does exactly that, or nothing.
+ * - `categories` — the categories the `save_categories` card shows right now, as the person edited them, and the
+ *   fingerprint of the stored categories it read; the executor adds exactly that set, or refuses when the stored
+ *   categories changed since (or the set was not valid yet).
  * - `feedbackFormDraft` — the form the `draft_feedback_form` card shows right now, as the person edited it (its
  *   name, the questions left out, the addresses removed); the executor creates exactly that form, Off.
  *
@@ -32,6 +38,7 @@ import i18n from 'i18next'
 import { getDaysFromRange } from '../../api/baseUrl'
 import { useConfigStore } from '../../store/configStore'
 import type { WriteToolExecutionContext } from '../types'
+import type { SaveCategoriesArgs } from './categorySchemas'
 import type { FormV2 } from '../../pages/FeedbackForms/model/formsV2'
 
 export interface JobEnvironment {
@@ -58,12 +65,38 @@ export interface ShownRecord {
   accessBase?: string
   /** Set by the save_radar_brands preview: `radarListFingerprint` of the stored list it diffed against. */
   radarBrandsBase?: string
+  /** Set by the propose_knowledge_refresh preview: what its Approve does, as the card shows it right now. */
+  knowledgeRefresh?: KnowledgeRefreshShown
+  /** Set by the save_categories preview: the edited set it shows and the stored categories it read. */
+  categories?: CategoriesShown
   /** Set by the draft_feedback_form preview: the form it shows, once it can be created. */
   feedbackFormDraft?: { readonly form: FormV2 }
 }
 
+/** What a save_categories card shows: the stored categories' fingerprint, and the edited set once it is valid. */
+export interface CategoriesShown {
+  readonly base: string
+  readonly set: SaveCategoriesArgs
+}
+
+/**
+ * What a knowledge refresh card shows: the Understand flow it starts (its id and revision), on the commit and in the
+ * language on the card; or, with no Understand flow saved, the save of one from its template (nothing started).
+ */
+export type KnowledgeRefreshShown =
+  | { mode: 'start'; workflowId: string; revision: number; commit: string; language: string }
+  | { mode: 'create' }
+
+/** A failure whose message is our own sentence, safe to show on the card as written (`safeErrorMessage` relays it). */
+export class RelayedFailureError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RelayedFailureError'
+  }
+}
+
 /** Raised when the state an approval was shown against has changed; its message reaches the model. */
-export class StaleApprovalError extends Error {
+export class StaleApprovalError extends RelayedFailureError {
   constructor(message: string) {
     super(message)
     this.name = 'StaleApprovalError'
@@ -119,14 +152,8 @@ export function recordRadarBrandsBase(shown: ShownRecord, fingerprint: string | 
 export const ShownContext = createContext<ShownRecord | null>(null)
 
 /**
- * Lets a preview decline its card with a reason (the draft_feedback_form card's "Open in builder": the person edits
- * the form there instead, so the assistant is told it was not created). Outside a card there is nothing to decline.
- */
-export const ApprovalDeclineContext = createContext<((reason: string) => void) | null>(null)
-
-/**
- * Lets a preview hold Approve until the card has what it needs (the draft_feedback_form card: a name, and every
- * address the AI suggested checked or removed). A preview that never calls it holds nothing.
+ * Lets a preview hold Approve until the card has what it needs (the state it reads, a field the approver fills, such
+ * as the commit of a knowledge refresh); the card shows why. A preview that never calls it holds nothing.
  */
 export const ApprovalHoldContext = createContext<(held: boolean) => void>(holdNothing)
 
@@ -134,9 +161,25 @@ function holdNothing(): void {
   // (outside a card there is no Approve to hold)
 }
 
+/** Record what the knowledge refresh card's Approve does right now (undefined: nothing yet). */
+export function recordKnowledgeRefresh(shown: ShownRecord, what: KnowledgeRefreshShown | undefined): void {
+  shown.knowledgeRefresh = what
+}
+
+/**
+ * Lets a preview decline its card with a reason (the draft_feedback_form card's "Open in builder": the person edits
+ * the form there instead, so the assistant is told it was not created). Outside a card there is nothing to decline.
+ */
+export const ApprovalDeclineContext = createContext<((reason: string) => void) | null>(null)
+
 /** Record the form the draft_feedback_form card shows right now (undefined: none that can be created yet). */
 export function recordFeedbackFormDraft(shown: ShownRecord, form: FormV2 | undefined): void {
   shown.feedbackFormDraft = form === undefined ? undefined : { form }
+}
+
+/** Record the categories the save_categories card shows right now (undefined: none to save yet). */
+export function recordCategories(shown: ShownRecord, what: CategoriesShown | undefined): void {
+  shown.categories = what
 }
 
 /** The card's shown record, when the execution came from a card. */

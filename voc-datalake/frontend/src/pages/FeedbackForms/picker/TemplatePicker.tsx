@@ -1,5 +1,5 @@
 /**
- * @fileoverview The template picker, `/feedback-forms/new` (UX §2): "Describe your form" first, then the twelve
+ * @fileoverview The template picker, `/feedback-forms/new` (UX §2): "Describe your form" first, then the fourteen
  * templates by goal, and the preview of the one picked (`?template=<id>`; on a narrow screen that address shows the
  * preview alone, and Back returns to the list). "Create in" is the form's primary language: the preview speaks it,
  * and the form is made in it.
@@ -18,6 +18,7 @@ import { z } from 'zod'
 import clsx from 'clsx'
 import { ChevronLeft } from 'lucide-react'
 import { languageNames } from '../../../i18n/languages'
+import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal'
 import { useRegisterKeepClear } from '../../../components/StickyActionBar/actionBarRegistry'
 import { PageTitle } from '../../../components/PageTitle/PageTitle'
 import { FORM_TEMPLATES, templateById } from '../formTemplates'
@@ -131,6 +132,8 @@ export default function TemplatePicker({ template }: Readonly<{ template: string
           <TemplatePreview flow={flow} form={previewForm} drafting={request.busy} onUse={actions.use} />
         </aside>
       </div>
+      <ConfirmModal isOpen={actions.stopDraft} title={t('picker.stopDraft.title')} message={t('picker.stopDraft.message')}
+        confirmLabel={t('picker.stopDraft.confirm')} onConfirm={actions.confirmStop} onCancel={actions.cancelStop} />
     </div>
   )
 }

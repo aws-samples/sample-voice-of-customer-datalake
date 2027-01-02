@@ -1,7 +1,7 @@
 /**
  * @fileoverview A fixed menu placed against its anchor closes when the page scrolls or the window resizes: the
- * anchor moved, and a menu left where it was would point at nothing (the assistant's "More actions" menu, the forms
- * builder's menus).
+ * anchor moved, and a menu left where it was would point at nothing (the assistant's "More actions" menu, the
+ * documents list's card menu).
  *
  * Given its `anchor` (the trigger), a scroll closes the menu only when it moved the anchor. A browser dispatches a
  * scroll's event at the next frame: a press that first brings its trigger into view (a screen reader's activate,

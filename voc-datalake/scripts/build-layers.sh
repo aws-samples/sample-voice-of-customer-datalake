@@ -51,7 +51,7 @@ done
 echo "Building Lambda layers using $CONTAINER_CMD (ARM64/Graviton for Lambda)..."
 echo "Project root: $PROJECT_ROOT"
 
-# Use the official AWS Lambda Python 3.15 build image (public.ecr.aws/sam) with ARM64 platform
+# Use the official AWS Lambda Python 3.15 image with ARM64 platform
 DOCKER_IMAGE="public.ecr.aws/sam/build-python3.15:latest"
 PLATFORM="linux/arm64"
 
@@ -78,8 +78,27 @@ PLATFORM="linux/arm64"
 # conflict with. The remaining flags silence build-image noise (root-user
 # warning, unwritable-cache warning, self-update notice) that isn't actionable
 # in a throwaway container.
+#
+# (7.614.00) SDK_LAYERS ship their own AWS SDK on purpose, a matched boto3 + botocore pair (python-layer-bundling.ts
+# SDK_LAYERS and keepSdk, its OPT-OUT note): for them only what never runs is stripped (STRIP_KEEP_SDK, equal to
+# layerStripSteps('/var/task/python', true)); every other layer gets STRIP_ALL (layerStripSteps('/var/task/python')).
+SDK_LAYERS="bedrock-sdk-deps"
+STRIP_ALL='rm -rf /var/task/python/boto3 /var/task/python/boto3-* /var/task/python/botocore /var/task/python/botocore-* /var/task/python/s3transfer /var/task/python/s3transfer-* /var/task/python/jmespath /var/task/python/jmespath-* /var/task/python/dateutil /var/task/python/python_dateutil-* /var/task/python/six.py /var/task/python/six-* /var/task/python/urllib3 /var/task/python/urllib3-* /var/task/python/bin /var/task/python/*-stubs && find /var/task/python -name "*.pyi" -type f -delete && find /var/task/python -mindepth 2 -type d -name tests -prune -exec rm -rf {} +'
+STRIP_KEEP_SDK='rm -rf /var/task/python/bin /var/task/python/*-stubs && find /var/task/python -name "*.pyi" -type f -delete && find /var/task/python -mindepth 2 -type d -name tests -prune -exec rm -rf {} +'
+
+# The strip steps of one layer, by its directory's name.
+layer_strip() {
+  local name
+  name="$(basename "$1")"
+  case " $SDK_LAYERS " in
+    *" $name "*) printf '%s' "$STRIP_KEEP_SDK" ;;
+    *) printf '%s' "$STRIP_ALL" ;;
+  esac
+}
+
 install_layer_deps() {
-  local layer_dir="$1"
+  local layer_dir="$1" strip
+  strip="$(layer_strip "$layer_dir")"
   "$CONTAINER_CMD" run --rm --platform "$PLATFORM" \
     -v "$layer_dir:/var/task" \
     "$DOCKER_IMAGE" \
@@ -87,7 +106,7 @@ install_layer_deps() {
            && python -m venv "$venv" \
            && "$venv"/bin/pip install -r /var/task/requirements.txt -t /var/task/python \
                 --upgrade --quiet --no-cache-dir --root-user-action=ignore --disable-pip-version-check \
-           && rm -rf /var/task/python/boto3 /var/task/python/boto3-* /var/task/python/botocore /var/task/python/botocore-* /var/task/python/s3transfer /var/task/python/s3transfer-* /var/task/python/jmespath /var/task/python/jmespath-* /var/task/python/dateutil /var/task/python/python_dateutil-* /var/task/python/six.py /var/task/python/six-* /var/task/python/urllib3 /var/task/python/urllib3-* /var/task/python/bin /var/task/python/*-stubs && find /var/task/python -name "*.pyi" -type f -delete && find /var/task/python -mindepth 2 -type d -name tests -prune -exec rm -rf {} +'
+           && '"$strip"
 }
 
 sha256_stdin() {
@@ -106,6 +125,7 @@ layer_build_hash() {
     echo "image=$DOCKER_IMAGE"
     echo "platform=$PLATFORM"
     declare -f install_layer_deps
+    echo "strip=$(layer_strip "$layer_dir")"
     for req in "$layer_dir"/requirements*.txt; do
       [ -f "$req" ] || continue
       echo "file=$(basename "$req")"
@@ -135,7 +155,8 @@ layer_is_current() {
 }
 
 # Every layer dir with a requirements.txt (processing-deps, ingestion-deps,
-# signing-deps, email-intake-deps: lib/utils/dependency-layers.ts).
+# signing-deps, email-intake-deps, engineering-ci-deps: lib/utils/dependency-layers.ts; bedrock-sdk-deps, 7.614.00:
+# lib/stacks/engineering-fable-retention.ts).
 for layer_dir in "$LAYERS_DIR"/*/; do
   layer_dir="${layer_dir%/}"
   [ -f "$layer_dir/requirements.txt" ] || continue

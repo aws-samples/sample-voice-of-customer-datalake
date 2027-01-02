@@ -109,14 +109,34 @@ describe('label keys', () => {
   })
 })
 
-describe('trailSegments', () => {
-  it('keeps every segment of an ordinary path', () => {
-    expect(trailSegments('/projects/proj_1/documents')).toStrictEqual(['projects', 'proj_1', 'documents'])
+describe('trailSegments: a page\'s places are paths, and the trail ends at the page or its record', () => {
+  it.each([
+    ['/admin/access/boards/brd_1', ['admin']],
+    ['/account/briefing', ['account']],
+    ['/company/design', ['company']],
+    ['/memory/personal', ['memory']],
+    ['/participants/people', ['participants']],
+    ['/data-explorer/processed', ['data-explorer']],
+    ['/agents/spend', ['agents']],
+    ['/agents/skills/fixer/versions/2', ['agents']],
+    ['/agents/workflows', ['agents']],
+    ['/agents/workflows/wf_1', ['agents', 'workflows', 'wf_1']],
+    ['/agents/connections/github/created', ['agents', 'connections', 'github', 'created']],
+    ['/agents/ag_1/runs', ['agents', 'ag_1']],
+    ['/agents/engineering/r1', ['agents', 'engineering', 'r1']],
+    // (the setup guide's steps are its own places: the trail ends at the guide)
+    ['/agents/setup/bug-fixer', ['agents', 'setup']],
+    ['/feature-requests/insights', ['feature-requests']],
+    ['/feature-requests/requests/fr_1', ['feature-requests']],
+    ['/feature-requests/beta/fr_1', ['feature-requests', 'beta']],
+    ['/projects/p1/documents/d1/v/2', ['projects', 'p1']],
+    ['/feedback/f1', ['feedback', 'f1']],
+  ])('%s trails %o', (pathname, segments) => {
+    expect(trailSegments(pathname)).toStrictEqual(segments)
   })
 
-  it('ends a form builder, the picker and the preview at Feedback Forms (they name the form in their own header)', () => {
-    expect(trailSegments('/feedback-forms/abc12345/questions')).toStrictEqual(['feedback-forms'])
-    expect(trailSegments('/feedback-forms/new')).toStrictEqual(['feedback-forms'])
-    expect(trailSegments('/feedback-forms')).toStrictEqual(['feedback-forms'])
+  it('links the Workflows and Connections crumbs to their views of /agents', () => {
+    expect(paths('/agents/workflows/wf_1')[2]).toBe('/agents/workflows')
+    expect(paths('/agents/connections/github/created').slice(2, 4)).toStrictEqual(['/agents/connections', '/agents/connections'])
   })
 })

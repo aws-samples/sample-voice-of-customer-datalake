@@ -27,7 +27,7 @@ def test_a_test_responses_record_moves_no_aggregate(event, images):
     with patch.object(handler, 'process_new_feedback') as insert, \
             patch.object(handler, 'process_modified_feedback') as modify, \
             patch.object(handler, 'process_deleted_feedback') as remove, \
-            patch.object(handler.data_changed, 'mark') as changed:
+            patch.object(handler, '_mark_data_changed') as changed:
         result = handler.record_handler(stream_record(event, **images))
     assert result == {'status': 'skipped', 'reason': 'test response'}
     for call in (insert, modify, remove, changed):
@@ -36,7 +36,7 @@ def test_a_test_responses_record_moves_no_aggregate(event, images):
 
 def test_an_unmarked_item_is_counted_as_before():
     with patch.object(handler, 'process_new_feedback', return_value=True) as insert, \
-            patch.object(handler.data_changed, 'mark'), patch.object(handler, 'lower_earliest_date'):
+            patch.object(handler, '_mark_data_changed'), patch.object(handler, 'lower_earliest_date'):
         result = handler.record_handler(stream_record('INSERT', new={**ITEM, 'is_test': False}))
     assert result == {'status': 'success'}
     insert.assert_called_once()

@@ -25,7 +25,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ContentBlock, ToolResultStatus } from '@aws-sdk/client-bedrock-runtime';
-import { ADMIN_ONLY_CLIENT_TOOLS, type ClientToolName } from '../contract.js';
+import { ADMIN_ONLY_CLIENT_TOOLS, adminRightsOf, holdsAdminFor, type ClientToolName } from '../contract.js';
 import type {
   AssistantRunContext,
   AssistantToolset,
@@ -202,6 +202,21 @@ async function precheckRefusal(
   }
 }
 
+type Prepared = { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
+
+/** The args the card shows and the SPA executes: the tool's `prepare` (a server step), else the validated ones; a
+ *  prepare that throws refuses the card, so nothing unchecked is proposed. */
+async function preparedArgs(
+  tool: ClientToolDefinition, args: Record<string, unknown>, ctx: AssistantRunContext,
+): Promise<Prepared> {
+  if (tool.prepare === undefined) return { ok: true, args };
+  try {
+    return { ok: true, args: await tool.prepare(args, ctx) };
+  } catch (err) {
+    return { ok: false, error: `could not check the text before proposing ${tool.name} (${describeToolError(err)}). Try again.` };
+  }
+}
+
 /** The tool's state-aware summary; undefined (→ `summarize`) without one or when its read fails. */
 async function describedSummary(
   tool: ClientToolDefinition, args: Record<string, unknown>, ctx: AssistantRunContext,
@@ -215,7 +230,7 @@ async function describedSummary(
 }
 
 async function runClientTool(call: ToolUseBlock, tool: ClientToolDefinition, c: CallContext): Promise<void> {
-  if (isAdminOnlyClientTool(tool.name) && !c.ctx.isAdmin) {
+  if (isAdminOnlyClientTool(tool.name) && !holdsAdminFor(tool.name, adminRightsOf(c.ctx))) {
     settle(call, c, 'Error: this action requires an administrator.');
     return;
   }
@@ -244,9 +259,15 @@ async function runClientTool(call: ToolUseBlock, tool: ClientToolDefinition, c: 
     settle(call, c, `Error: ${refusal}`);
     return;
   }
-  const summary = await describedSummary(tool, validation.args, c.ctx);
-  emitCall(call, c, JSON.stringify(validation.args));
-  c.round.pending.push({ toolCallId: call.toolUseId, tool, args: validation.args, ...(summary === undefined ? {} : { summary }) });
+  const prepared = await preparedArgs(tool, validation.args, c.ctx);
+  if (!prepared.ok) {
+    console.warn(`Client tool ${call.name}: its server check failed; refused`);
+    settle(call, c, `Error: ${prepared.error}`);
+    return;
+  }
+  const summary = await describedSummary(tool, prepared.args, c.ctx);
+  emitCall(call, c, JSON.stringify(prepared.args));
+  c.round.pending.push({ toolCallId: call.toolUseId, tool, args: prepared.args, ...(summary === undefined ? {} : { summary }) });
 }
 
 export async function runToolCalls(

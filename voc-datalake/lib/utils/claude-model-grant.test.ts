@@ -11,8 +11,11 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { CLAUDE_INVOKE_ACTIONS, type ClaudeInvokeVariant, grantClaudeModels, MODELS_PER_POLICY } from './claude-model-grant';
-import { ALLOWED_MODEL_IDS, toFoundationModelId } from './model-allowlist';
+import {
+  CLAUDE_INVOKE_ACTIONS, claudeModelStatementsFor, type ClaudeInvokeVariant, grantClaudeModels,
+  MODELS_PER_POLICY,
+} from './claude-model-grant';
+import { ALLOWED_MODEL_IDS, DEFAULT_PRICED_AGENT_MODEL_IDS, toFoundationModelId } from './model-allowlist';
 
 const ACCOUNT = '111111111111';
 const MANAGED_POLICY_LIMIT = 6_144;
@@ -160,4 +163,71 @@ describe('managed-policy size', () => {
       expect(sizes.filter((s) => s.chars >= MANAGED_POLICY_LIMIT * WARN_FRACTION)).toStrictEqual([]);
     },
   );
+});
+
+describe('grantClaudeModels names allowlisted models only', () => {
+  it.each([['us-west-2', {}], ['eu-central-1', { inferenceScope: 'eu' }]])(
+    'grants no imported model, custom model, application profile or Claude-only twin (%s)', (region, context) => {
+      const policies = managedPolicies(stackWithRoles(region, context, [['RoleA', 'invoke'], ['RoleB', 'stream']]));
+      const text = JSON.stringify(policies);
+      expect(text).not.toMatch(/imported-model|custom-model|application-inference-profile|provisioned-model/);
+      expect(text).not.toContain('"Sid":"Custom');
+      expect(policies.map(([id]) => id).filter((id) => id.startsWith('ClaudeOnly'))).toStrictEqual([]);
+      const resources = policies.flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement
+        .flatMap((statement) => z.object({ Resource: z.union([z.string(), z.array(z.string())]) }).parse(statement).Resource));
+      const foundation = new Set(ALLOWED_MODEL_IDS.map(toFoundationModelId));
+      const named = resources.map((arn) => arn.replace(/^.*(?:foundation-model|inference-profile)\/(?:(?:global|us|eu|apac)\.)?/, ''));
+      expect(named.filter((id) => !foundation.has(id))).toStrictEqual([]);
+    },
+  );
+});
+
+describe('claudeModelStatementsFor (8.00.00: a caller that pins its models, voc-retention\'s Silver pass)', () => {
+  const HAIKU = 'global.anthropic.claude-haiku-5-5';
+  /** The statements' resolved document, as text. */
+  const statementsIn = (region: string, context: Record<string, unknown> = {}, ids: readonly string[] = [HAIKU]): string => {
+    const stack = new cdk.Stack(new cdk.App({ context }), 'Pinned', { env: { account: ACCOUNT, region } });
+    const statements = claudeModelStatementsFor(stack, 'invoke', ids, 'Pinned');
+    return JSON.stringify(stack.resolve(new iam.PolicyDocument({ statements }).toJSON()));
+  };
+
+  it('builds the three parts on those models alone, their Sids prefixed', () => {
+    const text = statementsIn('us-east-1');
+    expect(text).toContain(`inference-profile/${HAIKU}"`);
+    expect(text).toContain(`"arn:aws:bedrock:::foundation-model/${toFoundationModelId(HAIKU)}"`);
+    expect(text.match(/"Sid":"Pinned(Profiles|RegionalModels|GlobalModels)"/g)).toHaveLength(3);
+    expect(ALLOWED_MODEL_IDS.filter((id) => id !== HAIKU && text.includes(`/${toFoundationModelId(id)}"`))).toStrictEqual([]);
+  });
+
+  it('grants InvokeModel alone (Converse), never the stream', () => {
+    expect(statementsIn('us-east-1')).not.toContain('InvokeModelWithResponseStream');
+  });
+
+  it('builds the eu. shape under -c inferenceScope=eu, and refuses a model off the allowlist', () => {
+    expect(statementsIn('eu-central-1', { inferenceScope: 'eu' })).toContain('inference-profile/eu.anthropic.claude-haiku-5-5"');
+    expect(() => statementsIn('us-east-1', {}, ['global.anthropic.claude-fable-5-2'])).toThrow(/not an allowlisted Claude model/);
+  });
+});
+
+describe('the shared agent-model policy', () => {
+  const lambdaRole = (stack: cdk.Stack, id: string): iam.Role =>
+    new iam.Role(stack, id, { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+  const agentModels = DEFAULT_PRICED_AGENT_MODEL_IDS;
+
+  it('is made once per stack and variant, and shared by every role granted the same models', () => {
+    const stack = new cdk.Stack(new cdk.App(), 'Agents', { env: { account: ACCOUNT, region: 'us-east-1' } });
+    const first = grantClaudeModels(lambdaRole(stack, 'RoleA'), 'stream', { agentModels }).at(-1)
+    const second = grantClaudeModels(lambdaRole(stack, 'RoleB'), 'stream', { agentModels: [...agentModels, ...agentModels] })
+      .at(-1)
+    expect([first?.node.id, second]).toStrictEqual(['ClaudeAgentModelsInvokeStreamPolicy', first]);
+  });
+
+  it('refuses at synth a policy of its id not made for these models, never granting another list silently', () => {
+    const stack = new cdk.Stack(new cdk.App(), 'Agents', { env: { account: ACCOUNT, region: 'us-east-1' } });
+    new iam.ManagedPolicy(stack, 'ClaudeAgentModelsInvokePolicy', {
+      statements: [new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: ['*'] })],
+    });
+    expect(() => grantClaudeModels(lambdaRole(stack, 'RoleA'), 'invoke', { agentModels }))
+      .toThrow(/was not made for the agent models/);
+  });
 });

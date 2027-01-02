@@ -1,216 +1,181 @@
 /**
- * @fileoverview Administration (was Settings) — admin-only
- * operational configuration at `/admin` (`/settings` redirects here).
- * @module pages/Settings
+ * @fileoverview Administration (was Settings) — admin-only operational configuration at `/admin` (`/settings`
+ * redirects here). 7.59.00: main's tabbed layout again, with everything voc-multiplayer added since put in the tab it
+ * belongs to (adminTabs.ts; the mapping in docs/account-vs-admin.md):
  *
- * Six tabs grouped by job, some with a section switch (`?tab=<tab>&section=<section>`,
- * model and pre-5.09 id mapping in `adminTabs.ts`):
- * - General (brand; the dev-only API configuration). Software settings only:
- *   "Reset local settings" moved to Account → This browser (docs/account-vs-admin.md)
- * - Sources: Data sources, Integrations, Email inbox, Radar
- * - Taxonomy: Categories, Dimensions
- * - Privacy & access: Source policies, Users, Boards (feedback boards + company domains)
- * - AI models
- * - System: Logs, Version
+ * - the header: "Administration", its one line, the workspace the app is in, and the search (SettingsSearch.tsx;
+ *   `/` focuses it);
+ * - the tab row (from `md`: a WAI-ARIA tablist that scrolls sideways when it does not fit, IconTabs; below `md`: a
+ *   select), each tab with a count badge when something on it needs attention (useAdminAttention.ts);
+ * - the open tab's panel: its one line, on General the "Needs attention" strip, on a tab with sections the section
+ *   switch (SectionSwitch.tsx), then the section. The page scrolls; nothing in it scrolls on its own but wide tables.
+ *
+ * Every card saves itself (its own Save and "Saved"); its unsaved-changes guard asks before its section (General's
+ * brand and theme: the tab) is left.
+ *
+ * @module pages/Settings
  */
-
-import { brandSettingsKey } from '../../hooks/useBrandSettings'
-import { useState } from 'react'
+import { useEffect, useId } from 'react'
 import type { ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { IconTabs } from '../../components/IconTabs/IconTabs'
 import { useConfigStore } from '../../store/configStore'
-import { useIsAdmin } from '../../store/authStore'
-import { useUnsavedChangesGuard } from '../../components/UnsavedChangesGuard/useUnsavedChangesGuard'
-import { api } from '../../api/client'
-import clsx from 'clsx'
-import { TabsTrack } from './TabsTrack'
-import { SectionSwitch } from './SectionSwitch'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import AdminSectionContent from './AdminSectionContent'
-import { SECTION_PANEL_ID, buildSections, buildTabs, sectionTabId } from './adminTabLabels'
-import { isLeavingAdmin, useAdminLocation } from './useAdminLocation'
-import { useApiEndpointField, useBrandForm } from './useSettingsSync'
-import { Header, ApiConfigSection, BrandConfigSection } from './SettingsSections'
-import DefaultThemeCard from './DefaultThemeCard'
+import { AttentionStrip } from './AdminAttention'
+import { useAdminAttention } from './useAdminAttention'
+import type { AdminAttention } from './useAdminAttention'
+import SettingsSearch, { SETTINGS_SEARCH_ID } from './SettingsSearch'
+import { SectionSwitch } from './SectionSwitch'
+import { adminPath } from './adminPaths'
+import type { AdminPlace } from './adminPaths'
+import { visibleSections, visibleTabs } from './adminTabs'
+import type { AdminTabId, AdminViewer } from './adminTabs'
+import {
+  SECTION_ICONS, SECTION_PANEL_ID, TAB_ICONS, TAB_PANEL_ID, sectionLabelKey, sectionTabId, tabButtonId, tabHintKey,
+  tabLabelKey,
+} from './adminTabLabels'
+import { useAdminLocation, useAdminViewer, useCardFocus } from './useAdminLocation'
+import { useApiEndpointField } from './useSettingsSync'
 
-/** A non-General tab's content: the tabpanel of the section switch when one is shown. */
-function SectionPanel({ labelledBy, children }: Readonly<{ labelledBy: string | null; children: ReactNode }>) {
-  if (labelledBy === null) return <div className="space-y-4 sm:space-y-6">{children}</div>
+/** Whether a key pressed in `target` is typing (an input, a text area, an editable region), not a shortcut. */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
+/** `/` focuses the search (Administration only: the listener goes with the page). ⌘K stays untouched. */
+function useSlashFocus(): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return
+      const search = document.getElementById(SETTINGS_SEARCH_ID)
+      if (search === null) return
+      event.preventDefault()
+      search.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+}
+
+/** "In workspace X": its own settings are Workspaces → This workspace (for whoever sees that section). */
+function WorkspaceLine({ viewer }: Readonly<{ viewer: AdminViewer }>) {
+  const workspace = useCurrentWorkspace()
+  if (workspace === null || !visibleSections('workspaces', viewer).includes('settings')) return null
   return (
-    <div id={SECTION_PANEL_ID} role="tabpanel" aria-labelledby={labelledBy} className="space-y-4 sm:space-y-6">
-      {children}
+    <p className="mt-2 text-sm text-text">
+      <Trans i18nKey="header.inWorkspace" ns="settings" values={{ name: workspace.name }}
+        components={{ settings: <Link to={adminPath({ tab: 'workspaces', section: 'settings' })} className="link" /> }} />
+    </p>
+  )
+}
+
+function Header({ viewer }: Readonly<{ viewer: AdminViewer }>) {
+  const { t } = useTranslation('settings')
+  return (
+    <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight text-text-strong">{t('title')}</h1>
+        <p className="mt-1 max-w-prose text-sm text-muted">{t('subtitle')}</p>
+        <WorkspaceLine viewer={viewer} />
+      </div>
+      <SettingsSearch viewer={viewer} className="w-full md:w-72 md:flex-shrink-0" />
+    </header>
+  )
+}
+
+/** A tab's label in the row: its name, and a count badge (said in words to a screen reader) when it needs attention. */
+function TabLabel({ tab, count }: Readonly<{ tab: AdminTabId; count: number }>) {
+  const { t } = useTranslation('settings')
+  return (
+    <>
+      <span>{t(tabLabelKey(tab))}</span>
+      {count > 0 && (
+        <>
+          <span aria-hidden="true" className="badge badge-warn px-1.5 py-0 font-mono text-[11px] leading-4">{count}</span>
+          <span className="sr-only">{`, ${t('attention.badge', { count })}`}</span>
+        </>
+      )}
+    </>
+  )
+}
+
+/** The tabs: a tablist from `md` up (scrolling sideways when it must), a select below it. */
+function TabRow({ tabs, active, attention, onSelect }: Readonly<{
+  tabs: readonly AdminTabId[]; active: AdminTabId; attention: AdminAttention; onSelect: (tab: AdminTabId) => void
+}>) {
+  const { t } = useTranslation('settings')
+  const selectId = useId()
+  const optionText = (tab: AdminTabId) => {
+    const count = attention.countOf(tab)
+    const label = t(tabLabelKey(tab))
+    return count === 0 ? label : t('attention.option', { tab: label, count })
+  }
+  return (
+    <div className="mb-4">
+      <div className="md:hidden">
+        {/* (the select shows the open tab: its name is for a screen reader) */}
+        <label htmlFor={selectId} className="sr-only">{t('tabsLabel')}</label>
+        <select id={selectId} className="select w-full" value={active}
+          onChange={(event) => { const tab = tabs.find((id) => id === event.target.value); if (tab !== undefined) onSelect(tab) }}>
+          {tabs.map((tab) => <option key={tab} value={tab}>{optionText(tab)}</option>)}
+        </select>
+      </div>
+      <div className="hidden md:block">
+        <IconTabs tabs={tabs} active={active} icons={TAB_ICONS} label={t('tabsLabel')} onSelect={onSelect}
+          labelOf={(tab) => <TabLabel tab={tab} count={attention.countOf(tab)} />}
+          scrollLabels={{ start: t('tabsScrollStart'), end: t('tabsScrollEnd') }}
+          panel={{ id: TAB_PANEL_ID, tabId: tabButtonId }} />
+      </div>
     </div>
+  )
+}
+
+/** A tab with sections: its switch, then the section's panel, labelled by the section's tab. */
+function Sections({ place, viewer, onSelect, children }: Readonly<{
+  place: AdminPlace; viewer: AdminViewer; onSelect: (section: NonNullable<AdminPlace['section']>) => void; children: ReactNode
+}>) {
+  const { t } = useTranslation('settings')
+  const ids = visibleSections(place.tab, viewer)
+  if (place.section === null || ids.length < 2) return <div className="space-y-4 sm:space-y-6">{children}</div>
+  return (
+    <>
+      <SectionSwitch sections={ids} icons={SECTION_ICONS} labelOf={(id) => t(sectionLabelKey(id))} active={place.section}
+        onSelect={onSelect} label={t(tabLabelKey(place.tab))} tabId={sectionTabId} />
+      <div id={SECTION_PANEL_ID} role="tabpanel" aria-labelledby={sectionTabId(place.section)} className="space-y-4 sm:space-y-6">
+        {children}
+      </div>
+    </>
   )
 }
 
 export default function Settings() {
   const { t } = useTranslation('settings')
-  const queryClient = useQueryClient()
   const { config, setConfig } = useConfigStore()
-  const isAdmin = useIsAdmin()
-  const [saved, setSaved] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
-  const { location, selectTab, selectSection, redirectTo } = useAdminLocation(isAdmin)
-  const activeTab = location.tab
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
+  const viewer = useAdminViewer()
+  const { place, selectTab, selectSection } = useAdminLocation(viewer)
+  // The field follows the stored endpoint and pushes a runtime config's into the store (useSettingsSync.ts).
   const { apiEndpoint, setApiEndpoint } = useApiEndpointField(config.apiEndpoint, setConfig)
-
-  const {
-    data: backendSettings, isLoading: loadingSettings, isError: brandLoadFailed, refetch: refetchBrand,
-  } = useQuery({
-    queryKey: brandSettingsKey(),
-    queryFn: () => api.getBrandSettings(),
-    enabled: !!config.apiEndpoint,
-  })
-
-  const {
-    brandName, setBrandName,
-    brandHandles, setBrandHandles,
-    hashtags, setHashtags,
-    urlsToTrack, setUrlsToTrack,
-    dirty: brandDirty, markSaved: markBrandSaved, discard: discardBrand,
-  } = useBrandForm(config, setConfig, backendSettings)
-
-  const parseArrayInput = (input: string, separator: string): string[] =>
-    input.split(separator).map(s => s.trim()).filter(Boolean)
-
-  /** Returns false when the backend rejected the save, so the header never claims "Saved!" for it. */
-  const saveToBackend = async (brandHandlesArray: string[], hashtagsArray: string[], urlsArray: string[]): Promise<boolean> => {
-    setSaving(true)
-    try {
-      await api.saveBrandSettings({
-        brand_name: brandName,
-        brand_handles: brandHandlesArray,
-        hashtags: hashtagsArray,
-        urls_to_track: urlsArray,
-      })
-      void queryClient.invalidateQueries({ queryKey: brandSettingsKey() })
-      return true
-    } catch (err) {
-      if (import.meta.env.DEV) console.error('Failed to save brand settings:', err)
-      return false
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleSave = async (): Promise<boolean> => {
-    const brandHandlesArray = parseArrayInput(brandHandles, ',')
-    const hashtagsArray = parseArrayInput(hashtags, ',')
-    const urlsArray = parseArrayInput(urlsToTrack, '\n')
-
-    setConfig({
-      apiEndpoint,
-      brandName,
-      brandHandles: brandHandlesArray,
-      hashtags: hashtagsArray,
-      urlsToTrack: urlsArray,
-      sources: config.sources,
-    })
-
-    const ok = apiEndpoint ? await saveToBackend(brandHandlesArray, hashtagsArray, urlsArray) : true
-    setSaveFailed(!ok)
-    setSaved(ok)
-    if (ok) {
-      markBrandSaved()
-      setTimeout(() => setSaved(false), 3000)
-    }
-    return ok
-  }
-  // Brand edits live at page level, so switching tabs (a query change) keeps them; leaving the page asks (E2E F6).
-  const guard = useUnsavedChangesGuard({ dirty: brandDirty, onSave: handleSave, onDiscard: discardBrand, shouldBlock: isLeavingAdmin })
-
-  const tabs = buildTabs(t, isAdmin)
-  const sections = buildSections(t, activeTab, isAdmin)
-
-  const activeTabData = tabs.find(t => t.id === activeTab)
+  const attention = useAdminAttention(viewer, apiEndpoint)
+  useSlashFocus()
+  useCardFocus(place.card)
+  const tabs = visibleTabs(viewer)
 
   return (
-    // min-w-0: inside the shell's flex column, a wide child (the logs tab track)
-    // would otherwise stretch the page past 390px instead of scrolling itself.
+    // min-w-0: inside the shell's flex column, a wide child (the logs tables) would otherwise stretch the page past
+    // 390px instead of scrolling itself.
     <div className="max-w-5xl mx-auto min-w-0 w-full">
-      {redirectTo !== null && <Navigate to={redirectTo} replace />}
-      <Header saved={saved} saving={saving} saveFailed={saveFailed} canSave={isAdmin} showSave={activeTab === 'brand'} onSave={() => void handleSave()} />
-      {guard.dialog}
-
-      {/* Mobile Tab Dropdown */}
-      <div className="sm:hidden mb-4">
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-expanded={mobileMenuOpen}
-          aria-controls="settings-mobile-tabs"
-          className="w-full flex items-center justify-between px-3 py-2.5 text-sm bg-bg-elevated border border-border rounded-lg hover:border-border-strong transition-colors focus-ring"
-        >
-          <span className="flex items-center gap-2">
-            {activeTabData && <activeTabData.icon size={16} className="text-accent-text" />}
-            <span className="font-medium text-text-strong">{activeTabData?.label}</span>
-          </span>
-          <ChevronDown size={16} className={clsx('text-muted transition-transform', mobileMenuOpen && 'rotate-180')} />
-        </button>
-        {mobileMenuOpen && (
-          <div id="settings-mobile-tabs" className="menu mt-1">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => { selectTab(tab.id); setMobileMenuOpen(false) }}
-                type="button"
-                aria-current={activeTab === tab.id ? 'page' : undefined}
-                className={clsx(
-                  'menu-item w-full flex items-center gap-2 py-2.5',
-                  activeTab === tab.id && 'nav-active'
-                )}
-              >
-                <tab.icon size={14} />
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
+      <Header viewer={viewer} />
+      <TabRow tabs={tabs} active={place.tab} attention={attention} onSelect={selectTab} />
+      <div id={TAB_PANEL_ID} role="tabpanel" aria-labelledby={tabButtonId(place.tab)} className="min-w-0">
+        <p className="mb-4 max-w-prose text-sm text-muted sm:mb-6">{t(tabHintKey(place.tab))}</p>
+        {place.tab === 'general' ? <AttentionStrip attention={attention} /> : null}
+        <Sections place={place} viewer={viewer} onSelect={selectSection}>
+          <AdminSectionContent place={place} viewer={viewer} apiEndpoint={apiEndpoint} onApiEndpointChange={setApiEndpoint} />
+        </Sections>
       </div>
-
-      {/* Desktop Tabs */}
-      <div className="hidden sm:block tabs-rail mb-6">
-        <TabsTrack tabs={tabs} active={activeTab} onSelect={selectTab} />
-      </div>
-
-      {location.section !== null && (
-        <SectionSwitch sections={sections} active={location.section} onSelect={selectSection} label={activeTabData?.label ?? ''} />
-      )}
-
-      {/* Tab Content */}
-      {activeTab === 'brand' ? (
-        <div className="space-y-4 sm:space-y-6">
-          <ApiConfigSection
-            apiEndpoint={apiEndpoint}
-            onApiEndpointChange={setApiEndpoint}
-          />
-          <BrandConfigSection
-            apiEndpoint={apiEndpoint}
-            loadingSettings={loadingSettings}
-            loadFailed={brandLoadFailed}
-            onRetry={() => void refetchBrand()}
-            brandName={brandName}
-            brandHandles={brandHandles}
-            hashtags={hashtags}
-            urlsToTrack={urlsToTrack}
-            onBrandNameChange={setBrandName}
-            onBrandHandlesChange={setBrandHandles}
-            onHashtagsChange={setHashtags}
-            onUrlsToTrackChange={setUrlsToTrack}
-            readOnly={!isAdmin}
-          />
-          <DefaultThemeCard apiEndpoint={apiEndpoint} isAdmin={isAdmin} />
-        </div>
-      ) : (
-        <SectionPanel labelledBy={sections.length > 1 && location.section !== null ? sectionTabId(location.section) : null}>
-          <AdminSectionContent tab={activeTab} section={location.section} apiEndpoint={apiEndpoint} isAdmin={isAdmin} />
-        </SectionPanel>
-      )}
     </div>
   )
 }

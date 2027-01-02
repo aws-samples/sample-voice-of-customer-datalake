@@ -3,12 +3,17 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+import moto
 import pytest
 
 from shared import release_watch as rw
 from shared.brief_cards import BriefContext, card_id
 from shared.category_access import CategoryScope
+from shared.feedback_partitions import date_partition
+from shared.scoped_keys import scoped_pk
+from shared.test.moto_tables import create_feedback_table_by_date_and_id
 from shared.time_budget import WalkBudget
+from shared.ws_repo import WorkspaceScope
 
 TODAY = '2026-10-20'
 RELEASE_DAY = '2026-10-10'
@@ -178,7 +183,7 @@ class TestReadRecentItems:
             {'Items': [{'feedback_id': '3'}, {'feedback_id': '4'}]},
         ]
         items, partial = rw.read_recent_items(table, 5, now=datetime(2026, 10, 20, tzinfo=UTC),
-                                              budget=WalkBudget(), max_items=3)
+                                              budget=WalkBudget(), max_items=3, workspace=None)
         assert [i['feedback_id'] for i in items] == ['1', '2', '3']
         assert partial is True
         assert table.query.call_args_list[1].kwargs['ExclusiveStartKey'] == {'k': 1}
@@ -186,7 +191,8 @@ class TestReadRecentItems:
     def test_a_complete_walk_is_not_partial(self):
         table = MagicMock()
         table.query.return_value = {'Items': []}
-        items, partial = rw.read_recent_items(table, 3, now=datetime(2026, 10, 20, tzinfo=UTC), budget=WalkBudget())
+        items, partial = rw.read_recent_items(table, 3, now=datetime(2026, 10, 20, tzinfo=UTC), budget=WalkBudget(),
+                                              workspace=None)
         assert (items, partial, table.query.call_count) == ([], False, 3)
 
 
@@ -233,3 +239,36 @@ class TestCards:
         items = [*many('b', 3, _day(-3)), fb('z', _day(6), version='1.3.0')]
         cards = rw.release_watch_cards(_ctx(items, extra={'launches': launches}))
         assert [c.facts['release'] for c in cards] == ['1.3.0']
+
+
+class TestAWorkspacesBrief:
+    """8.00.00 review (metrics-feedback-07, D8): a workspace's brief builds its release-watch card from its own day
+    partitions (``WS#{ws}#DATE#…``) only, never the deployment's; the deployment's brief reads the deployment's."""
+
+    WS = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+
+    @pytest.fixture
+    def table(self):
+        with moto.mock_aws():
+            created = create_feedback_table_by_date_and_id('feedback')
+            for scope, version, prefix in ((self.WS, '2.0.0', 'w'), (None, '9.0.0', 'd')):
+                for item in many(prefix, 3, _day(1), version=version):
+                    day = item['date']
+                    created.put_item(Item={**item, 'pk': scoped_pk(scope, 'SOURCE#github_issues'),
+                                           'sk': f"FEEDBACK#{item['feedback_id']}",
+                                           'gsi1pk': date_partition(scope, day),
+                                           'gsi1sk': f"{day}T10:00:00Z#{item['feedback_id']}"})
+            yield created
+
+    def _cards(self, table, workspace):
+        ctx = BriefContext(feedback_table=table, aggregates_table=None, scope=CategoryScope(all=True),
+                           now=datetime(2026, 10, 20, 9, tzinfo=UTC), extra={}, workspace=workspace)
+        return rw.release_watch_cards(ctx)
+
+    def test_a_workspace_s_card_names_its_own_release_and_reviews_only(self, table):
+        [card] = self._cards(table, self.WS)
+        assert card.facts['release'] == '2.0.0'
+        assert {str(i) for i in card.feedback_ids} <= {'w0', 'w1', 'w2'}
+
+    def test_the_deployment_s_card_names_the_deployment_s_only(self, table):
+        assert [card.facts['release'] for card in self._cards(table, None)] == ['9.0.0']

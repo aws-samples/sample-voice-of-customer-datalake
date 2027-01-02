@@ -1,5 +1,5 @@
 """The responses CSV (shared/forms_v2_csv.py; docs/feedback-forms.md "Results and responses"): the familiar layout
-(the default) and 7.04.00's detailed one, the formula guard and the file's name.
+(7.61.00's default) and 7.55.00's detailed one, the formula guard and the file's name.
 """
 from __future__ import annotations
 
@@ -77,12 +77,18 @@ class TestTheFamiliarLayout:
 
 
 class TestTheDetailedLayout:
-    def test_it_is_the_old_file_with_a_matrix_as_row_column_pairs(self):
+    def test_it_is_7_55s_file_with_a_matrix_as_row_column_pairs(self):
         table = list(csv.reader(io.StringIO(fcsv.detailed_csv(DEFINITION, [ANSWERED]))))
         assert table[1][:6] == ['created_at', 'response_id', 'is_test', 'revision', 'language', 'ending_id']
         assert table[1][8] == 'q_phases'
         assert table[2][8] == 'Laboratorium: Świetnie'
         assert table[2][6] == "'=Szybkość; Cena; other: Kolor"
+
+    def test_a_headline_reads_its_placeholders_as_ids_as_in_the_familiar_layout(self):
+        """L2 (7.71.02): the detailed header's headline is the familiar one's (shared/forms_v2_responses.py
+        ``headline_of``): ``[event]``, never ``{{event|tu}}``."""
+        table = list(csv.reader(io.StringIO(fcsv.detailed_csv(DEFINITION, [ANSWERED]))))
+        assert table[0][6:8] == ['Dlaczego [event]?', 'Jedno']
 
 
 @pytest.mark.parametrize(('value', 'expected'), [

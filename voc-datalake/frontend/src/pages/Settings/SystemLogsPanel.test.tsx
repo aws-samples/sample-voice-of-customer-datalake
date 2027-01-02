@@ -17,7 +17,9 @@ const mockDownloadFile = vi.hoisted(() => vi.fn<(content: string, filename: stri
 vi.mock('../../utils/file', () => ({ downloadFile: mockDownloadFile }))
 
 const auth = vi.hoisted(() => ({ isAdmin: true }))
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => auth.isAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => auth.isAdmin,
+}))
 
 const mockGetSystemLogs = vi.fn<(params: unknown) => Promise<unknown>>()
 const mockGetSystemRequest = vi.fn<(params: unknown) => Promise<unknown>>()
@@ -25,9 +27,13 @@ const mockGetQueues = vi.fn<() => Promise<unknown>>()
 const mockGetEnvironment = vi.fn<() => Promise<unknown>>()
 const mockGetValidationLogs = vi.fn<(params: unknown) => Promise<unknown>>()
 const mockGetProcessingLogs = vi.fn<(params: unknown) => Promise<unknown>>()
+const mockSystemLogsScope = vi.fn<(scope: unknown) => void>()
 vi.mock('../../api/client', () => ({
   api: {
-    getSystemLogs: (params: unknown) => mockGetSystemLogs(params).then(normalizeSystemLogs),
+    getSystemLogs: (params: unknown, scope?: unknown) => {
+      mockSystemLogsScope(scope)
+      return mockGetSystemLogs(params).then(normalizeSystemLogs)
+    },
     getSystemRequest: (params: unknown) => mockGetSystemRequest(params).then(normalizeSystemRequest),
     getSystemFailureQueues: () => mockGetQueues().then(normalizeSystemFailureQueues),
     getSystemEnvironment: () => mockGetEnvironment().then(normalizeSystemEnvironment),
@@ -107,15 +113,16 @@ describe('SystemLogsPanel', () => {
     await screen.findByText('projects-assist')
     expect([screen.getByText('ERROR'), screen.getByText('PLATFORM')].map((b) => b.classList.contains('badge-danger')))
       .toStrictEqual([true, true])
-    expect(screen.getByText('×3')).toHaveAttribute('title', '3 occurrences')
-    expect(screen.getByText(AVATAR_GROUP.message)).toHaveAttribute('title', AVATAR_GROUP.message)
+    expect(screen.getByText('×3')).toHaveAccessibleDescription('3 occurrences')
+    // (the whole message in a tooltip only when it is cut: TruncatedText)
+    expect(screen.getByText(AVATAR_GROUP.message)).toHaveAttribute('data-tooltip', 'truncated')
     expect(['5m ago', 'Searched the logs of 54 functions'].map((text) => screen.queryByText(text) !== null))
       .toStrictEqual([true, true])
   })
 
   it('downloads groups, opened request lines, queues, environment and source logs with a how-to-read note', async () => {
     const user = userEvent.setup()
-    mockGetSystemLogs.mockResolvedValue(complete([AVATAR_GROUP, TIMEOUT_GROUP]))
+    mockGetSystemLogs.mockResolvedValue(complete([AVATAR_GROUP, TIMEOUT_GROUP], { withheld_workspace_lines: 4 }))
     mockGetSystemRequest.mockResolvedValue({ status: 'complete', lines: REQUEST_LINES, truncated: false })
     renderPanel(7)
 
@@ -135,10 +142,13 @@ describe('SystemLogsPanel', () => {
     ]).toStrictEqual([true, 'application/json', 1, true])
     expect(body).toMatchObject({
       site: window.location.origin, days: 7, level: 'error', log_groups: 54, truncated: false,
+      // What was not shown, counted as on the page (lambda/shared/system_log_scope.py).
+      withheld_workspace_lines: 4,
       environment: ENVIRONMENT,
       queues: QUEUES.queues,
       groups: [
-        { function: 'projects-assist', count: 3, request_lines: REQUEST_LINES, request_lines_truncated: false },
+        { function: 'projects-assist', count: 3, request_lines: REQUEST_LINES, request_lines_truncated: false,
+          request_lines_withheld: 0 },
         { function: 'chat-stream', level: 'PLATFORM' },
       ],
       validation_failures: [VALIDATION_LOG],
@@ -194,6 +204,40 @@ describe('SystemLogsPanel', () => {
     expect(screen.getByText('Showing the newest 10,000 log lines')).toBeInTheDocument()
   })
 
+  it("says how many lines that name a workspace are not shown (a workspace's details stay in it)", async () => {
+    mockGetSystemLogs.mockResolvedValue(complete([TIMEOUT_GROUP], { withheld_workspace_lines: 4 }))
+    renderPanel()
+
+    expect(await screen.findByText('4 lines that name a workspace are not shown.')).toBeInTheDocument()
+  })
+
+  it("shows a withheld line's error type with a note, in the reader's language, never a text it was not sent", async () => {
+    const user = userEvent.setup()
+    mockGetSystemLogs.mockResolvedValue(complete([
+      { ...AVATAR_GROUP, message: 'ValidationException', sample: '', withheld: true },
+      { ...TIMEOUT_GROUP, function: 'processor', level: 'ERROR', message: '', sample: '', withheld: true },
+    ]))
+    renderPanel()
+
+    const note = 'Details withheld: this line may name a workspace.'
+    expect(await screen.findByText(`ValidationException — ${note}`)).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /projects-assist/ }))
+    expect(screen.getAllByText(`ValidationException — ${note}`)).toHaveLength(2)
+  })
+
+  it('counts the failure queue messages it does not show', async () => {
+    const user = userEvent.setup()
+    mockGetQueues.mockResolvedValue({ queues: [{ name: 'voc-processing-dlq', messages: 3, sample: ['{"id":"rev_1"}'],
+      withheld: 2 }] })
+    mockGetSystemLogs.mockResolvedValue(complete([]))
+    renderPanel()
+
+    await user.click(await screen.findByRole('button', { name: /voc-processing-dlq/ }))
+    expect(screen.getByText('2 messages that may name a workspace are not shown.')).toBeInTheDocument()
+    expect(screen.getByText('{"id":"rev_1"}')).toBeInTheDocument()
+  })
+
   it('shows a notice when the search failed, never the route text', async () => {
     mockGetSystemLogs.mockResolvedValue({ status: 'failed', message: 'internal detail', groups: [] })
     renderPanel()
@@ -233,5 +277,40 @@ describe('SystemLogsPanel', () => {
     // An unknown level reads as ERROR and a bad count as 1; the string row is dropped.
     expect(screen.getAllByText('ERROR')).toHaveLength(2)
     expect(screen.getByText('chat-stream')).toBeInTheDocument()
+  })
+})
+
+describe("SystemLogsPanel in a workspace's settings (8.00.00)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.isAdmin = false
+  })
+
+  it("reads the workspace's own lines for its admin outside the deployment's admins, without the deployment's diagnostics", async () => {
+    const user = userEvent.setup()
+    mockGetSystemLogs.mockResolvedValue(complete([AVATAR_GROUP]))
+    renderWithQueryClient(<SystemLogsPanel days={7} scope="workspace" />)
+
+    await user.click(await screen.findByRole('button', { name: /projects-assist/ }))
+    expect([mockSystemLogsScope.mock.calls, mockGetSystemLogs.mock.calls])
+      .toStrictEqual([[['workspace']], [[{ days: 7, level: 'error', query_id: undefined }]]])
+    // The queues, the environment, the whole request and the download are the deployment's alone.
+    expect([mockGetQueues, mockGetEnvironment].map((mock) => mock.mock.calls.length)).toStrictEqual([0, 0])
+    expect([
+      screen.queryByRole('button', { name: 'Show the whole request' }),
+      screen.queryByRole('button', { name: /Download/ }),
+    ]).toStrictEqual([null, null])
+    expect(screen.getByRole('button', { name: /Refresh/ })).toBeInTheDocument()
+  })
+
+  it("the deployment's view asks for the deployment's lines, also from a workspace's path", async () => {
+    auth.isAdmin = true
+    mockGetQueues.mockResolvedValue(QUEUES)
+    mockGetEnvironment.mockResolvedValue(ENVIRONMENT)
+    mockGetSystemLogs.mockResolvedValue(complete([AVATAR_GROUP]))
+    renderPanel()
+
+    expect(await screen.findByText('projects-assist')).toBeInTheDocument()
+    expect(mockSystemLogsScope.mock.calls).toStrictEqual([['deployment']])
   })
 })

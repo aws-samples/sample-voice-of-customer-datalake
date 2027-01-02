@@ -7,7 +7,7 @@ concatenates the theme colours into `style.cssText`. Stored unchecked, a colour 
 the customer's page. So the theme is a closed object of hex colours, a pixel radius and three closed choices; the
 widget re-checks the colours on its side for themes stored before this rule.
 
-The theme (7.04.00; every field optional, :func:`with_defaults` answers the missing ones):
+The theme (7.55.01; every field optional, :func:`with_defaults` answers the missing ones):
 
 * ``primary_color``, ``background_color``, ``text_color``: the LIGHT palette (``#rgb`` or ``#rrggbb``; an old
   form's ``#rrggbbaa`` is still accepted);
@@ -36,6 +36,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, Final, Literal
 
+from shared.dynamo_values import matches_text as _is_colour
 from shared.exceptions import ValidationError
 
 COLOR_FIELDS: Final = ('primary_color', 'background_color', 'text_color')
@@ -50,7 +51,7 @@ CHOICES: Final[dict[str, tuple[str, ...]]] = {
 FIELDS: Final = frozenset({*COLOR_FIELDS, RADIUS_FIELD, DARK_FIELD, *CHOICES})
 #: `#rgb`, `#rrggbb` or `#rrggbbaa`: the shapes a colour picker produces. Mirrored by the widget's HEX_COLOR.
 HEX_COLOR: Final = re.compile(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\Z')
-#: The dark palette is new (7.04.00), so it has no old `#rrggbbaa` values to keep: `#rgb` or `#rrggbb` only.
+#: The dark palette is new (7.55.01), so it has no old `#rrggbbaa` values to keep: `#rgb` or `#rrggbb` only.
 PALETTE_HEX: Final = re.compile(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\Z')
 #: A pixel radius from 0px to 99px.
 RADIUS: Final = re.compile(r'^\d{1,2}px\Z')
@@ -77,10 +78,6 @@ def _closed(value: Mapping[str, Any], allowed: frozenset[str] | tuple[str, ...],
     unknown = sorted(str(key) for key in set(value) - set(allowed))
     if unknown:
         raise ValidationError(f'{where} has unknown fields: {", ".join(key[:40] for key in unknown[:5])}')
-
-
-def _is_colour(value: object, pattern: re.Pattern[str]) -> bool:
-    return isinstance(value, str) and pattern.match(value) is not None
 
 
 def _check_colours(value: Mapping[str, Any], where: str, pattern: re.Pattern[str]) -> None:
@@ -119,7 +116,7 @@ def validate_theme(body: dict[str, Any]) -> None:
 
 def with_defaults(theme: object) -> dict[str, Any]:
     """The theme as the widget and the editor read it: every field present, each one missing (a theme stored before
-    7.04.00 has no mode, dark palette, font or size) or unusable (one stored before FE-2) answered with its default.
+    7.55.01 has no mode, dark palette, font or size) or unusable (one stored before FE-2) answered with its default.
     The form's next save writes it back whole (the editor always sends every field)."""
     stored: Mapping[str, Any] = theme if isinstance(theme, Mapping) else {}
     out = default_theme()

@@ -43,9 +43,19 @@ describe('participants wire normalizers', () => {
 
   it('defaults the engagement settings and says email is off when the wire is empty', () => {
     expect(normalize.settings(undefined)).toStrictEqual({
-      settings: { company_domains: [], allow_external_people: true, daily_send_cap: 500, sender_name: '', updated_at: null, updated_by: null },
+      settings: {
+        company_domains: [], allow_external_people: true, daily_send_cap: 500, sender_name: '', updated_at: null,
+        updated_by: null, workspace_daily_max: null, daily_send_max: null,
+      },
       email_enabled: false, board_enabled: false, board_url: '',
     })
+  })
+
+  it("reads the deployment's workspace maximum and a workspace's own maximum, null when absent or out of range", () => {
+    const read = (settings: Record<string, unknown>) => normalize.settings({ settings }).settings
+    expect(read({ workspace_daily_max: 1000 })).toMatchObject({ workspace_daily_max: 1000, daily_send_max: null })
+    expect(read({ daily_send_max: '800' })).toMatchObject({ workspace_daily_max: null, daily_send_max: 800 })
+    expect(read({ workspace_daily_max: 9000, daily_send_max: 0 })).toMatchObject({ workspace_daily_max: null, daily_send_max: null })
   })
 
   it('rejects an out-of-range send cap back to the default', () => {
@@ -56,6 +66,20 @@ describe('participants wire normalizers', () => {
     expect(normalize.addMembers({ added: 1, rejected: [{ email: 'x@other.example', reason: 'external_not_allowed' }] })).toStrictEqual({
       added: 1, already: 0, created: 0, rejected: [{ email: 'x@other.example', reason: 'external_not_allowed' }],
     })
+  })
+
+  it('reads a non-administrator’s add as how many went ahead, with no added, already or created', () => {
+    expect(normalize.addMembers({ accepted: 2, rejected: [{ email: 'x@other.example', reason: 'external_not_allowed' }] })).toStrictEqual({
+      accepted: 2, rejected: [{ email: 'x@other.example', reason: 'external_not_allowed' }],
+    })
+  })
+
+  it('reads a cancelled ask and its cancelled recipients as cancelled, not queued', () => {
+    const detail = normalize.askDetail({
+      ask: { ask_id: 'ask_1', status: 'cancelled' },
+      recipients: [{ person_id: 'p', status: 'cancelled' }],
+    })
+    expect([detail.ask.status, detail.recipients.map((r) => r.status)]).toStrictEqual(['cancelled', ['cancelled']])
   })
 
   it('reads the project participants with a zero reach when absent', () => {

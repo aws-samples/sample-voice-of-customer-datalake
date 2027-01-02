@@ -1,12 +1,15 @@
 /**
  * @fileoverview "⇣ Paste list" (UX §4.1): one option per line, with a live count ("8 options · 1 duplicate skipped ·
- * 2 blank lines ignored"), then Add N options, or Replace all… (which asks first when the form has responses).
+ * 2 blank lines ignored"), then Add N options, or Replace all… (which asks first when the form has responses); Cancel is
+ * the panel's corner close.
  *
  * @module pages/FeedbackForms/questions/PasteOptions
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { X } from 'lucide-react'
 import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import { parsePastedList } from './choiceOps'
 
 export default function PasteOptions({ existing, locked, onAdd, onReplace, onClose }: Readonly<{
@@ -35,7 +38,15 @@ export default function PasteOptions({ existing, locked, onAdd, onReplace, onClo
   }
   return (
     <div className="space-y-2 rounded-lg border border-border bg-bg-accent p-3">
-      <label htmlFor={id} className="block text-sm font-medium text-text">{t('choice.paste.label')}</label>
+      {/* Cancel closes the panel from its corner, apart from Add and Replace: two buttons a row (design system rule 10). */}
+      <div className="flex items-start justify-between gap-2">
+        <label htmlFor={id} className="block text-sm font-medium text-text">{t('choice.paste.label')}</label>
+        <Tooltip kind="label" content={t('choice.paste.cancel')}>
+          <button type="button" className="icon-btn flex-shrink-0" aria-label={t('choice.paste.cancel')} onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      </div>
       <textarea id={id} className="input min-h-[6rem] w-full" value={text} aria-describedby={`${id}-count`} onChange={(event) => setText(event.target.value)} />
       <p id={`${id}-count`} role="status" className="text-[12px] text-muted">{summary}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -43,7 +54,6 @@ export default function PasteOptions({ existing, locked, onAdd, onReplace, onClo
           onClick={() => onAdd(added.labels)}>{t('choice.paste.add', { count: added.labels.length })}</button>
         <button type="button" className="btn btn-secondary btn-sm" disabled={replaced.labels.length === 0}
           onClick={() => (locked ? setConfirming(true) : replace())}>{t('choice.paste.replace')}</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>{t('choice.paste.cancel')}</button>
       </div>
       <ConfirmModal isOpen={confirming} variant="warning" title={t('choice.paste.replaceTitle')} message={t('choice.paste.replaceMessage')}
         confirmLabel={t('choice.paste.replaceConfirm')} onConfirm={replace} onCancel={() => setConfirming(false)} />

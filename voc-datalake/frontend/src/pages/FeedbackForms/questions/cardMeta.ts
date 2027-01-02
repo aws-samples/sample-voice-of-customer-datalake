@@ -45,7 +45,7 @@ function ownMeta(t: TFunction<'feedbackForms'>, question: Question): string[] {
 }
 
 /** The card's meta line. */
-export function cardMeta(t: TFunction<'feedbackForms'>, question: Question): string {
+export function questionCardMeta(t: TFunction<'feedbackForms'>, question: Question): string {
   const parts = ownMeta(t, question)
   const required = question.type !== 'consent' && question.type !== 'statement' && question.required
   return [...parts, ...(required ? [t('questionList.meta.required')] : [])].join(' · ')

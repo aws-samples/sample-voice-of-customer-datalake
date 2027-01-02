@@ -29,10 +29,12 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.api import DEFAULT_CATEGORIES
 from shared.category_gate import read_categories_config
 from shared.exceptions import ApiError, ConflictError, ServiceError, ValidationError
+from shared.feedback_partitions import category_partition
 from shared.logging import logger
 from shared.project_access import Caller
-from shared.silver_provenance import change_stamp, fields_of_update, keep_silver_version
+from shared.silver_provenance import SilverVersionNotKept, change_stamp, fields_of_update, keep_silver_version
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 CATEGORY_SOURCE_MANUAL = 'manual'
 # What a category reprocess job stamps (lambda/jobs/category_reprocess); one home for the worker and the catalogue.
@@ -59,9 +61,10 @@ def category_label(value: object, key: str, *, required: bool) -> str | None:
     return text
 
 
-def categories_config(aggregates_table: Any) -> list[dict]:
-    """The configured categories, read fresh; the defaults when none are configured."""
-    configured = read_categories_config(aggregates_table)
+def categories_config(aggregates_table: Any, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The configured categories of ``workspace`` (the deployment's without one), read fresh; the defaults
+    when none are configured."""
+    configured = read_categories_config(aggregates_table, workspace=workspace)
     return configured or [{'name': name} for name in DEFAULT_CATEGORIES]
 
 
@@ -127,19 +130,21 @@ class CategoryChange:
 
 
 def category_change(
-    item: Mapping[str, Any], category: str, subcategory: str | None, override: dict,
+    item: Mapping[str, Any], category: str, subcategory: str | None, override: dict, *,
+    workspace: WorkspaceScope | None,
 ) -> CategoryChange:
     """Move ``item`` to ``category``/``subcategory`` (None removes it), conditionally.
 
     The condition holds only while the item exists and still has the category
     that was read — otherwise the write is a lost update (callers answer 409).
-    Keys and ``gsi2sk`` are untouched; only ``gsi2pk`` moves.
+    Keys and ``gsi2sk`` are untouched; only ``gsi2pk`` moves: to ``CATEGORY#{category}``, or for an item of the
+    workspace ``workspace`` to its ``WS#{ws}#CATEGORY#…`` (shared/feedback_partitions.py).
     """
     change = CategoryChange(
         sets=['#cat_c = :cat_c', '#cat_g = :cat_g', '#cat_src = :cat_src', '#cat_o = :cat_o'],
         names={'#cat_c': 'category', '#cat_s': 'subcategory', '#cat_g': 'gsi2pk',
                '#cat_src': 'category_source', '#cat_o': 'category_override'},
-        values={':cat_c': category, ':cat_g': f'CATEGORY#{category}',
+        values={':cat_c': category, ':cat_g': category_partition(workspace, category),
                 ':cat_src': CATEGORY_SOURCE_MANUAL, ':cat_o': override},
     )
     if subcategory is None:
@@ -184,12 +189,23 @@ def assignment_clauses(fields: Mapping[str, Any], prefix: str) -> tuple[list[str
     return sets, names, values
 
 
-def keep_before_edit(item: Mapping[str, Any], edit: ManualEdit, update_kwargs: Mapping[str, Any]) -> None:
-    """Keep ``item`` as it was before ``update_kwargs`` ran (``shared.silver_provenance``; never raises).
+#: The edit's answer when the review's version could not be kept: nothing was changed (TENETS.md D1).
+VERSION_NOT_KEPT_MESSAGE = "Could not keep this review's history, so nothing was changed. Please retry."
 
-    Called once the conditional update succeeded, so a refused edit leaves no version.
+
+def keep_before_edit(item: Mapping[str, Any], edit: ManualEdit, update_kwargs: Mapping[str, Any], *,
+                     workspace: WorkspaceScope | None) -> None:
+    """Keep ``item`` as it was before ``update_kwargs`` runs (``shared.silver_provenance``); an item of the workspace
+    ``workspace`` under ``ws/{ws}/silver/``.
+
+    Called BEFORE the conditional update (8.00.00): a version that cannot be written is a ``ServiceError`` and the
+    edit is not made. An edit refused afterwards (a 409) leaves the copy of the review as it was read.
     """
-    keep_silver_version(item, actor=edit.actor, reason=edit.reason, changed_fields=fields_of_update(update_kwargs))
+    try:
+        keep_silver_version(item, actor=edit.actor, reason=edit.reason,
+                            changed_fields=fields_of_update(update_kwargs), scope=workspace)
+    except SilverVersionNotKept as exc:
+        raise ServiceError(VERSION_NOT_KEPT_MESSAGE) from exc
 
 
 def update_expression(sets: list[str], removes: list[str]) -> str:

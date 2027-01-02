@@ -6,6 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { MOCK_SPEC_NAMES } from './mock-specs'
+
 function required(name: string): string {
   const value = process.env[name]
   if (value === undefined || value.trim() === '') {
@@ -25,23 +27,9 @@ export type Role = 'admin' | 'user'
  */
 export const MOCK = process.env['E2E_MOCK'] === '1'
 
-/**
- * The specs (tests/<name>.spec.ts) that model the dev mock as well as
- * production. Under `E2E_MOCK=1` playwright.config.ts runs only these, as the
- * admin (a spec may still skip what the mock cannot model, as `sharing` does);
- * the rest of the suite is production-only. The design track
- * (playwright.design.config.ts) has its own mock projects.
- */
-export const MOCK_SPEC_NAMES: readonly string[] = [
-  'error-states', 'memory', 'connect', 'request-counts', 'prioritization-requests', 'modals', 'sharing',
-  's2-workflow-rebuild', 'prioritization', 'account', 'in-page-tabs', 'i18n-smoke', 'network',
-  'concurrency', 'auth-session', 'assistant-notifications', 'flows-matrix', 'prototype-enlarge',
-  // 5.35 coverage (COVERAGE.md): the 5.00–5.34 features.
-  'participants', 'unsubscribe', 'feature-requests', 'feedback-boards', 'board', 'product-interview', 'workflow-history', 'radar',
-  'decisions', 'persona-avatars', 'surfaces',
-  // Issue #411: CSV dataset re-upload updates (writes feedback, so mock only).
-  'csv-dataset-update',
-]
+// The specs the mock run takes are in mock-specs.ts (scripts/mock-e2e.sh and the e2e docs name it); re-exported here
+// for the suite.
+export { MOCK_SPEC_NAMES }
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */
 export const MOCK_SPECS = new RegExp(`(?:^|/)(?:${MOCK_SPEC_NAMES.join('|')})\\.spec\\.ts$`)
@@ -54,6 +42,62 @@ export function siteUrl(): string {
 
 export function apiUrl(): string {
   return required('E2E_API').replace(/\/+$/, '')
+}
+
+/** `WORKSPACE_SLUG` of lambda/shared/workspace_ids.py: an address a workspace may have (lib/workspaces.ts re-exports it). */
+export const WORKSPACE_SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
+
+/**
+ * `E2E_WORKSPACE`: the slug of the workspace the run acts in, on a deployment born on workspaces (8.00.00: nothing
+ * opens outside one, `/projects` naming none is a 409 `workspace_required`). Both test users must be its members.
+ * Set, every `apiCall` names it (`X-Workspace-Id`, unless the call names another) and `site()` opens the app's pages
+ * inside it (`/workspace/{slug}/…`). Unset, the run acts outside any workspace, as before.
+ */
+export function runWorkspaceSlug(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
+  const raw = (env['E2E_WORKSPACE'] ?? '').trim()
+  if (raw === '') return null
+  if (!WORKSPACE_SLUG.test(raw)) throw new Error(`E2E_WORKSPACE must be a workspace slug (${WORKSPACE_SLUG.source})`)
+  return raw
+}
+
+/**
+ * The SPA's top-level routes outside the app shell (src/routes.tsx: sign-in, the ballot, the boards, review links,
+ * unsubscribe) and an address already inside a workspace: never moved into the run's workspace.
+ */
+const OUTSIDE_THE_APP = /^\/(?:login|vote|board|review|unsubscribe|workspace)(?:[/?#]|$)/
+/** A static file the site serves (`/config.json`, `/voc-mcp-skill.md`, `/assets/…`): not a route. */
+const STATIC_FILE = /^\/(?:assets\/|[^/?#]+\.[a-z0-9]+(?:[?#]|$))/i
+
+/**
+ * `pathname` (an app path with its query, as a spec writes it) inside the workspace `slug`: `/projects?x=1` →
+ * `/workspace/acme/projects?x=1`, `/` → `/workspace/acme` (the router's own address of its basename's root).
+ * Unchanged without a slug, for the routes outside the app shell and for static files.
+ */
+export function inWorkspace(pathname: string, slug: string | null): string {
+  if (slug === null || !pathname.startsWith('/') || OUTSIDE_THE_APP.test(pathname) || STATIC_FILE.test(pathname)) return pathname
+  const rest = /^\/(?=[?#]|$)/.test(pathname) ? pathname.slice(1) : pathname
+  return `/workspace/${slug}${rest}`
+}
+
+/** An app path as the browser's address shows it in this run (`inWorkspace` with `E2E_WORKSPACE`). */
+export function appPath(pathname: string): string {
+  return inWorkspace(pathname, runWorkspaceSlug())
+}
+
+/**
+ * The browser's `pathname` as the app's router sees it: without the leading `/workspace/{slug}` of the workspace
+ * `slug` (`/workspace/acme/projects` → `/projects`, `/workspace/acme` → `/`). Any other path is unchanged.
+ */
+export function outsideWorkspace(pathname: string, slug: string | null): string {
+  if (slug === null) return pathname
+  const prefix = `/workspace/${slug}`
+  if (pathname === prefix) return '/'
+  return pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname
+}
+
+/** The page's path as the app's router sees it in this run (`outsideWorkspace` with `E2E_WORKSPACE`). */
+export function routerPath(pathname: string): string {
+  return outsideWorkspace(pathname, runWorkspaceSlug())
 }
 
 export function credentials(role: Role): { username: string; password: string } {

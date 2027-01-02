@@ -5,10 +5,16 @@ Split out of ``app_reviews_utils.py`` (the collection pipeline): reading one app
 connector's stored config — including its own ``frequency_minutes`` and ``sort_by``,
 which override the plugin's top-level values — and the pure helpers that merge,
 order and date the reviews a storefront returned.
+
+A run trusts no stored row (docs/multi-workspace.md → Credentials): an app's store
+identifier is checked again here before it reaches the store's host (``ios_app_id``,
+``android_package_name``), with the rules the assistant's create card applies.
 """
 
 import json
+import re
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from _shared.base_ingestor import logger
@@ -24,6 +30,38 @@ def config_radar_brand(cfg: dict) -> str:
     as our own.
     """
     return radar_stamp(cfg.get("radar_brand")).get("radar_brand_key", "")
+
+
+# The numeric App Store id (the assistant's card: digits, at most 15).
+IOS_APP_ID = re.compile(r"[0-9]{1,15}")
+# A Java package name: two or more dot-separated segments, each a letter then letters, digits or "_".
+ANDROID_PACKAGE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+MAX_ANDROID_PACKAGE_NAME = 255
+
+
+def ios_app_id(value: object) -> str:
+    """*value* as an iOS app's store id, stripped; ``ValueError`` unless it is the numeric App Store id.
+
+    The id goes into the RSS path on the store's host (``itunes_client._rss_path``), so a stored id with a ``/``
+    or ``?`` would reach another path there. The error names no value: the log line is the operator's.
+    """
+    text = str(value if value is not None else "").strip()
+    if not IOS_APP_ID.fullmatch(text):
+        raise ValueError("app_id is not a numeric App Store id")
+    return text
+
+
+def android_package_name(value: object) -> str:
+    """*value* as an Android app's package name, stripped; ``ValueError`` unless it is one (``com.example.app``)."""
+    text = str(value if value is not None else "").strip()
+    segments = text.split(".")
+    if (
+        len(text) > MAX_ANDROID_PACKAGE_NAME
+        or len(segments) < 2
+        or not all(ANDROID_PACKAGE_SEGMENT.fullmatch(segment) for segment in segments)
+    ):
+        raise ValueError("package_name is not an Android package name")
+    return text
 
 
 def parse_int(value: str | None, default: int, *, allow_zero: bool = False) -> int:
@@ -78,6 +116,15 @@ def app_entry_fields(cfg: dict) -> dict:
     }
 
 
+@dataclass(frozen=True)
+class SkippedConnector:
+    """A stored app connector the run's checks refused: the store id it names (``""`` when none is a string, so no
+    one app's Run now lists it) and its run row line."""
+
+    identifier: str
+    line: str
+
+
 def load_app_configs(
     secrets: dict,
     *,
@@ -85,6 +132,7 @@ def load_app_configs(
     legacy_id_key: str,
     from_entry: Callable[[dict], object],
     from_legacy: Callable[[str, str, int], object],
+    on_skip: Callable[[SkippedConnector], None] | None = None,
 ) -> list:
     """Load app configurations from the ``configs`` JSON array, falling back
     to the legacy single-app flat keys (``app_name`` + *legacy_id_key*).
@@ -92,7 +140,9 @@ def load_app_configs(
     ``from_entry`` builds one config from an array entry; ``from_legacy`` builds
     the single legacy config from ``(app_name, app_identifier, max_reviews)``.
     Both may raise ``ValueError``/``TypeError`` for an invalid config, which is
-    logged and skipped.
+    logged and skipped, and handed to *on_skip* as one short line (``skipped_line``)
+    with the store id it names (``SkippedConnector``), so the run row can say which
+    connector stopped collecting, and a Run now of one app lists only that app's.
     """
     # Try new multi-app format first
     configs_json = secrets.get("configs", "")
@@ -100,12 +150,7 @@ def load_app_configs(
         try:
             configs_list = json.loads(configs_json) if isinstance(configs_json, str) else configs_json
             if isinstance(configs_list, list):
-                result = []
-                for cfg in configs_list:
-                    try:
-                        result.append(from_entry(cfg))
-                    except (ValueError, TypeError) as e:
-                        logger.warning(f"Skipping invalid {platform_label} app config: {e}")
+                result = _entries(configs_list, platform_label, legacy_id_key, from_entry, on_skip)
                 if result:
                     return result
         except (json.JSONDecodeError, TypeError) as e:
@@ -123,7 +168,45 @@ def load_app_configs(
         return [from_legacy(app_name, app_identifier, max_reviews)]
     except (ValueError, TypeError) as e:
         logger.warning(f"Invalid {platform_label} app config: {e}")
+        if on_skip is not None:
+            on_skip(SkippedConnector(app_identifier, skipped_line(platform_label, app_name, e)))
         return []
+
+
+def _entries(
+    configs_list: list,
+    platform_label: str,
+    id_key: str,
+    from_entry: Callable[[dict], object],
+    on_skip: Callable[[SkippedConnector], None] | None,
+) -> list:
+    """The array's entries ``from_entry`` builds; each one it refuses logged and handed to *on_skip*."""
+    result = []
+    for cfg in configs_list:
+        try:
+            result.append(from_entry(cfg))
+        except (ValueError, TypeError) as e:
+            logger.warning(f"Skipping invalid {platform_label} app config: {e}")
+            if on_skip is not None:
+                entry = cfg if isinstance(cfg, dict) else {}
+                identifier = entry.get(id_key)
+                on_skip(
+                    SkippedConnector(
+                        identifier.strip() if isinstance(identifier, str) else "",
+                        skipped_line(platform_label, entry.get("app_name"), e),
+                    )
+                )
+    return result
+
+
+# A skipped connector's line on the run row: its name and the check's reason, cut (the checks name no value).
+MAX_SKIPPED_LINE = 200
+
+
+def skipped_line(platform_label: str, app_name: object, error: Exception) -> str:
+    """The run row's line for a stored app connector the run skipped: which one, and why."""
+    name = str(app_name).strip() if isinstance(app_name, str) and app_name.strip() else "(unnamed)"
+    return f"{platform_label} app connector {name} skipped: {error}"[:MAX_SKIPPED_LINE]
 
 
 def merge_reviews_by_composite_id(

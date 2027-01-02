@@ -7,14 +7,16 @@
  * the groups: the failure queues and the environment; the download carries all of it.
  * @module pages/Settings/SystemLogsPanel
  */
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle, ChevronDown, Download, Info, Loader2, RefreshCw } from 'lucide-react'
 import clsx from 'clsx'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { useIsAdmin } from '../../store/authStore'
 import { formatDateTime } from '../../utils/dateUtils'
-import { SYSTEM_LOG_FILTERS, canShowRequest, type SystemLogFilter, type SystemLogGroup, type SystemLogLevel } from '../../api/systemLogs'
+import { SYSTEM_LOG_FILTERS, canShowRequest, type SystemLogFilter, type SystemLogGroup, type SystemLogLevel, type SystemLogs } from '../../api/systemLogs'
 import { LogsEmptyState } from './SourceLogList'
 import { SettingsNotice } from './SettingsNotice'
 import { formatTimestamp } from './logsFormat'
@@ -37,40 +39,57 @@ const LEVEL_BADGE: Record<SystemLogLevel, string> = {
 
 const groupKey = (group: SystemLogGroup) => `${group.function}|${group.level}|${group.message}`
 
-export default function SystemLogsPanel({ days }: { readonly days: number }) {
+/** A group's text: a withheld one's error type (when it has one) and a note saying why the rest is not shown. */
+function shownMessage(group: SystemLogGroup, note: string): string {
+  if (!group.withheld) return group.message
+  return group.message === '' ? note : `${group.message} — ${note}`
+}
+
+/** Whose lines the panel reads (8.00.00): the deployment's, for its `admins` (Administration → System → Logs), or
+ *  the current workspace's own, for its admins (Workspace settings → Logs; `GET /logs/system` with X-Workspace-Id).
+ *  A workspace's view has no failure queues, environment, whole-request lines or download: those are the
+ *  deployment's alone. */
+export type SystemLogsScope = 'workspace' | 'deployment'
+
+const ScopeContext = createContext<SystemLogsScope>('deployment')
+
+export default function SystemLogsPanel({ days, scope = 'deployment' }: {
+  readonly days: number
+  readonly scope?: SystemLogsScope
+}) {
   const { t } = useTranslation('settings')
   const isAdmin = useIsAdmin()
   const [level, setLevel] = useState<SystemLogFilter>('error')
 
-  if (!isAdmin) return <SettingsNotice text={t('logs.system.adminOnly')} />
+  // A workspace's view is reached only by its admins (Workspace settings), whatever their deployment group.
+  if (scope === 'deployment' && !isAdmin) return <SettingsNotice text={t('logs.system.adminOnly')} />
 
   return (
-    <div className="space-y-3">
-      <select
-        value={level}
-        onChange={(e) => setLevel(SYSTEM_LOG_FILTERS.find((f) => f === e.target.value) ?? 'error')}
-        aria-label={t('logs.system.levelLabel')}
-        title={t('logs.system.levelLabel')}
-        className="select-sm select w-auto"
-      >
-        <option value="error">{t('logs.system.levelError')}</option>
-        <option value="warning">{t('logs.system.levelWarning')}</option>
-      </select>
-      <SystemFailureQueues />
-      <SystemEnvironment />
-      <SystemLogsResult days={days} level={level} />
-    </div>
+    <ScopeContext.Provider value={scope}>
+      <div className="space-y-3">
+        <Tooltip kind="label" content={t('logs.system.levelLabel')}>
+          <select
+            value={level}
+            onChange={(e) => setLevel(SYSTEM_LOG_FILTERS.find((f) => f === e.target.value) ?? 'error')}
+            aria-label={t('logs.system.levelLabel')}
+            className="select-sm select w-auto"
+          >
+            <option value="error">{t('logs.system.levelError')}</option>
+            <option value="warning">{t('logs.system.levelWarning')}</option>
+          </select>
+        </Tooltip>
+        {scope === 'deployment' && <><SystemFailureQueues /><SystemEnvironment /></>}
+        <SystemLogsResult days={days} level={level} />
+      </div>
+    </ScopeContext.Provider>
   )
 }
 
 function SystemLogsResult({ days, level }: { readonly days: number; readonly level: SystemLogFilter }) {
   const { t } = useTranslation('settings')
-  const queryClient = useQueryClient()
-  const { data, isLoading, isError, isFetching, refetch } = useSystemLogs(days, level)
-  // Loaded up front (also while the Environment block is closed) so the download carries them.
-  const queues = useSystemFailureQueues()
-  useSystemEnvironment()
-  const [exporting, setExporting] = useState(false)
+  const scope = useContext(ScopeContext)
+  const logs = useSystemLogs(days, level, scope)
+  const { data, isLoading, isError } = logs
 
   if (isLoading) return <SearchingState functions={0} />
   if (isError || data === undefined) return <SettingsNotice text={t('logs.system.loadFailed')} />
@@ -84,35 +103,9 @@ function SystemLogsResult({ days, level }: { readonly days: number; readonly lev
         <p className="text-xs text-muted">
           {t('logs.system.searched', { count: data.log_groups })}
         </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setExporting(true)
-              void downloadSystemLogs(queryClient, { data, days, level }).finally(() => setExporting(false))
-            }}
-            disabled={exporting}
-            title={t('logs.system.downloadTitle')}
-            className="btn btn-secondary btn-sm flex items-center gap-1.5"
-          >
-            {exporting
-              ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-              : <Download size={14} aria-hidden="true" />}
-            {t('logs.system.download')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void refetch()
-              void queues.refetch()
-            }}
-            disabled={isFetching}
-            className="btn btn-secondary btn-sm flex items-center gap-1.5"
-          >
-            <RefreshCw size={14} className={clsx(isFetching && 'animate-spin')} aria-hidden="true" />
-            {t('logs.refresh')}
-          </button>
-        </div>
+        {scope === 'deployment'
+          ? <DeploymentActions data={data} days={days} level={level} logs={logs} />
+          : <RefreshButton isFetching={logs.isFetching} onRefresh={() => { void logs.refetch() }} />}
       </div>
       {data.truncated && (
         <p className="flex items-center gap-2 text-xs text-muted">
@@ -120,9 +113,70 @@ function SystemLogsResult({ days, level }: { readonly days: number; readonly lev
           {t('logs.system.truncated', { rows: INSIGHTS_ROW_CAP })}
         </p>
       )}
+      {data.withheld_workspace_lines > 0 && (
+        <p className="flex items-center gap-2 text-xs text-muted">
+          <Info size={14} aria-hidden="true" />
+          {t('logs.system.withheld', { count: data.withheld_workspace_lines })}
+        </p>
+      )}
       {data.groups.length === 0
         ? <LogsEmptyState message={t('logs.system.empty')} icon={CheckCircle} />
         : <SystemLogGroupList groups={data.groups} />}
+    </div>
+  )
+}
+
+function RefreshButton({ isFetching, onRefresh }: { readonly isFetching: boolean; readonly onRefresh: () => void }) {
+  const { t } = useTranslation('settings')
+  return (
+    <button
+      type="button"
+      onClick={onRefresh}
+      disabled={isFetching}
+      className="btn btn-secondary btn-sm flex items-center gap-1.5"
+    >
+      <RefreshCw size={14} className={clsx(isFetching && 'animate-spin')} aria-hidden="true" />
+      {t('logs.refresh')}
+    </button>
+  )
+}
+
+/** The deployment's view's download and refresh: the download carries the failure queues and the environment,
+ *  loaded up front (also while the Environment block is closed). */
+function DeploymentActions({ data, days, level, logs }: Readonly<{
+  data: SystemLogs
+  days: number
+  level: SystemLogFilter
+  logs: { isFetching: boolean; refetch: () => Promise<unknown> }
+}>) {
+  const { t } = useTranslation('settings')
+  const queryClient = useQueryClient()
+  const queues = useSystemFailureQueues()
+  useSystemEnvironment()
+  const [exporting, setExporting] = useState(false)
+  return (
+    <div className="flex items-center gap-2">
+      <Tooltip kind="description" content={t('logs.system.downloadTitle')}><button
+        type="button"
+        onClick={() => {
+          setExporting(true)
+          void downloadSystemLogs(queryClient, { data, days, level }).finally(() => setExporting(false))
+        }}
+        disabled={exporting}
+        className="btn btn-secondary btn-sm flex items-center gap-1.5"
+      >
+        {exporting
+          ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          : <Download size={14} aria-hidden="true" />}
+        {t('logs.system.download')}
+      </button></Tooltip>
+      <RefreshButton
+        isFetching={logs.isFetching}
+        onRefresh={() => {
+          void logs.refetch()
+          void queues.refetch()
+        }}
+      />
     </div>
   )
 }
@@ -173,17 +227,21 @@ function SystemLogRow({ group, isExpanded, onToggle }: Readonly<{
         <div className="flex items-center gap-2 min-w-0">
           <span className={clsx('badge font-mono flex-shrink-0', LEVEL_BADGE[group.level])}>{group.level}</span>
           {group.source !== 'lambda' && (
-            <span className="badge badge-muted flex-shrink-0" title={t('logs.system.sourceTitle')}>
-              {group.source === 'api' ? t('logs.system.sourceApi') : t('logs.system.sourceWorkflow')}
-            </span>
+            <Tooltip kind="description" content={t('logs.system.sourceTitle')}>
+              <span className="badge badge-muted flex-shrink-0">
+                {group.source === 'api' ? t('logs.system.sourceApi') : t('logs.system.sourceWorkflow')}
+              </span>
+            </Tooltip>
           )}
           <span className="text-xs font-mono text-text-strong flex-shrink-0">{group.function}</span>
-          <span className="text-sm text-text truncate" title={group.message}>{group.message}</span>
+          <TruncatedText className="text-sm text-text truncate" text={shownMessage(group, t('logs.system.detailsWithheld'))} />
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-xs font-mono text-muted" title={t('logs.system.occurrences', { count: group.count })}>
-            {t('logs.system.times', { n: group.count })}
-          </span>
+          <Tooltip kind="description" content={t('logs.system.occurrences', { count: group.count })}>
+            <span className="text-xs font-mono text-muted">
+              {t('logs.system.times', { n: group.count })}
+            </span>
+          </Tooltip>
           <span className="text-xs text-muted">{formatTimestamp(group.last_seen, t, i18n.language)}</span>
           <ChevronDown size={14} className={clsx('text-muted transition-transform', isExpanded && 'rotate-180')} aria-hidden="true" />
         </div>
@@ -195,9 +253,13 @@ function SystemLogRow({ group, isExpanded, onToggle }: Readonly<{
 
 function SystemLogDetail({ group }: { readonly group: SystemLogGroup }) {
   const { t, i18n } = useTranslation('settings')
+  // A request's whole lines are the deployment's diagnostics (`GET /logs/system/request`): not in a workspace's view.
+  const scope = useContext(ScopeContext)
   return (
     <div className="p-3 bg-bg-accent border-t border-border text-sm space-y-2">
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text">{group.sample || group.message}</pre>
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-text">
+        {group.sample || shownMessage(group, t('logs.system.detailsWithheld'))}
+      </pre>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="font-medium text-text">{t('logs.system.firstSeen')}</dt>
         <dd className="text-muted">{formatDateTime(group.first_seen, i18n.language, group.first_seen)}</dd>
@@ -208,7 +270,7 @@ function SystemLogDetail({ group }: { readonly group: SystemLogGroup }) {
           <dd className="font-mono text-muted break-all">{group.request_id}</dd>
         </>}
       </dl>
-      {canShowRequest(group) && <SystemRequestLines group={group} />}
+      {scope === 'deployment' && canShowRequest(group) && <SystemRequestLines group={group} />}
     </div>
   )
 }

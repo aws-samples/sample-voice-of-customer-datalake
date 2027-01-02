@@ -26,15 +26,19 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from boto3.dynamodb.conditions import ConditionBase
 
-from shared.batch_get import batch_get_all
+from shared.batch_get import BATCH_GET_MAX_KEYS, batch_get_all
 from shared.channel_index import ChannelIndexUnavailable, walk_channel
+from shared.dynamo_paging import read_capped
 from shared.logging import logger
 from shared.time_budget import WalkBudget
 from shared.usefulness import BAND_RANK, USEFULNESS_FIELD, stored_band
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 __all__ = [
     'INPUT_FEATURE_REQUEST_IDS_FIELD',
@@ -58,18 +62,30 @@ POOL_MAX_ROWS: Final = 50_000
 
 # What a pool row carries: the table keys the sample is fetched by, the ids and
 # dates, and every field a filter or the category scope reads (sources, channel,
-# category, sentiment, dims, tags, rating). `gsi5-by-channel` projects all of them.
+# category and (8.00.00) subcategory, sentiment, dims, tags, rating). `gsi5-by-channel` projects all of them.
 # Plus the `usefulness` band, the sample's tiebreaker (`sample_evenly`): the channel
-# index does not project it, so a channel-filtered sample has no tiebreak (every row
-# reads as unrated, the plain even sample).
+# index does not project it, so a channel pool reads it from the table (`_with_bands`).
 POOL_FIELDS: Final = (
     'pk', 'sk', 'feedback_id', 'date', 'source_created_at', 'source_platform', 'source_channel',
-    'category', 'sentiment_label', 'dimensions', 'tags', 'rating', USEFULNESS_FIELD,
+    'category', 'subcategory', 'sentiment_label', 'dimensions', 'tags', 'rating', USEFULNESS_FIELD,
 )
 
 
 class SampleFetchFailed(RuntimeError):
     """BatchGetItem left sampled keys unprocessed after its retries."""
+
+
+class _BandsUnread(RuntimeError):
+    """BatchGetItem left a channel pool's band keys unprocessed after its retries (``_with_bands``)."""
+
+
+# G229: the most rows of a channel pool whose bands one sample reads from the table (BatchGetItem of their keys,
+# ``BATCH_GET_MAX_KEYS`` a call, projected to the keys and the band, eventually consistent): 5,000 rows are 50 calls.
+# A larger pool, or one whose walk budget ran out, or a read left unprocessed, keeps no band at all (the plain even
+# sample, logged): bands on some of a day's rows only would favour those rows over the rest.
+CHANNEL_BAND_MAX_ROWS: Final = 5_000
+_BAND_READ: Final = {'ProjectionExpression': '#pk, #sk, #band', 'ConsistentRead': False,
+                     'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#band': USEFULNESS_FIELD}}
 
 
 @dataclass(frozen=True)
@@ -120,16 +136,8 @@ def _read_partition(
     }
     if row_condition is not None:
         kwargs['FilterExpression'] = row_condition
-    rows: list[dict] = []
-    while True:
-        response = table.query(**kwargs)
-        rows.extend(response.get('Items', []))
-        last_key = response.get('LastEvaluatedKey')
-        if not last_key:
-            return rows[:room], len(rows) > room
-        if len(rows) >= room or budget.exhausted():
-            return rows[:room], True
-        kwargs['ExclusiveStartKey'] = last_key
+    return read_capped(lambda request: table.query(**request), kwargs, room, budget.exhausted,
+                       lambda page: page.get('Items', []))
 
 
 def read_pool(
@@ -175,18 +183,51 @@ def read_channel_pool(
     admit: Callable[[Mapping[str, Any]], bool],
     budget: WalkBudget,
     max_rows: int = POOL_MAX_ROWS,
+    scope: WorkspaceScope | None,
 ) -> FeedbackPool | None:
-    """The window's rows of one channel through ``gsi5-by-channel`` (slim rows), or None.
+    """The window's rows of one channel through ``gsi5-by-channel`` (slim rows), or None; ``scope``'s channel
+    partition (``WS#{ws}#CHANNEL#…``, shared/channel_index.py ``walk_channel``) when given, else the deployment's
+    (required: a read that named none would walk the deployment's channel).
 
     None when the index does not exist yet (a deployment mid-upgrade): the caller
     then walks the days with the channel pushed down instead.
     """
     try:
-        rows, partial = walk_channel(table, channel, cutoff_date, budget, cap=max_rows)
+        rows, partial = walk_channel(table, channel, cutoff_date, budget, cap=max_rows, scope=scope)
     except ChannelIndexUnavailable:
         logger.warning('[FEEDBACK] gsi5-by-channel is missing; sampling the channel through the day walk')
         return None
-    return FeedbackPool(rows=[row for row in rows if admit(row)], read=len(rows), capped=partial)
+    admitted = [row for row in rows if admit(row)]
+    return FeedbackPool(rows=_with_bands(table, admitted, budget), read=len(rows), capped=partial)
+
+
+def _with_bands(table: Any, rows: list[dict], budget: WalkBudget) -> list[dict]:
+    """``rows`` (a channel pool, the index's slim rows) with each one's stored ``usefulness`` band read from the
+    table by its key (G229), so a channel-filtered sample breaks its ties as the day walk's does. All or none
+    (``CHANNEL_BAND_MAX_ROWS``): unchanged, and logged, when the pool is larger, the budget runs out or a read is
+    left unprocessed. A row whose item has no band (unrated, or deleted since) stays as it was."""
+    if not rows:
+        return rows
+    if len(rows) > CHANNEL_BAND_MAX_ROWS:
+        logger.info('[FEEDBACK] Channel pool too large to read its bands; plain even sample',
+                    extra={'rows': len(rows), 'max_rows': CHANNEL_BAND_MAX_ROWS})
+        return rows
+    keys = list({_row_key(row): {'pk': row['pk'], 'sk': row['sk']} for row in rows
+                 if isinstance(row.get('pk'), str) and isinstance(row.get('sk'), str)}.values())
+    bands: dict[tuple[Any, Any], object] = {}
+    for start in range(0, len(keys), BATCH_GET_MAX_KEYS):
+        if budget.exhausted():
+            logger.info('[FEEDBACK] Walk budget spent before the channel bands were read; plain even sample',
+                        extra={'rows': len(rows)})
+            return rows
+        try:
+            found = batch_get_all(table, keys[start:start + BATCH_GET_MAX_KEYS], read_options=_BAND_READ,
+                                  failure=_BandsUnread('BatchGetItem left channel band keys unprocessed'))
+        except _BandsUnread:
+            logger.warning('[FEEDBACK] Channel bands left unread; plain even sample', extra={'rows': len(rows)})
+            return rows
+        bands.update((_row_key(item), item[USEFULNESS_FIELD]) for item in found if USEFULNESS_FIELD in item)
+    return [row if (band := bands.get(_row_key(row))) is None else {**row, USEFULNESS_FIELD: band} for row in rows]
 
 
 def sample_evenly(rows: Sequence[dict], size: int) -> list[dict]:

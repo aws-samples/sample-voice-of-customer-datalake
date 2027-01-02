@@ -478,7 +478,12 @@ describe('deleting a row with its ballots', () => {
   it('asks an admin to confirm, naming the ballots that go with the row', async () => {
     const { user } = await openTheRowAsAdmin()
 
-    await user.click(screen.getByRole('button', { name: /Delete row/ }))
+    // Delete row sits in its own region, under Edit documents and Add row (two buttons a row, design system rule 10).
+    const remove = screen.getByRole('button', { name: /Delete row/ })
+    const panel = within(screen.getByTestId(`row-composition-${ROW_ID}`))
+    expect([remove.parentElement?.querySelectorAll('button').length, panel.getByRole('button', { name: 'Add row' }).parentElement?.contains(remove)])
+      .toStrictEqual([1, false])
+    await user.click(remove)
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(/every ballot cast on it/i)).toBeInTheDocument()

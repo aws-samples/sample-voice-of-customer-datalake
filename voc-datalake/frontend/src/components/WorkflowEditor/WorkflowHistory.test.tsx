@@ -1,6 +1,6 @@
 /**
  * @fileoverview The editor's revision History against a mocked `/workflows` API:
- * the saved revisions newest first with the current one marked, a revision's
+ * opened from the editor's More menu (design system rule 10), focus back on its button when closed; the saved revisions newest first with the current one marked, a revision's
  * summary and its diff against the current revision, restore into the draft
  * (unsaved; confirmed first when the draft has edits), and a read-only history
  * for a viewer.
@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { resetFetchApi, routeFetchApi as route, stubResizeObserverForSuite } from '@test/fetchApiRoutes'
 import { fileInput, jsonFile, withPrdStep, workflowView } from '@test/workflowFixtures'
+import { EDITOR_MORE, chooseEditorAction, findEditorMore } from '@test/workflowEditorMenu'
 import { emptyDefinition } from './model-fixtures'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
 
@@ -44,7 +45,8 @@ function routes() {
 
 async function openHistory(canEdit = true) {
   const utils = renderWithQueryClient(<WorkflowEditor workflowId="wf_1" canEdit={canEdit} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'History' }))
+  await findEditorMore()
+  await chooseEditorAction('History')
   return { ...utils, dialog: await screen.findByRole('dialog', { name: 'Revision history' }) }
 }
 
@@ -63,9 +65,11 @@ beforeEach(() => {
 })
 
 describe('WorkflowEditor — History', () => {
-  it('announces that the History button opens a dialog', async () => {
-    renderWithQueryClient(<WorkflowEditor workflowId="wf_1" canEdit />)
-    expect(await screen.findByRole('button', { name: 'History' })).toHaveAttribute('aria-haspopup', 'dialog')
+  it('opens from the More menu and gives the focus back to its button when closed', async () => {
+    const { dialog } = await openHistory()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect([screen.queryByRole('dialog', { name: 'Revision history' }), document.activeElement])
+      .toStrictEqual([null, screen.getByRole('button', { name: EDITOR_MORE })])
   })
 
   it('lists the saved revisions newest first, with the current one marked', async () => {
@@ -103,10 +107,10 @@ describe('WorkflowEditor — History', () => {
 
   it('asks before a restore replaces unsaved edits, and keeps them on cancel', async () => {
     const { container } = renderWithQueryClient(<WorkflowEditor workflowId="wf_1" canEdit />)
-    await screen.findByRole('button', { name: 'History' })
+    await findEditorMore()
     await userEvent.upload(fileInput(container), jsonFile(JSON.stringify({ ...CURRENT, name: 'My edit' })))
     await screen.findByText('Unsaved changes')
-    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    await chooseEditorAction('History')
     const dialog = await screen.findByRole('dialog', { name: 'Revision history' })
     await userEvent.click(within(dialog).getByRole('button', { name: /Revision 1/ }))
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Restore into editor' }))

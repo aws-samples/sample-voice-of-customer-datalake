@@ -9,15 +9,16 @@ import { renderWithQueryClient } from '../../test/query-client'
 // Mock API before importing component
 const mockGetCategoriesConfig = vi.fn<() => Promise<unknown>>()
 const mockSaveCategoriesConfig = vi.fn<(config: unknown) => Promise<unknown>>()
-const mockGenerateCategories = vi.fn<(desc: string) => Promise<unknown>>()
+const mockGenerateCategories = vi.fn<(desc: string, scope?: string) => Promise<unknown>>()
 const mockGetUsers = vi.fn<() => Promise<unknown>>()
 const mockFetchApi = vi.fn<(endpoint: string, options?: unknown) => Promise<unknown>>()
 
 vi.mock('../../api/client', () => ({
   api: {
     getCategoriesConfig: () => mockGetCategoriesConfig(),
+    getDeploymentCategoriesConfig: () => mockGetCategoriesConfig(),
     saveCategoriesConfig: (config: unknown) => mockSaveCategoriesConfig(config),
-    generateCategories: (desc: string) => mockGenerateCategories(desc),
+    generateCategories: (desc: string, scope?: string) => mockGenerateCategories(desc, scope),
     getUsers: () => mockGetUsers(),
   },
   // The reprocess panel's calls go through fetchApi.
@@ -26,10 +27,16 @@ vi.mock('../../api/client', () => ({
 
 // The AI generation panel is admin-only (#242); every other case runs as an admin.
 const authState = { isAdmin: true }
-vi.mock('../../store/authStore', () => ({ useIsAdmin: () => authState.isAdmin }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(), useIsAdmin: () => authState.isAdmin,
+}))
 
+import { act } from '@testing-library/react'
 import CategoriesManager from './CategoriesManager'
 import { useConfigStore } from '../../store/configStore'
+import { ConfigScopeContext } from '../../workspace/configScope'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '../../test/workspaceFixtures'
 
 const LATE_DELIVERY = { id: 'sub_1', name: 'late', description: 'Late Delivery' }
 
@@ -306,8 +313,37 @@ describe('CategoriesManager', () => {
       await generateCategories(user, 'We are an e-commerce company')
 
       await waitFor(() => {
-        expect(mockGenerateCategories).toHaveBeenCalledWith('We are an e-commerce company')
+        expect(mockGenerateCategories).toHaveBeenCalledWith('We are an e-commerce company', 'workspace')
       })
+    })
+
+    // 8.00.00: beside a workspace's own categories (its settings page, shown to its admins only) the panel is offered
+    // to them, also outside the deployment's admins, and the job is the workspace's.
+    it("offers AI generation beside a workspace's own categories and starts the workspace's job", async () => {
+      authState.isAdmin = false
+      act(() => setCurrentWorkspace(ACME))
+      try {
+        const user = await renderEmpty()
+        await generateCategories(user, 'Trail bikes and repairs')
+        await waitFor(() => expect(mockGenerateCategories).toHaveBeenCalledWith('Trail bikes and repairs', 'workspace'))
+      } finally {
+        act(() => setCurrentWorkspace(null))
+      }
+    })
+
+    it("starts the deployment's job from Administration's editor, inside a workspace too", async () => {
+      act(() => setCurrentWorkspace(ACME))
+      try {
+        mockGetCategoriesConfig.mockResolvedValue({ categories: [] })
+        renderWithQueryClient(
+          <ConfigScopeContext.Provider value="deployment"><CategoriesManager /></ConfigScopeContext.Provider>)
+        await screen.findByPlaceholderText(ADD_CATEGORY_PLACEHOLDER)
+        const user = userEvent.setup()
+        await generateCategories(user, 'Trail bikes and repairs')
+        await waitFor(() => expect(mockGenerateCategories).toHaveBeenCalledWith('Trail bikes and repairs', 'deployment'))
+      } finally {
+        act(() => setCurrentWorkspace(null))
+      }
     })
 
     it('shows error message when generation fails', async () => {

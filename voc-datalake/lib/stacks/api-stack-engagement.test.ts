@@ -11,8 +11,10 @@ import { z } from 'zod';
 import {
   apiMethods, apiTemplate, buildApiStack, methodThrottles, nonOptions, policyStatementsOf, serviceEnvironment,
 } from '../test-support/api-stack-template';
+import { SLUG_GUARD_READ_CONDITION } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { SWEEP_ROW_ATTRIBUTES } from './api-participants-lambda';
 
 const EMAIL_FROM = 'noreply@voc.example.com';
 
@@ -66,7 +68,12 @@ describe('voc-engagement-api Lambda', () => {
       'AGGREGATES_TABLE', 'ALLOWED_ORIGIN', 'APP_CLIENT_IDS', 'APP_USER_POOL_ID', 'APP_VERSION', 'BOARD_USER_POOL_ID',
       'EMAIL_FROM', 'ENGAGEMENT_FUNCTION', 'FEATURE_REQUESTS_TABLE', 'FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE',
       'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET',
-    ]);
+      // The request's workspace and the live platform-admin check of an entry (participants_access.py, 8.00.00).
+      'USER_POOL_ID', 'WORKSPACES_TABLE',
+      // (8.00.00) G78's HMAC key for an anyone board's poster counters, G82's raw-copy sweep on voc-retention by name,
+      // and (review cdk-02) the settings API by name, which starts a participant's boards erasure.
+      'DIGEST_KEY_PARAMETER', 'RETENTION_FUNCTION', 'SETTINGS_FUNCTION',
+    ].sort(byCodeUnit));
   });
 
   it('has email off but still names the board pool without -c emailFrom (the pool is always deployed)', () => {
@@ -97,20 +104,63 @@ describe('voc-engagement-api IAM', () => {
   const onTable = (template: Template, tableId: string) => statements(template)
     .filter((s) => s.resource.includes(exportOf(tableId))).flatMap((s) => s.actions).sort(byCodeUnit);
 
-  it('reads and writes its own two tables (index included)', () => {
+  it('reads and writes its own two tables (index included), with exactly the reads its code makes (G148)', () => {
     for (const table of ['Participants', 'FeatureRequests']) {
-      expect(onTable(apiTemplate(), table), table).toStrictEqual([
+      // (no Scan, no stream read, no DescribeTable: 8.00.00, G148)
+      expect([...new Set(onTable(apiTemplate(), table))], table).toStrictEqual([
         'dynamodb:BatchGetItem', 'dynamodb:BatchWriteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:DeleteItem',
-        'dynamodb:DescribeTable', 'dynamodb:GetItem', 'dynamodb:GetRecords', 'dynamodb:GetShardIterator',
-        'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
+        'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem',
       ]);
     }
   });
 
-  it('only reads projects, and only GetItems the aggregates table itself', () => {
-    expect(onTable(apiTemplate(), 'Projects')).not.toContain('dynamodb:PutItem');
+  it('only reads a project\'s META in voc-projects (a link\'s check too, G116), only GetItems the aggregates but a sweep row', () => {
+    expect([...new Set(onTable(apiTemplate(), 'Projects'))])
+      .toStrictEqual(['dynamodb:ConditionCheckItem', 'dynamodb:GetItem']);
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
-    expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
+    // (8.00.00, G82) and a board row's raw-copy sweep row, put on the erasure job partitions alone, (review cdk-02) of a
+    // sweep row's attributes alone (feature_requests_raw_gone.py SWEEP_ROW_ATTRIBUTES, LOCKSTEP): never an erasure
+    // job's row (its field, value hash and legal basis), never updated, never read back.
+    expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false],
+      [['dynamodb:PutItem'], false]]);
+    expect(SWEEP_ROW_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'kind', 'entries', 'status', 'queued_at', 'cutoff',
+      'workspace_id']);
+    expect(aggregates[1]?.condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['JOB#erasure', `WS#ws_${'?'.repeat(26)}#JOB#erasure`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': SWEEP_ROW_ATTRIBUTES },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    });
+  });
+
+  it('(review cdk-02) invokes voc-retention for the raw-copy sweep and the settings API for a participant\'s erasure, by name', () => {
+    const invokes = statements(apiTemplate()).filter((s) => s.actions.includes('lambda:InvokeFunction'));
+    const named = JSON.stringify(invokes.map((s) => s.resource));
+    for (const name of ['voc-engagement-api-', 'voc-retention-', 'voc-settings-api-']) expect(named, name).toContain(name);
+  });
+
+  it('only GetItems the workspaces table inline (the slug guard, the freeze rows)', () => {
+    expect([...new Set(onTable(apiTemplate(), 'Workspaces'))]).toStrictEqual(['dynamodb:GetItem']);
+  });
+
+  it("resolves a participants request's workspace through the stack's one resolution policy (8.00.00)", () => {
+    // participants_access.py participants_scope: a platform admin's entry, live-checked and audited (AUDIT#WS#*).
+    const template = apiTemplate();
+    const role = idStartingWith(template, 'AWS::IAM::Role', 'EngagementLambdaRole');
+    const arns = JSON.stringify(z.object({ Properties: z.object({ ManagedPolicyArns: z.array(z.unknown()) }) })
+      .parse(template.findResources('AWS::IAM::Role')[role]).Properties.ManagedPolicyArns);
+    expect(arns).toContain('WorkspaceResolutionPolicy');
+    const cognito = statements(template).flatMap((s) => s.actions).filter((a) => a.startsWith('cognito-idp:'));
+    expect([...new Set(cognito)].sort(byCodeUnit)).toStrictEqual(
+      ['cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser']);
+  });
+
+  it('reads a slug guard only projected to its keys, workspace id and deletion (a public board page, 7.514.00)', () => {
+    const conditions = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Workspaces')))
+      .map((s) => JSON.stringify(s.condition));
+    const slugReads = conditions.filter((condition) => condition.includes('SLUG#'));
+    // The Python projection is held to the same four by core-engagement.test.ts (the trigger's spelled list) and
+    // lambda/api/test/test_feature_boards_public_workspace.py (the trigger's list equals ws_repo's).
+    expect(slugReads).toStrictEqual([JSON.stringify(SLUG_GUARD_READ_CONDITION)]);
   });
 
   it('invokes exactly itself, by name', () => {

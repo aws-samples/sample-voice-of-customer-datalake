@@ -3,7 +3,8 @@
  */
 import { EventType, type CustomEvent } from '@ag-ui/core';
 import { z } from 'zod';
-import { CUSTOM_EVENTS } from '../../contract.js';
+import { ISSUE_ANALYTICS_PLUGIN } from '../../../plugin-capabilities.js';
+import { CUSTOM_EVENTS, DEFAULT_WINDOW_DAYS } from '../../contract.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { AssistantToolError } from '../errors.js';
@@ -15,11 +16,12 @@ import { recordsAt, summarizeFeedback, toFeedbackSource, toFeedbackSources } fro
 import { getProjectRoute, getSettingsRoute, seg, serverTool, syncServerTool, windowDaysProperty, windowDaysSchema, windowQuery } from './common.js';
 import { summarizeProject } from './project-shape.js';
 import { readCategoryScope, readVisibleCategories } from './category-access.js';
+import { readWorkspaceOf } from '../read-scope.js';
 import { breakdownLabels, labelResult, readCategoryLabeller } from './category-labels.js';
 import { ITEM_FILTER_PROPERTIES, itemFilterShape } from './item-filters.js';
 import { DIMENSION_KEY_PATTERN } from '../dimension-patterns.js';
 import { floorForRun, isEmptyFloor, readLimitForRun, type FeedbackFloor } from './feedback-floor.js';
-import { floorQuery, type FloorQuery, type RouteFloorField } from './floor-args.js';
+import { METRICS_API_FLOOR_FIELDS, floorQuery, type FloorQuery } from './floor-args.js';
 
 const METRICS = ['summary', 'sentiment', 'categories', 'sources', 'personas', 'github', 'dimensions'] as const;
 /** Every metric route takes channel / tags / dims; all but github (always github_issues) take `source`. */
@@ -38,14 +40,13 @@ const metricsInput = z.object({
 
 type MetricsArgs = z.infer<typeof metricsInput>;
 
-/** What every metric route filters on besides the window; `sentiment` also takes one category. */
-const METRIC_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set(['source', 'usefulness', 'channel', 'tag', 'dims', 'rating', 'urgent']);
-const SENTIMENT_FLOOR_FIELDS: ReadonlySet<RouteFloorField> = new Set([...METRIC_FLOOR_FIELDS, 'category']);
-const GITHUB_SOURCE = 'github_issues';
+/** The issue-analytics source (its manifest's `capabilities.issueAnalytics`, never a spelled id: TENETS.md tenet 5);
+ *  '' without one, which a floor never admits. */
+const GITHUB_SOURCE = ISSUE_ANALYTICS_PLUGIN ?? '';
 
 /**
- * The metric's filters under the user's floor (floor-args.ts). github reads GitHub Issues only, so it
- * is checked as `source=github_issues` (a floor without that source matches nothing) and sends none.
+ * The metric's filters under the user's floor (floor-args.ts). github reads the issue-analytics source only, so it
+ * is checked as `source=<that plugin>` (a floor without that source matches nothing) and sends none.
  */
 function metricsFloor(ctx: AssistantRunContext, args: MetricsArgs) {
   const unsourced = UNSOURCED_METRICS.has(args.metric);
@@ -53,7 +54,7 @@ function metricsFloor(ctx: AssistantRunContext, args: MetricsArgs) {
     floorForRun(ctx.page, ctx.props),
     { source: unsourced ? GITHUB_SOURCE : args.source, channel: args.channel, tag: args.tag, dims: args.dims },
     'get_metrics',
-    args.metric === 'sentiment' ? SENTIMENT_FLOOR_FIELDS : METRIC_FLOOR_FIELDS,
+    METRICS_API_FLOOR_FIELDS,
   );
   if (outcome.kind === 'query' && unsourced) return { kind: 'query' as const, query: { ...outcome.query, source: undefined } };
   return outcome;
@@ -118,15 +119,18 @@ function flooredSearch(ctx: AssistantRunContext): { floor?: FeedbackFloor; readL
 
 function searchFeedbackTool(deps: ToolDeps): ServerToolDefinition {
   return serverTool('search_feedback', 'core', searchFeedbackSpec(), async (input, ctx) => {
-    // Before any read: a scope that cannot be read fails the tool (closed).
+    // Before any read: a named workspace nobody verified is refused (read-scope.ts), and a scope that cannot be read
+    // fails the tool (closed).
+    const workspace = await readWorkspaceOf(ctx);
     const scope = await readCategoryScope(deps, ctx);
     const labels = await readCategoryLabeller(deps, ctx);
     const result = await deps.searchFeedback(isRecord(input) ? input : {}, {
       scope,
-      days: ctx.props.days,
+      days: ctx.props.days ?? DEFAULT_WINDOW_DAYS,
       dateBasis: ctx.props.dateBasis,
       categoryLabel: (id) => labels.category(id),
       ...flooredSearch(ctx),
+      ...(workspace === undefined ? {} : { workspace }),
     });
     return { content: withinBudget(result.formatted), sources: toFeedbackSources(result.items.slice(0, 5)) };
   });
@@ -222,23 +226,34 @@ function getFeedbackItemTool(deps: ToolDeps): ServerToolDefinition {
   });
 }
 
+/**
+ * An unrestricted caller who sees no category: none is configured (a failed read throws instead), so new reviews
+ * get the processor's generic defaults (shared/categorization.py DEFAULT_CATEGORIES). Told to the model with the
+ * categories-first rule (guidance.ts) so it sets categories up before it proposes a data source; nothing is refused.
+ */
+const NO_CATEGORIES_NOTE = 'No categories are configured yet: new reviews are classified into generic default '
+  + 'categories until an administrator saves some. Before proposing a new data source, ask the user what they are '
+  + 'reviewing and propose categories (Categories first).';
+
+function categoriesNote(restricted: boolean, count: number): string | undefined {
+  if (restricted) return 'Only the categories this user may see are listed.';
+  return count === 0 ? NO_CATEGORIES_NOTE : undefined;
+}
+
 function listCategoriesTool(deps: ToolDeps): ServerToolDefinition {
   const spec = toolSpec(
     'list_categories',
     'The feedback categories the signed-in user can see: name (the id used in filters and in '
       + 'set_feedback_category), description, the product it belongs to, and its subcategories. Read this before '
-      + 'proposing a category change or filtering by category.',
+      + 'proposing a category change, filtering by category or proposing a new data source.',
     {},
   );
   return serverTool('list_categories', 'core', spec, async (input, ctx) => {
     parseToolInput(z.object({}).strict(), input);
     const { restricted, categories } = await readVisibleCategories(deps, ctx);
+    const note = categoriesNote(restricted, categories.length);
     return {
-      content: jsonResult({
-        count: categories.length,
-        ...(restricted ? { note: 'Only the categories this user may see are listed.' } : {}),
-        categories,
-      }),
+      content: jsonResult({ count: categories.length, ...(note === undefined ? {} : { note }), categories }),
     };
   });
 }
@@ -278,7 +293,8 @@ function getProjectTool(deps: ToolDeps): ServerToolDefinition {
     'get_project',
     'Overview of one project (defaults to the project open on the current page): the signed-in user\u2019s access '
       + '(role, can_edit, can_manage), metadata, its personas (id, name, tagline) and its documents (id, title, type, '
-      + 'size). Does not return document text — use get_documents for that.',
+      + 'size) in document_sections, in order: prfaq, prd, prototypes, documents (everything else). Does not return '
+      + 'document text — use get_documents for that.',
     { project_id: idProperty('Project id; omit to use the project on screen.') },
   );
   return serverTool('get_project', 'core', spec, async (input, ctx) => {

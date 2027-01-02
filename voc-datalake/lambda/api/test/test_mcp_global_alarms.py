@@ -22,13 +22,16 @@ from shared import ops_alerts
 
 PREFIX = 'voc-alerts-123456789012-us-east-1'
 TOPIC = 'arn:aws:sns:us-east-1:123456789012:voc-ops-alarms-123456789012-us-east-1'
-ENV = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX, 'OPS_ALERTS_MCP_SERVICE': 'voc-mcp-global-api'}
+DEPLOYMENT = 'voc-aggregates-123456789012-us-east-1'
+ENV = {'OPS_ALERTS_TOPIC_ARN': TOPIC, 'OPS_ALERTS_ALARM_PREFIX': PREFIX, 'OPS_ALERTS_MCP_SERVICE': 'voc-mcp-global-api',
+       'AGGREGATES_TABLE': DEPLOYMENT}
 
 
 def _mcp_alarms(env: dict[str, str]) -> dict[str, dict]:
     targets = ops_alerts.load_targets(env)
     assert targets is not None
-    return {d['AlarmName'].removeprefix(f'{PREFIX}-'): d for d in ops_alerts.alarm_definitions(targets)}
+    return {d['AlarmName'].removeprefix(f'{PREFIX}-'): d for d in ops_alerts.alarm_definitions(targets)
+            if d['AlarmName'].startswith(f'{PREFIX}-mcp-')}  # (the endpoint's own; every deployment has others)
 
 
 class TestAlarmDefinitions:
@@ -46,7 +49,9 @@ class TestAlarmDefinitions:
         assert {k: alarm[k] for k in ('Namespace', 'Dimensions', 'Period', 'Statistic', 'ComparisonOperator',
                                       'EvaluationPeriods', 'DatapointsToAlarm', 'TreatMissingData',
                                       'AlarmActions')} == {
-            'Namespace': 'VoC-MCP-Global', 'Dimensions': [{'Name': 'service', 'Value': 'voc-mcp-global-api'}],
+            'Namespace': 'VoC-MCP-Global',
+            'Dimensions': [{'Name': 'Deployment', 'Value': DEPLOYMENT},
+                           {'Name': 'service', 'Value': 'voc-mcp-global-api'}],
             'Period': 300, 'Statistic': 'Sum', 'ComparisonOperator': 'GreaterThanThreshold',
             'EvaluationPeriods': 1, 'DatapointsToAlarm': 1, 'TreatMissingData': 'notBreaching',
             'AlarmActions': [TOPIC]}
@@ -58,7 +63,7 @@ class TestAlarmDefinitions:
     def test_each_mcp_alarm_bills_one_metric(self):
         targets = ops_alerts.load_targets(ENV)
         assert targets is not None
-        assert ops_alerts.billed_metric_count(ops_alerts.alarm_definitions(targets)) == 4
+        assert ops_alerts.billed_metric_count(list(_mcp_alarms(ENV).values())) == 4
 
     def test_every_watched_metric_is_emitted_by_the_handler(self):
         emitted = {h.AUTH_DENIED_METRIC, 'RateLimited', *(f'ToolCall_{o}' for o in gt.OUTCOMES)}

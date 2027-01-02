@@ -5,9 +5,10 @@
  */
 import { buildSearchParams, del, post, put, type FetchApi } from './requestKit'
 import type {
-  CognitoUser, LogsSummary, ProcessingLogEntry, ScraperLogEntry, ValidationLogEntry,
+  CognitoUser, LogsSummary, ProcessingLogEntry, ValidationLogEntry,
 } from './types'
 import { normalizeSystemLogs, type SystemLogs, type SystemLogsParams } from './systemLogs'
+import { normalizeScraperLogs } from './scrapersSchema'
 import {
   normalizeSystemEnvironment, normalizeSystemFailureQueues, normalizeSystemRequest,
   type SystemEnvironmentEntry, type SystemFailureQueues, type SystemRequest, type SystemRequestParams,
@@ -34,7 +35,7 @@ export function userAdminEndpoints(fetchApi: FetchApi) {
     updateUserGroup: (username: string, group: 'admins' | 'users') =>
       fetchApi<UserMessage>(userPath(username, '/group'), put({ group })),
 
-    // Update user attributes (first/last name). Used by EditUserModal.
+    // Update user attributes (first/last name). Used by the People editor sheet (UserNameSection).
     updateUser: (username: string, data: { given_name: string; family_name: string }) =>
       fetchApi<UserMessage & { given_name: string; family_name: string; name: string }>(userPath(username), put(data)),
 
@@ -46,13 +47,21 @@ export function userAdminEndpoints(fetchApi: FetchApi) {
     disableUser: (username: string) => fetchApi<UserMessage>(userPath(username, '/disable'), put()),
 
     deleteUser: (username: string) => fetchApi<UserMessage>(userPath(username), del()),
+
+    // Platform admins only (403 otherwise); a grant only to an administrator (400), never a revoke of the last
+    // enabled platform admin (409). docs/multi-workspace.md → Control plane.
+    setPlatformAdmin: (username: string, platformAdmin: boolean) =>
+      fetchApi<UserMessage>(userPath(username, '/platform-admin'), put({ platform_admin: platformAdmin })),
   }
 }
 
 /** `/logs/*` — validation failures, processing errors, scraper runs, system errors.
- *  The reads are open to every authenticated user except `GET /logs/system`;
- *  it and `DELETE /logs/validation/{source}` (the only delete route in
- *  `logs_handler.py`) are admin-only, enforced by the route. */
+ *  The trail is the current workspace's (the default request scope sends its
+ *  `X-Workspace-Id`; the deployment's outside one). The reads are open to every
+ *  authenticated user except `GET /logs/system*` (the deployment's diagnostics,
+ *  its `admins`'); `DELETE /logs/validation/{source}` (the only delete route in
+ *  `logs_handler.py`) is the workspace's admins' (the deployment's `admins`
+ *  outside one), enforced by the route. */
 export function logsEndpoints(fetchApi: FetchApi) {
   return {
     getValidationLogs: (params?: { source?: string; days?: number; limit?: number }) =>
@@ -65,17 +74,18 @@ export function logsEndpoints(fetchApi: FetchApi) {
         `/logs/processing?${buildSearchParams(params ?? {})}`,
       ),
 
-    getScraperLogs: (scraperId: string, params?: { days?: number; limit?: number }) =>
-      fetchApi<{ scraper_id: string; logs: ScraperLogEntry[]; count: number }>(
+    getScraperLogs: async (scraperId: string, params?: { days?: number; limit?: number }) =>
+      normalizeScraperLogs(await fetchApi<unknown>(
         `/logs/scraper/${scraperId}?${buildSearchParams(params ?? {})}`,
-      ),
+      )),
 
     getLogsSummary: (days?: number) =>
       fetchApi<{ summary: LogsSummary; days: number }>(`/logs/summary?${buildSearchParams({ days })}`),
 
-    // Admin-only server-side (403 for anyone else): the panel queries only for admins.
-    getSystemLogs: async (params: SystemLogsParams): Promise<SystemLogs> =>
-      normalizeSystemLogs(await fetchApi<unknown>(`/logs/system?${buildSearchParams(params)}`)),
+    // The deployment's view for its `admins` (default, also from a workspace's path: as before), or (8.00.00) a
+    // workspace's own lines for its admins (`'workspace'`: the request's X-Workspace-Id).
+    getSystemLogs: async (params: SystemLogsParams, scope: 'workspace' | 'deployment' = 'deployment'): Promise<SystemLogs> =>
+      normalizeSystemLogs(await fetchApi<unknown>(`/logs/system?${buildSearchParams(params)}`, { method: 'GET' }, scope)),
 
     // The three diagnostics beside it are admin-only too (shared/system_*.py).
     getSystemRequest: async (params: SystemRequestParams): Promise<SystemRequest> =>

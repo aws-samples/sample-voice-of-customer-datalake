@@ -30,10 +30,10 @@ export interface FrontendBuildCheckOptions {
 const SOURCE_DIRS = ['src', 'public'];
 const SOURCE_FILES = [
   'index.html',
-  // The builder's pop-out preview, the build's second HTML entry (7.04.00).
+  // The builder's pop-out preview, the build's second HTML entry (7.55.01).
   'form-preview.html',
   'vite.config.ts',
-  // Writes the public widget into dist/widget/ (7.04.00).
+  // Writes the public widget into dist/widget/ (7.55.01).
   'widgetAssetPlugin.ts',
   'tsconfig.json',
   'tsconfig.app.json',

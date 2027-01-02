@@ -7,9 +7,9 @@
  */
 import {
   useCallback, useEffect, useRef, useState,
-  type KeyboardEvent as ReactKeyboardEvent, type RefObject,
+  type ButtonHTMLAttributes, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type RefObject,
 } from 'react'
-import { noCleanup } from '../../hooks/noCleanup'
+import { useCloseOnPressOutside } from '../../hooks/useCloseOnPressOutside'
 import { MENU_KEYS, rovingIndex } from '../../utils/rovingIndex'
 
 /** Which item takes focus when the menu opens. */
@@ -22,13 +22,46 @@ interface MenuButton {
   readonly toggle: () => void
   /** Close the menu; `returnFocus` puts focus back on the button (Escape, item activation). */
   readonly close: (returnFocus?: boolean) => void
+  /** An item's activation: close the menu, focus back on the button, then run the item's action. */
+  readonly choose: (run: () => void) => void
   readonly onButtonKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   readonly onMenuKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void
 }
 
+/**
+ * The trigger's and the menu's props for a menu button named `label` (the account menu, the workspace menu):
+ * one place for the ARIA wiring, so two header menus cannot drift apart.
+ */
+export function menuButtonParts(menu: MenuButton, menuId: string, label: string): {
+  trigger: ButtonHTMLAttributes<HTMLButtonElement> & { ref: RefObject<HTMLButtonElement | null> }
+  list: HTMLAttributes<HTMLDivElement> & { ref: RefObject<HTMLDivElement | null> }
+} {
+  return {
+    trigger: {
+      ref: menu.buttonRef,
+      type: 'button',
+      onClick: menu.toggle,
+      onKeyDown: menu.onButtonKeyDown,
+      'aria-haspopup': 'menu',
+      'aria-expanded': menu.open,
+      'aria-controls': menu.open ? menuId : undefined,
+      'aria-label': label,
+      title: label,
+    },
+    list: {
+      ref: menu.menuRef,
+      id: menuId,
+      role: 'menu',
+      'aria-label': label,
+      'aria-orientation': 'vertical',
+      onKeyDown: menu.onMenuKeyDown,
+    },
+  }
+}
+
 function menuItems(menu: HTMLElement | null): HTMLElement[] {
   if (menu === null) return []
-  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')]
 }
 
 export function useMenuButton(): MenuButton {
@@ -64,17 +97,8 @@ export function useMenuButton(): MenuButton {
   }, [open, openFocus])
 
   // A press outside the button and the menu closes it (focus stays where the press put it).
-  useEffect(() => {
-    if (!open) return noCleanup
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (menuRef.current?.contains(target) === true || buttonRef.current?.contains(target) === true) return
-      setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [open])
+  const closeQuietly = useCallback(() => setOpen(false), [])
+  useCloseOnPressOutside(open, closeQuietly, menuRef, buttonRef)
 
   const onButtonKeyDown = useCallback((event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -102,5 +126,10 @@ export function useMenuButton(): MenuButton {
     items[next]?.focus()
   }, [close])
 
-  return { open, buttonRef, menuRef, toggle, close, onButtonKeyDown, onMenuKeyDown }
+  const choose = useCallback((run: () => void) => {
+    close(true)
+    run()
+  }, [close])
+
+  return { open, buttonRef, menuRef, toggle, close, choose, onButtonKeyDown, onMenuKeyDown }
 }

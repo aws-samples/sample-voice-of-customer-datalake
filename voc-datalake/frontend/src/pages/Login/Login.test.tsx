@@ -27,7 +27,7 @@ vi.mock('../../services/auth', async (importOriginal) => ({
 // Mock react-router-dom
 const mockNavigate = vi.fn()
 // Mutable so a test can arrive here the way an expired session does.
-const mockLocation: { value: { state?: unknown; search: string } } = {
+const mockLocation: { value: { state?: unknown; search: string; pathname?: string } } = {
   value: { state: { from: '/dashboard' }, search: '' },
 }
 vi.mock('react-router-dom', async () => {
@@ -92,6 +92,22 @@ async function requestResetCode() {
   return user
 }
 
+/** Type `password` and `confirm` into the new-password form and press Set Password. */
+async function setNewPassword(user: User, password: string, confirm: string) {
+  await user.type(screen.getByPlaceholderText('Enter new password'), password)
+  await user.type(screen.getByPlaceholderText('Confirm new password'), confirm)
+  await user.click(screen.getByRole('button', { name: 'Set Password' }))
+}
+
+/** On the confirm form: type the code and the new password twice, then press Reset Password. */
+async function confirmReset(user: User, password: string, confirm: string) {
+  await screen.findByText('Enter Verification Code')
+  await user.type(screen.getByPlaceholderText('Enter code'), '123456')
+  await user.type(screen.getByPlaceholderText('Enter new password'), password)
+  await user.type(screen.getByPlaceholderText('Confirm new password'), confirm)
+  await user.click(screen.getByRole('button', { name: 'Reset Password' }))
+}
+
 describe('Login', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -105,7 +121,7 @@ describe('Login', () => {
    */
   describe('expired-session notice', () => {
     it('explains itself when redirected by an expired session', () => {
-      mockLocation.value = { search: '?expired=1' }
+      mockLocation.value = { pathname: '/login/expired', search: '' }
 
       renderLogin()
 
@@ -119,7 +135,7 @@ describe('Login', () => {
     })
 
     it('yields to a real submit error', async () => {
-      mockLocation.value = { search: '?expired=1' }
+      mockLocation.value = { pathname: '/login/expired', search: '' }
       mockSignIn.mockRejectedValue(new Error('Incorrect username or password'))
 
       await renderAndSignIn('wrong')
@@ -298,13 +314,78 @@ describe('Login', () => {
       const user = await expectNewPasswordChallenge()
       
       // Enter mismatched passwords
-      await user.type(screen.getByPlaceholderText(/Enter new password/i), 'newpassword123')
+      await user.type(screen.getByPlaceholderText(/Enter new password/i), 'newpassword12345')
       await user.type(screen.getByPlaceholderText(/Confirm new password/i), 'differentpassword')
       await user.click(screen.getByRole('button', { name: /set password/i }))
       
       await waitFor(() => {
         expect(screen.getByText(/Passwords do not match/i)).toBeInTheDocument()
       })
+    })
+  })
+
+  describe('setting the new password after the challenge', () => {
+    it('refuses a password shorter than 15 characters without calling the service (8.00.00, the pool\'s minimum)', async () => {
+      const user = await expectNewPasswordChallenge()
+      await setNewPassword(user, 'fourteen-chars', 'fourteen-chars')
+      expect(await screen.findByText('Password must be at least 15 characters')).toBeInTheDocument()
+      expect(mockCompleteNewPassword).not.toHaveBeenCalled()
+    })
+
+    it('completes the sign-in with the new password and goes on to where the user was going', async () => {
+      mockCompleteNewPassword.mockResolvedValue({})
+      const user = await expectNewPasswordChallenge()
+      await setNewPassword(user, 'newpassword12345', 'newpassword12345')
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/dashboard', { replace: true }))
+      expect(mockCompleteNewPassword).toHaveBeenCalledWith('newpassword12345')
+    })
+
+    it('says the new password failed when the service gives no message of its own', async () => {
+      mockCompleteNewPassword.mockRejectedValue({ message: '' })
+      const user = await expectNewPasswordChallenge()
+      await setNewPassword(user, 'newpassword12345', 'newpassword12345')
+      expect(await screen.findByText('Failed to set new password')).toBeInTheDocument()
+    })
+  })
+
+  describe('resetting a forgotten password', () => {
+    it('says the code could not be sent when the service gives no message', async () => {
+      mockForgotPassword.mockRejectedValue({})
+      const user = await openForgotPassword()
+      await user.type(screen.getByPlaceholderText('Enter your username'), 'testuser')
+      await user.click(screen.getByRole('button', { name: 'Send Code' }))
+      expect(await screen.findByText('Failed to send verification code')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeInTheDocument()
+    })
+
+    it('refuses new passwords that do not match without calling the service', async () => {
+      const user = await requestResetCode()
+      await confirmReset(user, 'newpassword12345', 'otherpassword123')
+      expect(await screen.findByText('Passwords do not match')).toBeInTheDocument()
+      expect(mockConfirmPassword).not.toHaveBeenCalled()
+    })
+
+    it('refuses a reset password shorter than 15 characters without calling the service, as the first login does', async () => {
+      const user = await requestResetCode()
+      await confirmReset(user, 'fourteen-chars', 'fourteen-chars')
+      expect(await screen.findByText('Password must be at least 15 characters')).toBeInTheDocument()
+      expect(mockConfirmPassword).not.toHaveBeenCalled()
+    })
+
+    it('resets the password with the code, then asks the user to sign in', async () => {
+      mockConfirmPassword.mockResolvedValue({})
+      const user = await requestResetCode()
+      await confirmReset(user, 'newpassword12345', 'newpassword12345')
+      expect(await screen.findByText('Password reset successful. Please login.')).toBeInTheDocument()
+      expect(mockConfirmPassword).toHaveBeenCalledWith('testuser', '123456', 'newpassword12345')
+      expect(screen.getByPlaceholderText('Enter your password')).toHaveValue('')
+    })
+
+    it('shows the service\'s reason when the reset fails', async () => {
+      mockConfirmPassword.mockRejectedValue(new Error('Invalid verification code provided'))
+      const user = await requestResetCode()
+      await confirmReset(user, 'newpassword12345', 'newpassword12345')
+      expect(await screen.findByText('Invalid verification code provided')).toBeInTheDocument()
     })
   })
 })

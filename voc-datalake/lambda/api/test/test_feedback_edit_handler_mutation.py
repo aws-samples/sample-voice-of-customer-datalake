@@ -87,7 +87,7 @@ class TestEveryRefusalNamesItsCause:
     @pytest.mark.parametrize('visible', [['delivery'], ['billing']])
     def test_a_hidden_current_or_new_category_is_the_same_404(self, tables, lambda_context, visible):
         _, aggregates = tables
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': visible})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': visible})
         status, body = _put(tables, lambda_context, {'category': 'billing'}, claims=RESTRICTED_CLAIMS)
         assert (status, body) == (404, {'success': False, 'error': NOT_FOUND})
 
@@ -150,7 +150,7 @@ class TestTheReadIsAnIndexedLookupThenAStrongRead:
         status, _ = _put((feedback, aggregates), lambda_context, {'category': 'billing'})
         assert status == 200
         feedback.query.assert_called_once_with(
-            IndexName=FEEDBACK_BY_ID_INDEX, KeyConditionExpression=Key('feedback_id').eq('f1'), Limit=1)
+            IndexName=FEEDBACK_BY_ID_INDEX, KeyConditionExpression=Key('gsi4pk').eq('FEEDBACK#f1'), Limit=1)
         feedback.get_item.assert_called_once_with(Key={'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1'}, ConsistentRead=True)
         assert feedback.update_item.call_args.kwargs['Key'] == {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1'}
         assert feedback.update_item.call_args.kwargs['ReturnValues'] == 'ALL_NEW'

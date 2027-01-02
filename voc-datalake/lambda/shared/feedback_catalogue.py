@@ -15,7 +15,6 @@ release (no data, no configuration), so the answer is ETag-cacheable like every 
 from __future__ import annotations
 
 import json
-import re
 import sys
 from collections.abc import Iterable
 from functools import cache
@@ -23,6 +22,8 @@ from pathlib import Path
 from types import UnionType
 from typing import Any, Final, Union, get_args, get_origin
 
+from shared.catalogue_kit import described_entry, write_marked_sections
+from shared.enrichment_pending import PENDING
 from shared.feedback_catalogue_fields import FIELDS, STEPS, CatalogueField
 from shared.feedback_category import CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS
 from shared.feedback_dimensions import (
@@ -75,6 +76,7 @@ def _allowed_values() -> dict[str, list[str]]:
         'pii_policy': list(PII_POLICIES),
         'enrichment_mode': list(get_args(EnrichmentMode)),
         'change_reason': _sorted(CHANGE_REASONS),
+        'enrichment': [PENDING],
         'category_source': [CATEGORY_SOURCE_MANUAL, CATEGORY_SOURCE_REPROCESS],
         'dimension_sources': [DIMENSION_SOURCE_SOURCE, DIMENSION_SOURCE_PROFILE, DIMENSION_SOURCE_CATEGORY,
                               DIMENSION_SOURCE_AI, DIMENSION_SOURCE_MANUAL, DIMENSION_SOURCE_REPROCESS],
@@ -98,22 +100,11 @@ def _annotation_name(annotation: object) -> str:
 
 
 def _issue_sub_fields() -> list[dict[str, str]]:
-    return [{'name': name, 'type': _annotation_name(info.annotation)}
-            for name, info in IssueAttributes.model_fields.items()]
+    return [{'name': name, 'type': _annotation_name(info.annotation)} for name, info in IssueAttributes.model_fields.items()]
 
 
 def _field_entry(field: CatalogueField, allowed: dict[str, list[str]]) -> dict[str, Any]:
-    entry: dict[str, Any] = {
-        'name': field.name,
-        'type': field.type,
-        'meaning': field.meaning,
-        'set_by': list(field.steps),
-        'always_present': field.always,
-        'key': field.key,
-        'pii': field.pii,
-        'under_redact': _UNDER_REDACT.get(field.name, 'kept'),
-        'under_summary_only': _under_summary_only(field.name),
-    }
+    entry = described_entry(field, _UNDER_REDACT.get(field.name, 'kept'), _under_summary_only(field.name))
     if field.name in allowed:
         entry['values'] = allowed[field.name]
     if field.name == 'dimensions':
@@ -148,14 +139,15 @@ END_MARKER: Final = '<!-- catalogue:end -->'
 MOCK_PATH: Final = Path(__file__).resolve().parents[2] / 'frontend' / 'mock-feedback-catalogue.json'
 
 
-def _cell(text: str) -> str:
+def table_cell(text: str) -> str:
+    """``text`` as one cell of a markdown table (its bars escaped, one line)."""
     return text.replace('|', '\\|').replace('\n', ' ')
 
 
 def _row(entry: dict[str, Any]) -> str:
     values = ', '.join(f'`{value}`' for value in entry.get('values', []))
     flags = ' '.join(flag for flag, on in (('always', entry['always_present']), ('key', entry['key'])) if on)
-    return (f"| `{entry['name']}` | {entry['type']} | {_cell(entry['meaning'])} | {', '.join(entry['set_by'])} "
+    return (f"| `{entry['name']}` | {entry['type']} | {table_cell(entry['meaning'])} | {', '.join(entry['set_by'])} "
             f"| {entry['pii']} | {entry['under_redact']} / {entry['under_summary_only']} | {values} | {flags} |")
 
 
@@ -166,19 +158,9 @@ def render_markdown() -> str:
     return '\n'.join([header, *(_row(entry) for entry in catalogue()['fields'])])
 
 
-_SECTION_RE: Final = re.compile(f'{re.escape(START_MARKER)}\n(.*?)\n?{re.escape(END_MARKER)}', re.DOTALL)
-
-
 def _write_doc() -> int:
-    doc = DOC_PATH.read_text(encoding='utf-8')
-    match = _SECTION_RE.search(doc)
-    if match is None:
-        sys.stderr.write(f'{DOC_PATH}: catalogue markers not found\n')
-        return 1
-    generated = f'{START_MARKER}\n{render_markdown()}\n{END_MARKER}'
-    DOC_PATH.write_text(doc[:match.start()] + generated + doc[match.end():], encoding='utf-8')
-    MOCK_PATH.write_text(mock_json(), encoding='utf-8')
-    return 0
+    return write_marked_sections(DOC_PATH, [(START_MARKER, END_MARKER, render_markdown(), 'catalogue')], MOCK_PATH,
+                                 mock_json())
 
 
 def mock_json() -> str:

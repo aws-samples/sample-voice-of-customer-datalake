@@ -40,7 +40,7 @@ async function requestedTitles(
     result.current.wizard.setDocConfig((config) => ({ ...config, docTypes, title }))
   })
   await act(async () => {
-    await result.current.mutations.docMut.mutateAsync()
+    await result.current.mutations.docMut.mutateAsync([])
   })
   return Object.fromEntries(generateDocument.mock.calls.map(([, body]) => [body.doc_type, body.title]))
 }
@@ -78,6 +78,8 @@ const SERIES_KEY_CASES: ReadonlyArray<readonly [string, string, string]> = [
   ['X — PRD', 'prd', 'x'],
   ['X — PRD (v1)', 'prd', 'x'],
   ['X (v3)', 'prd', 'x'],
+  ['X (v2) (v3)', 'prd', 'x'],
+  ['X — PRD (v1) (v2)', 'prd', 'x'],
   ['x - prd', 'prd', 'x'],
   ['  X   —   PRD  ', 'prd', 'x'],
   ['X — PR/FAQ', 'prfaq', 'x'],

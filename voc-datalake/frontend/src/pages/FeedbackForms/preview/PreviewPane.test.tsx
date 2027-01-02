@@ -1,7 +1,8 @@
 /**
  * @fileoverview The preview pane and its window (PreviewPane, PreviewWindowProvider): a phone only (no Phone |
- * Desktop), its size, Restart, Start here for any card, Style, "Open in window ▾"; the notes under it; and the window
- * it opens, answered on `ready` with the draft, the language, the palette and the card, then kept up to date.
+ * Desktop), its size, the toolbar's two groups (Restart and Start here for any card; Style and "Open in window ▾", or
+ * "View ▾" holding the window sizes and Hide preview: two buttons a group, design system rule 10); the notes under it;
+ * and the window it opens, answered on `ready` with the draft, the language, the palette and the card, then kept up to date.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, within } from '@testing-library/react'
@@ -58,6 +59,31 @@ describe('PreviewPane', () => {
     expect(screen.getByText('Phone · 390 × 480 · 100 %')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Form preview, phone size, English' })).toBeInTheDocument()
     expect(['Restart', 'Start here', 'Style', 'Open in window'].map((name) => screen.getByRole('button', { name }).textContent)).toHaveLength(4)
+  })
+
+  it('ends its toolbar with Style and one View menu holding the window sizes, then Hide preview, which hides it', async () => {
+    const onHide = vi.fn()
+    const user = userEvent.setup()
+    renderPane({ onStyle: vi.fn(), onHide })
+    const start = screen.getByRole('button', { name: 'Restart' }).parentElement
+    const end = screen.getByRole('button', { name: 'Style' }).parentElement
+    expect([start?.querySelectorAll('button').length, end?.querySelectorAll('button').length]).toStrictEqual([2, 2])
+    expect(screen.queryByRole('button', { name: 'Hide preview' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual([
+      'Open in window: Phone · 390 × 844', 'Open in window: Phone, rotated · 844 × 390', 'Open in window: Tablet · 768 × 1024',
+      'Open in window: Desktop · 1280 × 800', 'Open in window: Embedded, 480 px tall · 1280 × 480', 'Hide preview',
+    ])
+    await user.click(screen.getByRole('menuitem', { name: 'Hide preview' }))
+    expect(onHide).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Hide preview a button beside Style where no preview window can open', async () => {
+    const onHide = vi.fn()
+    render(<PreviewPane form={FORM} selection="q_feedback" onStyle={vi.fn()} onHide={onHide} />)
+    expect(screen.queryByRole('button', { name: /^(View|Open in window)$/u })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Hide preview' }))
+    expect(onHide).toHaveBeenCalledTimes(1)
   })
 
   it('shows Style pressed while its panel is open, and says which palette it forces', async () => {

@@ -19,8 +19,12 @@ and every VALUE shape a producer legitimately sends must be accepted, or
 switching validation on rejects (and dead-letters) a whole source. Each
 producer's shape is pinned by a test in ``plugins/_shared/test/test_schemas.py``
 (``TestProducerShapes``). Adding a field to a producer means adding it here.
+Since 8.00.00 a field a producer sends that is not declared here is folded into ``metadata`` by the source policy
+before it is queued (shared/message_fold.py), so its redaction covers it; one that reaches the processor unfolded
+skipped the policy and is refused.
 """
 
+import json
 import re
 import unicodedata
 from collections.abc import Callable
@@ -29,10 +33,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator, model_validator
 
-# Imports nothing else from shared/, so the processor bundle's import graph stays the same.
+# Imports nothing else from shared/ (workspace_ids imports only the standard library), so the processor bundle's
+# import graph stays the same.
+from shared.app_feedback_tag import FEEDBACK_FORM_SOURCE, names_app_feedback
 from shared.csv_datasets import CSV_INGESTION_METHOD, DATASET_NAME_MAX_LENGTH
 from shared.dimension_config import validate_tags
 from shared.timestamps import now_iso
+from shared.unicode_categories import DISGUISING_CATEGORIES as _URL_FORBIDDEN_CATEGORIES
+from shared.workspace_ids import is_workspace_id
 
 # ============================================
 # Constants
@@ -40,6 +48,9 @@ from shared.timestamps import now_iso
 
 MAX_TEXT_LENGTH = 50_000  # 50KB max for feedback text
 MAX_ID_LENGTH = 256
+#: A message's ``alias_ids`` at most: a Web Reviews review names two (the other read method's id, the earlier relayed
+#: key's), with room for one more scheme.
+MAX_ALIAS_IDS = 4
 # The public feedback-form submit bounds `page_url` (sent as `url`) at 4096
 # (feedback_form_handler.MAX_PAGE_URL_CHARS), so the schema must admit that much.
 MAX_URL_LENGTH = 4096
@@ -53,6 +64,21 @@ MAX_SOURCE_CHANNEL_LENGTH = 128
 MAX_SOURCE_PLATFORM_LENGTH = 256
 MAX_CATEGORY_LENGTH = 128
 MAX_METADATA_VALUE_LENGTH = 1000
+# All of a message's metadata, as UTF-8 JSON (7.626.00): above every producer's widest, so an outlier no producer
+# sends is refused here, before its model call. The widest: a version 2 form response (30 multi-choice answers of all
+# 50 options with 40-character codes, its 20,000 characters of free text and 20 hidden values: ~165 KB in a four-byte
+# script) and a CSV import's 30 columns (64-character keys, 1,000-character values: ~128 KB in a four-byte script).
+MAX_METADATA_BYTES = 192 * 1024
+#: DynamoDB's item limit, and the room the processor's own attributes take beside a message's (8.00.00): a
+#: translation of at most ``MAX_SERVICE_TEXT_CHARS`` (5,000) characters (shared/categorization.py), the model's answer
+#: of at most ``ENRICHMENT_MAX_TOKENS`` (800) visible tokens plus 20 a dimension, the index keys, the provenance and
+#: the scores: under 45 KB together, so 60 KiB stands for them. A message is refused at validation, before its model
+#: call, when what the item stores of it (every field but an inline ``raw_data``, which is archived, never stored)
+#: passes the rest; the widest a real source sends (a CSV row: text of 50,000 four-byte characters beside 30 full
+#: metadata columns, ~330 KB) fits.
+DYNAMODB_ITEM_BYTES = 400 * 1024
+ENRICHMENT_RESERVE_BYTES = 60 * 1024
+MAX_STORED_MESSAGE_BYTES = DYNAMODB_ITEM_BYTES - ENRICHMENT_RESERVE_BYTES
 # Feedback-form custom field answers (feedback_form_handler.MAX_CUSTOM_FIELDS etc.).
 MAX_CUSTOM_FIELDS = 20
 MAX_CUSTOM_FIELD_KEY_LENGTH = 64
@@ -76,8 +102,8 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 # What no link may carry inside it: every control (C0 incl. tab/CR/LF, DEL, C1 such as NEL),
 # every format character (bidi overrides, zero-width joiners — a link that displays
-# differently from where it goes) and the Unicode line/paragraph separators.
-_URL_FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp"})
+# differently from where it goes) and the Unicode line/paragraph separators
+# (shared/unicode_categories.py DISGUISING_CATEGORIES, imported above as _URL_FORBIDDEN_CATEGORIES).
 
 
 def _has_forbidden_url_char(value: str) -> bool:
@@ -86,6 +112,14 @@ def _has_forbidden_url_char(value: str) -> bool:
 
 def _strip_control_chars(value: str) -> str:
     return _CONTROL_CHARS.sub("", value).strip()
+
+
+def _clean_ids(ids: list[str]) -> list[str]:
+    """``ids`` without control characters; a ``ValueError`` unless each is 1-``MAX_ID_LENGTH`` characters."""
+    cleaned = [_strip_control_chars(each) for each in ids]
+    if any(not each or len(each) > MAX_ID_LENGTH for each in cleaned):
+        raise ValueError(f"every id is 1-{MAX_ID_LENGTH} characters")
+    return cleaned
 
 
 # Unicode categories removed from `source_platform`: Cc (every control, incl.
@@ -114,7 +148,30 @@ def _normalized_source_platform(value: str) -> str:
     return visible
 
 
+def stored_source_platform(value: str) -> str:
+    """The ``source_platform`` an ``IngestMessage`` stores for *value*: its field's length bound on the raw value, then
+    its validators in their order (``sanitize_string``'s control-character strip, then ``_normalized_source_platform``,
+    whose own blank check covers ``require_non_blank``). ValueError when the message would be refused.
+
+    For a key computed outside a message: ``shared/source_platforms.py`` answers a saved connector's with it, and
+    ``test_source_platforms.py`` pins it to the model itself.
+    """
+    if len(value) > MAX_SOURCE_PLATFORM_LENGTH:
+        raise ValueError(f"must be at most {MAX_SOURCE_PLATFORM_LENGTH} characters")
+    return _normalized_source_platform(_strip_control_chars(value))
+
+
 _DATETIME_ADAPTER = TypeAdapter(datetime)
+
+
+def _reads_as_zero(value: float | str) -> bool:
+    """A number equal to 0, or text that parses as one ("0", " 0.0 ")."""
+    if isinstance(value, str):
+        try:
+            return float(value.strip()) == 0
+        except ValueError:
+            return False
+    return value == 0
 
 
 def _parses_as_datetime(value: object) -> bool:
@@ -216,7 +273,7 @@ class MessageMetadata(BaseModel):
     participant: ParticipantRef | None = None
     # A version 2 form response (docs/feedback-forms.md "Ingest"): its answers by question id (a text, a whole number,
     # a consent, a choice {code} / {other} / {codes, other?}, contact details, a matrix's {rows: {row: column}} since
-    # 7.08.00), its hidden values, the questions its logic path showed and the revision it answered.
+    # 7.61.00), its hidden values, the questions its logic path showed and the revision it answered.
     form_answers: dict[str, bool | int | str | dict[str, str | list[str] | dict[str, str]]] | None = Field(
         None, max_length=MAX_FORM_ANSWERS)
     form_hidden: dict[str, str] | None = Field(None, max_length=MAX_FORM_HIDDEN)
@@ -230,6 +287,15 @@ class MessageMetadata(BaseModel):
     # Validators take `cls` without `@classmethod`: pydantic wraps a `cls`-first
     # validator in `classmethod` itself (ensure_classmethod_based_on_signature),
     # so the decorator was a no-op the type checker did not need either.
+    @model_validator(mode="before")
+    def bound_size(cls, values):
+        """At most ``MAX_METADATA_BYTES`` of metadata in all, as UTF-8 JSON."""
+        if isinstance(values, dict):
+            size = len(json.dumps(values, ensure_ascii=False, default=str).encode())
+            if size > MAX_METADATA_BYTES:
+                raise ValueError(f"metadata is {size} bytes, over the {MAX_METADATA_BYTES} a message may carry")
+        return values
+
     @model_validator(mode="before")
     def validate_all_values_primitive(cls, values):
         """Ensure all values are primitives (no nested objects)."""
@@ -334,6 +400,10 @@ class IngestMessage(BaseModel):
 
     # Required fields
     id: str = Field(..., min_length=1, max_length=MAX_ID_LENGTH)
+    # (8.00.00, ingestion-plugins-05) The other ids the same review is known by (a Web Reviews review as the other
+    # read method, or an earlier id scheme, names it): the processor's duplicate check takes one stored under any of
+    # them as the item. Only looked up, never stored and never a key of a new item.
+    alias_ids: list[str] | None = Field(None, max_length=MAX_ALIAS_IDS)
     source_platform: str = Field(..., min_length=1, max_length=MAX_SOURCE_PLATFORM_LENGTH)
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH)
     created_at: datetime
@@ -358,6 +428,12 @@ class IngestMessage(BaseModel):
     ingestion_method: str | None = Field(None, max_length=MAX_INGESTION_METHOD_LENGTH)
     source_origin: str | None = Field(None, max_length=MAX_ID_LENGTH)
     manual_import_job_id: str | None = Field(None, max_length=MAX_ID_LENGTH)
+    # (8.00.00, G93) An S3 import row's link to its file: the import-history run that read it (shared/import_runs.py
+    # ``run_id``) and the raw-lake copy of the file it came from, when one was kept (plugins/_shared/raw_original.py).
+    # Never redacted (an id and an archive key, as ``s3_raw_uri`` is not); stored on the item, so an erasure lists
+    # that one file for review (jobs/retention/copies.py) and the history traces the item to its run.
+    import_run_id: str | None = Field(None, pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    import_file_uri: str | None = Field(None, max_length=512, pattern=r"^s3://")
     # Feedback-form category routing, read by shared/categorization.run_enrichment.
     # The form sends '' when no category is preset.
     preset_category: str | None = Field(None, max_length=MAX_CATEGORY_LENGTH)
@@ -369,6 +445,10 @@ class IngestMessage(BaseModel):
     brand_handles_matched: list[str] | None = Field(None, max_length=10)
     metadata: MessageMetadata | None = None
     issue_attributes: IssueAttributes | None = None
+    # (8.00.00) An issue tracker's copy of an item that left the source's filter (a GitHub issue whose labels no
+    # longer match): it refreshes the stored item in place when there is one and is never stored as a new item
+    # (processor/handler.py ``_handled_as_existing``). Only with ``issue_attributes``.
+    refresh_only: bool | None = None
     # Dimensions and tags the producer already knows (a CSV column, a form's
     # embed option, a scraper's defaults). The processor keeps only what the
     # dimensions config admits (shared.dimension_config.resolve_dimensions).
@@ -376,6 +456,9 @@ class IngestMessage(BaseModel):
     tags: list[str] | None = None
     # The source policy ingestion applied before archiving/queueing (shared.source_profiles).
     pii_policy_applied: str | None = Field(None, pattern=r"^(allow|redact|summary_only)$")
+    # (8.00.00, G121) The source policy's own mark: the entity model owed this message's texts a check it could not
+    # run (shared/pii_check.py). The processor runs it again, and stores the item marked when it fails again.
+    pii_check: str | None = Field(None, pattern=r"^pending$")
     # The Radar brand (shared.radar_brands brand list key) a scraper / web-review target / app
     # connector / CSV upload sends its reviews to. Server-built producers only (the public form and
     # manual paste never set it); the processor routes such a message to voc-radar or refuses it.
@@ -383,6 +466,16 @@ class IngestMessage(BaseModel):
     # The model profile of the authenticated importer (shared/model_profile.py; manual import only):
     # the processor runs this record's model calls under it, then drops the field (never stored).
     model_profile: str | None = Field(None, pattern=r"^e2e$")
+
+    # The workspace the message belongs to (docs/multi-workspace.md): set by the plugin ingestors from their verified
+    # scope, after every field of the item (plugins/_shared/base_ingestor.py send_to_queue), so a source payload
+    # cannot choose it. The request-facing producers that act in a workspace (a workspace form's submission, its
+    # webhooks, and since 7.67.00 the manual import and an imported form's rows) set it only through
+    # shared/workspace_routing.py workspace_payload, from a resolved membership or a stored routing row, after the
+    # source policy, which drops one their content carries (shared/source_policy.py apply_source_policy). The
+    # processor stores the message in that workspace (shared/ws_repo.py message_scope); a message without it is stored
+    # deployment-wide.
+    workspace_id: str | None = None
 
     # Internal fields (set by platform)
     ingested_at: datetime | None = None
@@ -419,6 +512,28 @@ class IngestMessage(BaseModel):
         # and the `{source_platform}:{id}` idempotency key, so one spelling must
         # mean one key: see _normalized_source_platform.
         return _normalized_source_platform(v)
+
+    @field_validator("rating", mode="before")
+    def zero_rating_is_no_rating(cls, v: object) -> object:
+        """A rating of 0 (a number, or text that reads as one) is no rating: the field is left out, never stored as a
+        0 score below the 1-``MAX_RATING`` scale (8.00.00, G208: a source that writes 0 for "not rated" no longer
+        loses the review). A boolean is left for the field's own check; any other value below 1 is still refused."""
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, int | float | str):
+            return None if _reads_as_zero(v) else v
+        return v
+
+    @field_validator("alias_ids")
+    def clean_alias_ids(cls, v: list[str] | None) -> list[str] | None:
+        return None if v is None else _clean_ids(v)
+
+    @field_validator("workspace_id")
+    def require_workspace_id(cls, v: str | None) -> str | None:
+        # A well-formed id or nothing: never cleaned into one (shared/workspace_ids.py).
+        if v is not None and not is_workspace_id(v):
+            raise ValueError("must be a workspace id")
+        return v
 
     @field_validator("text")
     def sanitize_text(cls, v: str) -> str:
@@ -492,7 +607,7 @@ class IngestMessage(BaseModel):
         return {**values, "created_at": fallback}
 
     @model_validator(mode="after")
-    def radar_brand_only_from_configured_sources(self) -> IngestMessage:
+    def radar_brand_only_from_configured_sources(self) -> "IngestMessage":
         """A manual paste is never stamped for Radar: the brand comes from a saved source config or an
         admin's CSV upload (shared.radar_brands), so a stamped paste is a producer bug, refused."""
         if self.radar_brand_key and self.ingestion_method == "manual":
@@ -500,7 +615,7 @@ class IngestMessage(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def csv_replace_only_from_a_csv_dataset_upload(self) -> IngestMessage:
+    def csv_replace_only_from_a_csv_dataset_upload(self) -> "IngestMessage":
         """``csv_replace`` (the one CSV record that may overwrite a stored item) is accepted only on a
         CSV upload's row that names its dataset and carries its content digest (both already
         pattern-checked above); any other producer setting it is refused, never half-applied."""
@@ -513,7 +628,25 @@ class IngestMessage(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def validate_created_at_not_future(self) -> IngestMessage:
+    def refresh_only_from_an_issue_tracker(self) -> "IngestMessage":
+        """``refresh_only`` comes with an issue tracker's record (``issue_attributes``), whose stored copy it refreshes;
+        on any other record it could only mean "store nothing", a producer bug, refused."""
+        if self.refresh_only is True and self.issue_attributes is None:
+            raise ValueError("refresh_only is accepted only with issue_attributes")
+        return self
+
+    @model_validator(mode="after")
+    def app_feedback_tag_only_from_a_form(self) -> "IngestMessage":
+        """The in-app micro-feedback's reserved tag (``voc_app``, shared/app_feedback_tag.py) comes only with a feedback
+        form's response (a form may carry it only when made from its template, feedback_form_handler.py): from any
+        other producer (a CSV or pasted import, a plugin, a webhook, an inbox) it is dropped, never refusing the
+        review, so no customer's review is ever left out of the dashboards by a tag."""
+        if self.tags and self.source_platform != FEEDBACK_FORM_SOURCE and names_app_feedback(self.tags):
+            self.tags = [tag for tag in self.tags if not names_app_feedback([tag])] or None
+        return self
+
+    @model_validator(mode="after")
+    def validate_created_at_not_future(self) -> "IngestMessage":
         """Ensure created_at is not too far in the future."""
         if self.created_at.tzinfo is None:
             # Assume UTC if no timezone
@@ -523,6 +656,61 @@ class IngestMessage(BaseModel):
         if self.created_at > now + timedelta(days=1):
             raise ValueError("created_at cannot be more than 1 day in the future")
         return self
+
+    @model_validator(mode="after")
+    def fits_one_item(self) -> "IngestMessage":
+        """What the item stores of the message (UTF-8 JSON, an inline ``raw_data`` left out: the processor archives
+        it) is at most ``MAX_STORED_MESSAGE_BYTES``, so the item fits DynamoDB's 400 KB with its enrichment. Refused
+        here, before any model call, rather than failing its write after one (the record goes to the DLQ)."""
+        size = len(self.model_dump_json(exclude={"raw_data"}, exclude_none=True).encode())
+        if size > MAX_STORED_MESSAGE_BYTES:
+            raise ValueError(f"the message is {size} bytes, over the {MAX_STORED_MESSAGE_BYTES} one item may store")
+        return self
+
+
+#: The most ids one ``csv_links`` message carries (7.183.00, shared/csv_links.py): 100 ids of at most
+#: ``MAX_ID_LENGTH`` characters stay far under the processing queue's 1 MiB message limit (7.624.00: its
+#: ``maxMessageSizeBytes``, lib/stacks/ingestion-processing-queue.ts ``PROCESSING_QUEUE_MAX_MESSAGE_BYTES``).
+MAX_LINK_BATCH_IDS = 100
+
+
+class CsvLinkBatch(BaseModel):
+    """A CSV dataset upload's unchanged rows, for their stored items to link the file archived with them (7.183.00):
+    the source (the key's partition, normalised as an ``IngestMessage``'s is), the rows' ids, and that file's URI. It
+    carries no key and no text: the processor derives each key itself and only links."""
+    model_config = {"extra": "forbid"}
+
+    source_platform: str = Field(..., min_length=1, max_length=MAX_SOURCE_PLATFORM_LENGTH)
+    ids: list[str] = Field(..., min_length=1, max_length=MAX_LINK_BATCH_IDS)
+    s3_raw_uri: str = Field(..., min_length=1, max_length=512)
+
+    @field_validator("source_platform")
+    def normalize_source_platform(cls, v: str) -> str:
+        return _normalized_source_platform(_strip_control_chars(v))
+
+    @field_validator("ids")
+    def clean_ids(cls, v: list[str]) -> list[str]:
+        return _clean_ids(v)
+
+
+class CsvLinksMessage(BaseModel):
+    """A ``csv_links`` queue message: the batch and the workspace the API set (``workspace_payload``), nothing else."""
+    model_config = {"extra": "forbid"}
+
+    csv_links: CsvLinkBatch
+    workspace_id: str | None = None
+
+
+def _error_lines(e: ValidationError) -> list[str]:
+    return [f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()]
+
+
+def validate_link_batch(raw: dict) -> CsvLinkBatch:
+    """The batch of a ``csv_links`` message; ``MessageValidationError`` for anything else in or around it."""
+    try:
+        return CsvLinksMessage.model_validate(raw).csv_links
+    except ValidationError as e:
+        raise MessageValidationError(_error_lines(e)) from e
 
 
 # ============================================
@@ -545,8 +733,7 @@ def validate_message(raw: dict) -> IngestMessage:
     try:
         return IngestMessage.model_validate(raw)
     except ValidationError as e:
-        errors = [f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()]
-        raise MessageValidationError(errors) from e
+        raise MessageValidationError(_error_lines(e)) from e
 
 
 def safe_validate_message(raw: dict) -> tuple[IngestMessage | None, list[str]]:

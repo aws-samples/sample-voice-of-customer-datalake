@@ -17,7 +17,7 @@ could not see:
   by the tracer.
 """
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -44,7 +44,9 @@ from projects_handler import (
     lambda_handler,
 )
 from shared import methodology, project_access, prototype_pins
+from shared.product_proposals import Actor
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN
+from shared.test.clock import held_now
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 
 ROW_GONE = (
@@ -198,8 +200,14 @@ class TestTheProductContextRoutesDelegate:
                                           method=method, path=path, body=BODY)
 
         assert (response['statusCode'], answer) == (200, {'ok': delegate})
-        kwargs = {'actor': {'sub': 'test-user-id', 'kind': 'admin'}} if method == 'DELETE' else {}
-        handler.assert_called_once_with(*args, **kwargs)
+        # A write names its caller (the delete's audit, a field's field_meta, a source's created_by); a read does not.
+        # The PUT's caller is the one writer's actor (shared/product_proposal_routes.py writer_of: a person here).
+        caller = {'sub': 'test-user-id', 'kind': 'admin'}
+        if method == 'PUT':
+            caller = Actor(sub='test-user-id', kind='admin', autonomous=False)
+        kwargs = {'actor': caller} if method != 'GET' else {}
+        # The request's scope (3h-S3b): the deployment's while the seam is off.
+        handler.assert_called_once_with(*args, **kwargs, workspace=None)
 
     @pytest.mark.parametrize(('path', 'job_type', 'delegate', 'sent', 'received'), [
         ('prfaq-autofill', 'assist_prfaq_autofill', 'autofill_prfaq_questions', None, {}),
@@ -224,8 +232,8 @@ class TestTheProductContextRoutesDelegate:
         assert start.call_args.kwargs['worker_function'] == 'voc-projects-assist'
         assert start.call_args.kwargs['project_id'] == 'proj-123'
         with patch(f'projects.{delegate}', return_value={'ok': True}) as handler:
-            assert projects_handler.ASSIST_WORK[job_type].run(config) == {'ok': True}
-        handler.assert_called_once_with('proj-123', received, category_scope={'all': True})
+            assert projects_handler.ASSIST_WORK[job_type].run(config, None) == {'ok': True}
+        handler.assert_called_once_with('proj-123', received, category_scope={'all': True}, workspace=None)
 
     @pytest.mark.parametrize('route', [
         'api_get_product_context', 'api_update_product_context', 'api_list_product_docs',
@@ -373,15 +381,30 @@ class TestEveryPinRefusalNamesItsCause:
 
 class TestThePinAnswers:
     def test_the_list(self, api_gateway_event, lambda_context):
-        with patch('projects_handler.prototype_pins.list_pins',
-                   return_value=[{'pin_id': PIN}]) as list_pins:
+        with patch('projects_handler.prototype_pins.list_pins_page',
+                   return_value=([{'pin_id': PIN}], None)) as list_pins:
             status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS,
                                         query={'status': 'open'})
 
         form_id = prototype_pins.pin_form_id(DOC)
         assert (status, answer) == (200, {'form_id': form_id, 'document_id': DOC, 'count': 1,
-                                          'pins': [{'pin_id': PIN}]})
-        assert list_pins.call_args.args[1:] == (form_id, 'open')
+                                          'pins': [{'pin_id': PIN}], 'truncated': False, 'next_cursor': None})
+        assert (list_pins.call_args.args[1:], list_pins.call_args.kwargs['after']) == ((form_id, 'open'), None)
+
+    def test_a_cut_list_says_so_and_names_where_to_read_on(self, api_gateway_event, lambda_context):
+        """G233: a list cut at MAX_PINS_LISTED answers ``truncated`` and the cursor; the cursor reads the next page."""
+        with patch('projects_handler.prototype_pins.list_pins_page',
+                   return_value=([{'pin_id': PIN}], PIN)) as list_pins:
+            status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS, query={'cursor': PIN})
+
+        assert (status, answer['truncated'], answer['next_cursor']) == (200, True, PIN)
+        assert list_pins.call_args.kwargs['after'] == PIN
+
+    def test_a_cursor_that_is_no_pin_id_is_a_400(self, api_gateway_event, lambda_context):
+        with patch('projects_handler.prototype_pins.list_pins_page') as list_pins:
+            status, answer = _pin_route(api_gateway_event, lambda_context, 'GET', PINS, query={'cursor': 'PIN#x'})
+
+        assert (status, answer['error'], list_pins.called) == (400, 'cursor is not valid', False)
 
     @pytest.mark.parametrize('action', ['resolve', 'reopen'])
     def test_a_status_change(self, api_gateway_event, lambda_context, action):
@@ -394,13 +417,15 @@ class TestThePinAnswers:
     @pytest.mark.parametrize(('claims', 'by', 'name'), [
         ({'sub': 'u-1', 'cognito:groups': 'admins', 'cognito:username': 'n' * 130},
          'u-1', 'n' * 120),
-        ({'sub': 'u-1', 'cognito:groups': 'admins'}, 'u-1', 'Reviewer'),
+        ({'sub': 'u-1', 'cognito:groups': 'admins'}, 'u-1', 'Team member'),
+        # 7.48.00 (the 7.43.00 rule of a member's thread author): never the address, the username or "Team member".
+        ({'sub': 'u-1', 'cognito:groups': 'admins', 'email': 'lead@example.com'}, 'u-1', 'Team member'),
         (AGENT_CLAIMS, 'agent:ag_1', 'Autonomous agent'),
     ])
     def test_a_reply_names_who_wrote_it(self, api_gateway_event, lambda_context, claims, by,
                                         name):
         with patch('projects_handler.prototype_pins.append_reply',
-                   return_value={'pin_id': PIN}) as append_reply:
+                   return_value={'pin_id': PIN}) as append_reply, held_now() as now:
             status, answer = _pin_route(api_gateway_event, lambda_context, 'POST',
                                         f'{PINS}/{PIN}/replies', body={'text': 'Fixed it'},
                                         claims=claims)
@@ -409,7 +434,7 @@ class TestThePinAnswers:
         reply = append_reply.call_args.args[3]
         written_at = reply.pop('at')
         assert reply == {'by': by, 'name': name, 'text': 'Fixed it'}
-        assert datetime.now(UTC) - datetime.fromisoformat(written_at) < timedelta(minutes=1)
+        assert written_at == now.isoformat()
 
 
 class TestThePinStatusMoves:
@@ -452,6 +477,8 @@ class TestTheGeneratorJobs:
 
         expected = {
             'doc_type': 'build_prototype', 'title': 'Checkout', 'response_language': 'ko',
+            # Who asked (D4, 8.00.00): the built version's `created_by`.
+            'requested_by': {'sub': 'test-user-id', 'kind': 'admin'},
             'brand': 'UNNI', 'feedback': 'Too slow', 'base_prototype_id': 'proto_1',
             'source_prd_id': 'prd_1', 'source_prfaq_id': None, 'use_product_context': True,
             'use_research': False, 'use_design_system': True, 'selected_research_ids': [],
@@ -461,7 +488,7 @@ class TestTheGeneratorJobs:
         }
         assert config == expected
         create_job.assert_called_once_with('proj-1', 'build_prototype', 'doc_config', expected,
-                                           initiated_by='test-user-id', status='pending')
+                                           initiated_by='test-user-id', workspace=None, status='pending')
         invoke.assert_called_once_with(
             'doc-gen', {'project_id': 'proj-1', 'job_id': 'job_1', 'doc_config': expected})
         assert json.loads(response['body']) == {
@@ -562,7 +589,7 @@ class TestTheHandler:
                 'Content-Type': 'application/json',
                 'Access-Control-Allow-Origin': '*',
                 'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Requested-With,'
-                                                'X-Amz-Date,X-Api-Key,X-Amz-Security-Token',
+                                                'X-Amz-Date,X-Api-Key,X-Amz-Security-Token,X-Workspace-Id',
                 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
             },
             'body': json.dumps({'error': 'Internal server error',

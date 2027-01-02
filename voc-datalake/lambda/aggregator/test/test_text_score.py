@@ -137,7 +137,7 @@ def test_text_no_n_could_hold_is_returned_unchanged(score):
     """Text that is no number a DynamoDB N could hold (non-numeric, non-finite, past N's range, or a value boto3 would
     refuse to send) keeps failing its own record, as the poison-record tests pin."""
     from aggregator import handler
-    assert handler._image_score({'sentiment_score': score}) == score
+    assert handler.image_score({'sentiment_score': score}) == score
 
 
 @pytest.mark.parametrize(('score', 'expected'), [('0.6', Decimal('0.6')), (' -0.25 ', Decimal('-0.25')),
@@ -149,6 +149,6 @@ def test_text_no_n_could_hold_is_returned_unchanged(score):
 def test_text_that_spells_a_number_an_n_can_hold_is_that_number(score, expected):
     """Every number a DynamoDB N can hold, its smallest and largest sizes included, is read as that number."""
     from aggregator import handler
-    value = handler._image_score({'sentiment_score': score})
+    value = handler.image_score({'sentiment_score': score})
     assert isinstance(value, Decimal)
     assert value == expected

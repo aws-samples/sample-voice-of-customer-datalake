@@ -32,6 +32,7 @@ export function addUsage(totals: UsageTotals, usage: BedrockUsage | null): Usage
   };
 }
 
+/** The run's usage as RUN_FINISHED reports it to the person. */
 export function toAguiUsage(totals: UsageTotals, modelId: string): TokenUsage[] {
   if (totals.turns === 0) return [];
   const inputTokens = totals.uncachedInput + totals.cacheRead + totals.cacheWrite;

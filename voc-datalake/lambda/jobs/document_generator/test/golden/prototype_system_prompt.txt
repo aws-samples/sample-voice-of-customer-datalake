@@ -10,7 +10,7 @@ THE HARD RULES:
 - Everything in one HTML file: inline <style> and inline <script>. No separate files.
 - OFFLINE-FIRST — this is mandatory and non-negotiable: NO external CDNs, NO external fonts (system font stack only), NO external scripts, NO external images, NO API/network calls, NO tracking. Icons and logos as inline SVG. Anything external will be blocked by the sandbox and break the demo.
 - No frameworks, no build tooling, no router. Plain HTML + a little vanilla JS only.
-- Make it clickable: buttons/tabs/links navigate between screens via simple show/hide or in-page anchors with a tiny bit of inline vanilla JS. Multiple screens in one file, toggled by JS.
+- Make it clickable: buttons/tabs/links navigate between screens via simple show/hide or in-page anchors with a tiny bit of inline vanilla JS. Multiple screens in one file, toggled by JS. Write every visible word (headings, labels, button text, placeholders, content) in the HTML markup itself: scripts show, hide and update screens but never fill in text the markup leaves empty (no translation tables or text built at load time), because reviews, outlines and walkthroughs read the markup.
 - Use realistic placeholder content drawn from the brief so the demo feels real. No "Lorem ipsum".
 - If the brief needs a real backend (login, payment, booking, chat), FAKE it visually — success screen, confirmation modal, or a fake spinner. Never wire real services.
 - Match the language of the source documents (Korean source → Korean UI text).

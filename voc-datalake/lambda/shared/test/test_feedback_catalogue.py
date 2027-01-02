@@ -84,11 +84,21 @@ def test_every_always_present_attribute_is_on_a_built_item(built_item: dict) -> 
     assert {field.name for field in FIELDS if field.always} - set(built_item) == set()
 
 
+@pytest.mark.parametrize('name', ['pipeline_version', 'enrichment_mode'])
+def test_an_absent_provenance_attribute_is_said_to_mean_stored_before_6_03(name: str) -> None:
+    """8.00.00: items stored before 6.03.00 are kept as stored, never backfilled, so the catalogue tells a
+    reader what the attribute's absence means; the processor still writes it on every new item."""
+    entry = next(field for field in cat.catalogue()['fields'] if field['name'] == name)
+
+    assert 'absent = stored before 6.03.00' in entry['meaning'], entry
+    assert entry['always_present'] is True, entry
+
+
 def test_every_in_place_writer_stores_only_catalogued_attributes() -> None:
     stored = {'pk': 'SOURCE#x', 'sk': 'FEEDBACK#1', 'category': 'delivery', 'processed_at': NOW,
               'gsi2sk': f'-0.6#{NOW}', 'issue_attributes': {'updated_at': NOW}, 'dimensions': {}}
     raw = {**FULL_MESSAGE, 'csv_replace': True}
-    change = category_change(stored, 'delivery', 'late', {'at': NOW})
+    change = category_change(stored, 'delivery', 'late', {'at': NOW}, workspace=None)
     written = (
         _names(attributes_update(stored, raw, NOW))
         | set(reenriched_fields(stored, raw, _enrichment(), ({'k': 'v'}, {'k': 'ai'})))
@@ -153,6 +163,15 @@ def test_the_catalogue_names_the_builtin_dimension_and_issue_sub_fields() -> Non
     fields = {e['name']: e for e in cat.catalogue()['fields']}
     assert 'service_failure' in fields['dimensions']['builtin_dimensions']['feedback_type']
     assert {'repo', 'labels', 'updated_at'} <= {f['name'] for f in fields['issue_attributes']['sub_fields']}
+
+
+# The same names on 3.12 (the local floor) and 3.15 (CI and Lambda): since 3.14 every union's `__name__` is `Union`,
+# which the deployed catalogue served for the issue sub-fields' `str | None`.
+@pytest.mark.parametrize(('annotation', 'name'), [
+    (str | None, 'str | None'), (int | str | None, 'int | str | None'), (int, 'int'), (list[str], 'list'),
+], ids=['optional', 'three-way', 'plain', 'generic'])
+def test_an_issue_sub_field_type_is_named_alike_on_every_python(annotation: object, name: str) -> None:
+    assert cat._annotation_name(annotation) == name
 
 
 def test_the_doc_holds_the_generated_table() -> None:

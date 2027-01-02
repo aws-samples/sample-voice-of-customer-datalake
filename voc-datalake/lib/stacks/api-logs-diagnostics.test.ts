@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { SYNTH_TIMEOUT_MS, synthApp } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { CORE_LAMBDA_LOG_GROUPS, queueNamesOf } from './api-logs-diagnostics';
+import { CORE_LAMBDA_LOG_GROUPS, peekedQueueNamesOf, queueNamesOf } from './api-logs-diagnostics';
 
 const Resources = z.record(z.string(), z.object({
   Type: z.string(),
@@ -46,5 +46,11 @@ describe('queueNamesOf', () => {
     expect(queueNamesOf('processing-dlq=voc-processing-dlq-1,briefing-dlq=voc-briefing-dlq-1,broken'))
       .toStrictEqual(['voc-processing-dlq-1', 'voc-briefing-dlq-1']);
     expect(queueNamesOf('')).toStrictEqual([]);
+  });
+
+  it('leaves the queues counted only out of those the logs API peeks into (8.00.00, G119)', () => {
+    expect(peekedQueueNamesOf('processing-dlq=voc-processing-dlq-1,retention-failures=voc-retention-failures-1'))
+      .toStrictEqual(['voc-processing-dlq-1']);
+    expect(peekedQueueNamesOf('')).toStrictEqual([]);
   });
 });

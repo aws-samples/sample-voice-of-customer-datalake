@@ -25,29 +25,33 @@ from __future__ import annotations
 import html as html_lib
 import json
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import quote, urlparse
 
 import requests
 from botocore.exceptions import ClientError
 
-from shared import design_logo, design_logo_render, design_svg, github_design
-from shared.company_context import DESIGN_SYSTEM_PK, MAX_SUMMARY_CHARS, REFERENCE_SK_PREFIX
+from shared import design_logo, design_logo_render, design_svg, github_design, usage_meter
+from shared.company_context import MAX_SUMMARY_CHARS, get_reference, reference_key
 from shared.component_overlay import overlay_components
 from shared.css_component_rules import components_from_css
 from shared.css_theme_modes import modes_markdown, theme_modes
 from shared.css_tokens import custom_properties, tokens_from_css, tokens_from_properties
-from shared.design_assets import DESIGN_PREFIX as UPLOAD_PREFIX
+from shared.design_assets import design_prefix
 from shared.design_components import MAX_VARIANTS, clean_components
 from shared.extracted_design import clean_extracted_design, combine
 from shared.github_rest import GITHUB_API
 from shared.image_limits import MAX_IMAGE_BYTES
+from shared.ingest_tables import table_view
 from shared.logging import logger
+from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import neutralise_tags
+from shared.tables import get_workspaces_table
 from shared.tailwind_components import Theme, components_from_source
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope, WorkspaceStatusCheck, event_scope
 
 FIGMA_API = 'https://api.figma.com/v1'
 HTTP_TIMEOUT = (4, 8)  # (connect, read) seconds — the worker shares one invocation
@@ -147,6 +151,9 @@ class ProcessDeps:
     #: deployment: the SVG is not read and the guidelines get the "upload a PNG export" note; a raster logo is
     #: previewed as before (≤ 2 MB).
     start_logo_render: Callable[[dict], bool] | None = None
+    #: The reference's scope (None: the deployment's): its row, its upload and the copies made when it is read are
+    #: that scope's (a workspace's under ``ws/{ws}/``). Required, keyword-only: a worker that names no scope fails.
+    workspace: WorkspaceScope | None = field(kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -422,18 +429,43 @@ def upload_spec(kind: str, content_type: object, size_bytes: object) -> tuple[st
     return ext, size_bytes
 
 
-def upload_key(ref_id: str, ext: str) -> str:
-    return f'{UPLOAD_PREFIX}{ref_id}.{ext}'
+def upload_key(ref_id: str, ext: str, *, workspace: WorkspaceScope | None) -> str:
+    """An upload's key (a reference's file, or the company logo) in its scope (the workspace's under ``ws/{ws}/``)."""
+    return f'{design_prefix(workspace)}{ref_id}.{ext}'
+
+
+#: The S3 error codes of an object that is not there (a HEAD answers '404'; a GET 'NoSuchKey').
+_MISSING_OBJECT_CODES: Final = ('NoSuchKey', '404', 'NotFound')
+#: An upload's refresh (its upload-complete call) when the file is not in the bucket: recorded on the reference and
+#: answered as a 409 ``not_uploaded`` by the settings API, nothing started.
+UPLOAD_NOT_ARRIVED: Final = 'The file did not arrive; add the reference again'
+UPLOAD_NOT_ARRIVED_CODE: Final = 'not_uploaded'
+
+
+def upload_landed(s3: Any, bucket: str, item: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
+    """Whether an upload reference's file is in ``bucket`` under ``workspace``'s design prefix (one HEAD, which the
+    role's GetObject on that prefix allows; its bucket listing makes a missing key a 404). A key outside the prefix,
+    or none, never landed; any other S3 error propagates."""
+    key = item.get('s3_key')
+    if not bucket or not isinstance(key, str) or not key.startswith(design_prefix(workspace)):
+        return False
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+    except ClientError as exc:
+        if exc.response.get('Error', {}).get('Code') in _MISSING_OBJECT_CODES:
+            return False
+        raise
+    return True
 
 
 def _read_upload(deps: ProcessDeps, item: dict) -> tuple[bytes, str]:
     key, kind = item.get('s3_key'), item.get('kind')
-    if not isinstance(key, str) or not key.startswith(UPLOAD_PREFIX):
+    if not isinstance(key, str) or not key.startswith(design_prefix(deps.workspace)):
         raise ReferenceFetchError('This reference has no uploaded file')
     try:
         obj = deps.s3.get_object(Bucket=deps.bucket, Key=key)
     except ClientError as exc:
-        if exc.response.get('Error', {}).get('Code') in ('NoSuchKey', '404', 'NotFound'):
+        if exc.response.get('Error', {}).get('Code') in _MISSING_OBJECT_CODES:
             raise ReferenceFetchError('The file has not been uploaded yet') from exc
         raise
     content_type = str(obj.get('ContentType')).split(';')[0].strip().lower()
@@ -632,13 +664,116 @@ def process_reference(table: Any, item: dict, deps: ProcessDeps) -> dict:
         handoff = extraction.svg_logo or raster
     except ReferenceFetchError as exc:
         outcome = error_outcome(str(exc), now_iso())
+    except NoModelAvailable as exc:  # (G178: the model check refused the image read before any model call)
+        outcome = error_outcome(exc.message, now_iso())
     except Exception as exc:  # noqa: BLE001 - every failure is recorded, never a 500
         logger.warning(f'Design reference processing failed: {type(exc).__name__}')
         outcome = error_outcome('The reference could not be processed; try Refresh again later', now_iso())
-    record_outcome(table, ref_id, outcome, str(outcome['fetched_at']))
+    record_outcome(table, ref_id, outcome, str(outcome['fetched_at']), workspace=deps.workspace)
     if handoff is not None:
         outcome = _start_logo_render(table, ref_id, outcome, handoff, deps)
     return outcome
+
+
+#: The reference kinds whose read uses the design-tool tokens (``figma_digest``'s and the GitHub reads'
+#: ``deps.secrets``); every other kind reads none.
+TOKEN_KINDS: Final = frozenset({'figma', 'github'})
+
+
+class DepsUnavailable(RuntimeError):
+    """A collaborator a reference's read needs cannot be had now (a workspace's design-tool tokens unreadable): the
+    reference records the message as an error to try again (``process_reference_event``)."""
+
+
+def attributed_event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
+    """The scope a design worker's event names (``shared/ws_repo.py`` ``event_scope``: None for the deployment,
+    ``ValueError`` for a field that names no workspace), with the worker's Bedrock calls and log lines counted to it
+    (shared/usage_meter.py): UNATTRIBUTED first, so a refused event is counted to no one, never a guessed scope."""
+    usage_meter.attribute(usage_meter.UNATTRIBUTED)
+    workspace = event_scope(event)
+    usage_meter.attribute(None if workspace is None else workspace.ws)
+    return workspace
+
+
+#: This warm container's status check of a workspace (shared/ws_repo.py ``WorkspaceStatusCheck``: its own cache).
+_STATUS: list[WorkspaceStatusCheck] = []
+
+
+def workspace_status_check() -> WorkspaceStatusCheck | None:
+    """A design worker's status check on voc-workspaces (shared/tables.py ``get_workspaces_table``,
+    ``WORKSPACES_TABLE``), one per container; None without the table, so a workspace's event is skipped
+    (``workspace_may_be_written``), never written unchecked."""
+    if not _STATUS:
+        table = get_workspaces_table()
+        if table is None:
+            return None
+        _STATUS.append(WorkspaceStatusCheck(table))
+    return _STATUS[0]
+
+
+def workspace_may_be_written(workspace: WorkspaceScope | None,
+                             workspace_active: Callable[[WorkspaceScope], bool] | None) -> bool:
+    """Whether a design worker may write in ``workspace`` (the deployment always; a workspace only while it is active,
+    as every writer of a workspace's data, and never without a status check: fail closed). A failed status read
+    raises, so the invocation fails and is not run under a guessed status."""
+    if workspace is None:
+        return True
+    if workspace_active is None:
+        logger.warning('Design worker skipped: no workspace status check')
+        return False
+    return workspace_active(workspace)
+
+
+#: The job type of a reference read's end notice (shared/job_notices.py, 8.00.00; the SPA's design system section).
+DESIGN_REFERENCE_JOB_TYPE: Final = 'design_reference'
+#: The worker event's field naming who started the read (the settings API's verified caller).
+STARTED_BY_FIELD: Final = 'started_by'
+
+
+def notify_reference_read(event: Mapping[str, Any], ref_id: object, status: object) -> None:
+    """Tell whoever started the read that it ended, on their jobs channel (``{type: 'job', job_id: <ref id>,
+    job_type: 'design_reference', status}``): the page re-reads the references at once instead of on its next poll.
+    Best effort: never raises, and a no-op without a starter or the Event API (shared/realtime.py)."""
+    from shared import job_notices  # at first use: only a read that ended tells anyone
+
+    job_notices.notify(event.get(STARTED_BY_FIELD), ref_id, status, job_type=DESIGN_REFERENCE_JOB_TYPE)
+
+
+def process_reference_event(table: Any, event: Mapping[str, Any],
+                            make_deps: Callable[[WorkspaceScope | None, object], ProcessDeps], *,
+                            workspace_active: Callable[[WorkspaceScope], bool] | None = None) -> dict:
+    """The settings worker's refresh event: process the reference it names, in the scope it names (``workspace_id``,
+    written by the settings API from the request's resolved membership; none: the deployment's) → ``{status}``.
+
+    A reference that is not in that scope (another's id, a deleted workspace's), archived, or an event whose
+    workspace field names no workspace is skipped, never processed under a guessed scope."""
+    try:
+        workspace = attributed_event_scope(event)
+    except ValueError:
+        logger.warning('Design reference refresh skipped (the event names no valid workspace)')
+        return {'status': 'skipped'}
+    if not workspace_may_be_written(workspace, workspace_active):
+        logger.info('Design reference refresh skipped (the workspace is not active)')
+        return {'status': 'skipped'}
+    ref_id = event.get('ref_id')
+    item = get_reference(table, ref_id, workspace=workspace) if isinstance(ref_id, str) else None
+    if not item or item.get('status') == 'archived':
+        logger.info('Design reference refresh skipped (missing or archived)')
+        return {'status': 'skipped'}
+    try:
+        # The reference's kind is known now: only a kind that uses the design-tool tokens needs them read (7.341.00).
+        deps = make_deps(workspace, item.get('kind'))
+    except DepsUnavailable as exc:
+        # Recorded as an error to try again, never read as a collaborator that is not there (no tokens).
+        now = now_iso()
+        record_outcome(table, str(ref_id), error_outcome(str(exc), now), now, workspace=workspace)
+        logger.warning('Design reference refresh not started: a collaborator is unavailable')
+        notify_reference_read(event, ref_id, 'error')
+        return {'status': 'error'}
+    outcome = process_reference(table, item, deps)
+    logger.info('Design reference processed', extra={'kind': item.get('kind'), 'status': outcome['status']})
+    notify_reference_read(event, ref_id, outcome['status'])
+    return {'status': outcome['status']}
 
 
 def _with_preview(design: dict | None, item: dict, ref_id: str,
@@ -646,8 +781,10 @@ def _with_preview(design: dict | None, item: dict, ref_id: str,
     """``design`` with its logo preview stored, plus a GitHub raw raster logo over the 1 MB cap to hand to the
     browser (only when there is one to hand to: ``design_logo_render.github_raster_preview``)."""
     if item.get('kind') != 'github' or deps.start_logo_render is None:
-        return design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch), None
-    design, raster = design_logo_render.github_raster_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch)
+        return design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch,
+                                         workspace=deps.workspace), None
+    design, raster = design_logo_render.github_raster_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch,
+                                                              workspace=deps.workspace)
     return design, raster if raster and raster.source_url.startswith(f'{GITHUB_RAW}/') else None
 
 
@@ -656,14 +793,15 @@ def _start_logo_render(table: Any, ref_id: str, outcome: dict,
     """Ask the browser to draw the logo; when that cannot start, record the "upload a PNG" note instead."""
     fetched_at = str(outcome['fetched_at'])
     start = deps.start_logo_render
-    if start is not None and start(design_logo_render.render_event(ref_id, logo, fetched_at)):
+    if start is not None and start(design_logo_render.render_event(ref_id, logo, fetched_at,
+                                                                   workspace=deps.workspace)):
         return outcome
     design = dict(outcome['extracted_design'])
     note = (svg_logo_note(logo.path) if isinstance(logo, design_logo_render.SvgLogo)
             else design_logo_render.render_failed_note(logo))
     design['guidelines_md'] = design_logo_render.with_note(design.get('guidelines_md'), note)
     noted = {**outcome, 'extracted_design': design}
-    record_outcome(table, ref_id, noted, fetched_at)
+    record_outcome(table, ref_id, noted, fetched_at, workspace=deps.workspace)
     return noted
 
 
@@ -677,8 +815,9 @@ def error_outcome(reason: str, now: str) -> dict:
     return {'status': 'error', 'error': reason[:300], 'fetched_at': now}
 
 
-def record_outcome(table: Any, ref_id: str, outcome: dict, now: str) -> None:
-    """Write a processing outcome unless the reference was archived meanwhile.
+def record_outcome(table: Any, ref_id: str, outcome: dict, now: str, *, workspace: WorkspaceScope | None) -> None:
+    """Write a processing outcome on the reference's row in ``workspace``'s design system (the deployment's for
+    None, through the workspace's view of the table otherwise) unless the reference was archived meanwhile.
 
     A success clears any earlier ``error``; a failure keeps the previous summary
     on the row (status 'error' already keeps it out of prompts) so a transient
@@ -701,8 +840,8 @@ def record_outcome(table: Any, ref_id: str, outcome: dict, now: str) -> None:
         sets.append(f'#{attr} = :{attr}')
     expression = 'SET ' + ', '.join(sets) + (' REMOVE ' + ', '.join(removes) if removes else '')
     try:
-        table.update_item(
-            Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'{REFERENCE_SK_PREFIX}{ref_id}'},
+        table_view(workspace, table).update_item(
+            reference_key(ref_id, workspace=workspace),
             UpdateExpression=expression,
             ConditionExpression='attribute_exists(pk) AND #st <> :archived',
             ExpressionAttributeNames=names,

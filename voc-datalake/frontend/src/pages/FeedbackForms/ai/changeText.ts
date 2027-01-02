@@ -10,6 +10,7 @@ import { languageNames } from '../../../i18n/languages'
 import type { FormV2, I18nText, Question, Rule } from '../model/formsV2'
 import { isFormLanguage } from '../model/formsV2'
 import { textIn } from '../model/i18nText'
+import { headlineShown } from '../model/recall'
 import { ruleSentence } from '../logic/ruleSentence'
 import { textsToTranslate } from '../model/translatable'
 import type { FieldChange, FormChange } from '../model/formDiff'
@@ -33,8 +34,8 @@ export function numberOf(change: FormChange, before: FormV2, after: FormV2): num
 export function headlineOf(t: TFunction<'feedbackForms'>, change: FormChange, before: FormV2, after: FormV2): string {
   const form = changeSource(change, before, after)
   switch (change.area) {
-    case 'question': return textIn(questionOf(change, before, after)?.headline, form.language)
-    case 'ending': return textIn(form.endings.find((e) => e.id === change.id)?.title, form.language)
+    case 'question': return headlineShown(questionOf(change, before, after)?.headline, form.language)
+    case 'ending': return headlineShown(form.endings.find((e) => e.id === change.id)?.title, form.language)
     case 'hidden': return t('ai.diff.hidden', { id: change.id })
     case 'welcome': return t('ai.diff.welcome')
     case 'language': {
@@ -54,7 +55,7 @@ export function applyLabel(t: TFunction<'feedbackForms'>, change: FormChange, be
   const what = (() => {
     switch (change.area) {
       case 'question': return t('ai.diff.what.question', { number: numberOf(change, before, after) ?? '' })
-      case 'ending': return t('ai.diff.what.ending', { title: textIn(form.endings.find((e) => e.id === change.id)?.title, form.language) })
+      case 'ending': return t('ai.diff.what.ending', { title: headlineShown(form.endings.find((e) => e.id === change.id)?.title, form.language) })
       case 'hidden': return t('ai.diff.what.hidden', { id: change.id })
       case 'language': return t('ai.diff.what.language', { language: isFormLanguage(change.id) ? languageNames[change.id] : change.id })
       case 'welcome': return t('ai.diff.what.welcome')
@@ -73,7 +74,7 @@ const changedOptionLabels = (value: unknown, form: FormV2): string | null => {
   return labels.join(' · ')
 }
 
-/** The fields that are lists of labelled entries: a choice's options, a matrix's rows and columns. */
+/** The fields that are lists of labelled entries: a choice's options, a matrix's rows and columns (7.61.00). */
 const LABELLED_LISTS: ReadonlySet<string> = new Set(['options', 'rows', 'columns'])
 
 const yesNo = (t: TFunction<'feedbackForms'>, value: boolean): string => (value ? t('ai.diff.values.yes') : t('ai.diff.values.no'))

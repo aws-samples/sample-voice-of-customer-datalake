@@ -103,23 +103,27 @@ interface FeedbackDetailContentProps {
   readonly variant: FeedbackDetailVariant
   /** The page's Back control: above the card, or as the not-found state's one action. */
   readonly back?: ReactNode
+  /** The form whose own pages opened the review (`?form=`, 8.00.00 G215): the API reads its micro-feedback by id
+   *  only then. */
+  readonly form?: string
 }
 
-export default function FeedbackDetailContent({ id, variant, back }: FeedbackDetailContentProps) {
+export default function FeedbackDetailContent({ id, variant, back, form }: FeedbackDetailContentProps) {
   const { config } = useConfigStore()
   const openRoute = useRouteNavigate()
   const [showSimilar, setShowSimilar] = useState(false)
   const enabled = !!config.apiEndpoint && id !== ''
 
   const { data: feedback, isLoading } = useQuery({
-    queryKey: metricsKeys.feedback(id),
-    queryFn: () => api.getFeedbackById(id),
+    // (the plain key without a form, shared with every other read of the review by id)
+    queryKey: form === undefined ? metricsKeys.feedback(id) : metricsKeys.feedback(id, form),
+    queryFn: () => api.getFeedbackById(id, form),
     enabled,
     retry: retryOnceUnlessNotFound,
   })
   const similar = useQuery({
-    queryKey: ['feedback-similar', id],
-    queryFn: () => api.getSimilarFeedback(id, 8),
+    queryKey: ['feedback-similar', id, ...(form === undefined ? [] : [form])],
+    queryFn: () => api.getSimilarFeedback(id, 8, form),
     enabled: enabled && showSimilar,
   })
 

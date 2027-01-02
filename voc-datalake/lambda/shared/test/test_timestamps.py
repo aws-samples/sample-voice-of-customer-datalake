@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from shared import timestamps
+from shared.test.clock import held_now
 from shared.timestamps import ISO_DAY_RE, now_iso, parse_iso
 
 
@@ -16,10 +17,10 @@ def test_formats_a_given_moment_as_written():
 
 
 def test_defaults_to_one_utc_reading_of_now():
-    before = datetime.now(UTC)
-    parsed = datetime.fromisoformat(now_iso())
-    assert parsed.utcoffset() == timedelta(0)
-    assert timedelta(0) <= parsed - before < timedelta(seconds=5)
+    with held_now() as now:
+        written = now_iso()
+    assert datetime.fromisoformat(written).utcoffset() == timedelta(0)
+    assert written == now.isoformat()
 
 
 def test_reads_the_clock_in_utc_once():

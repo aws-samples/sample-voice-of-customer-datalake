@@ -13,6 +13,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.test.project_tables_fixtures import feedback_table_beside, negative_webscraper_reviews
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # What a document built from nothing records: every key present, each empty.
 EMPTY_DERIVATION = {
@@ -173,9 +176,10 @@ class TestProductContextFlag:
         fake = MagicMock()
         fake.build_product_context_block.return_value = '### Structured product context\n**Product**: Acme'
         with patch.dict(sys.modules, {'api.product_context': fake}):
-            block, included = _product_context('proj_1')
+            block, included = _product_context('proj_1', workspace=None)
 
         assert included is True
+        fake.build_product_context_block.assert_called_once_with('proj_1', workspace=None)
         assert block == '### Structured product context\n**Product**: Acme'
 
     def test_the_empty_placeholder_reports_not_included(self):
@@ -184,7 +188,7 @@ class TestProductContextFlag:
         fake = MagicMock()
         fake.build_product_context_block.return_value = '(No product context provided.)'
         with patch.dict(sys.modules, {'api.product_context': fake}):
-            _, included = _product_context('proj_1')
+            _, included = _product_context('proj_1', workspace=None)
 
         assert included is False
 
@@ -194,7 +198,7 @@ class TestProductContextFlag:
         fake = MagicMock()
         fake.build_product_context_block.side_effect = RuntimeError('table gone')
         with patch.dict(sys.modules, {'api.product_context': fake}):
-            block, included = _product_context('proj_1')
+            block, included = _product_context('proj_1', workspace=None)
 
         assert block == '(No product context provided.)'
         assert included is False
@@ -228,7 +232,7 @@ class TestPrototypeProvenance:
     def _latest(self, prd, prfaq):
         """Stand in for the per-prefix "newest document" lookup, whose real
         DynamoDB key condition a MagicMock table cannot distinguish."""
-        return lambda _table, _project_id, prefix: prd if prefix == 'PRD#' else prfaq
+        return lambda _table, _project_id, prefix, **_scope: prd if prefix == 'PRD#' else prfaq
 
     @pytest.mark.usefixtures("mock_dynamodb", "mock_jobs_table", "mock_converse", "mock_s3")
     def test_records_both_source_documents_with_distinct_roles(
@@ -333,7 +337,7 @@ class TestStepFunctionsPath:
 
         _assemble_and_save(
             sample_job_event['project_id'], sample_job_event['job_id'],
-            'prd', 'Test PRD', 'Improve onboarding', 3,
+            'prd', 'Test PRD', 'Improve onboarding', 3, workspace=None,
         )
 
         assert _saved_item(mock_dynamodb)['derivation'] == EMPTY_DERIVATION

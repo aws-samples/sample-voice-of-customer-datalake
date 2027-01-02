@@ -9,7 +9,7 @@ import pytest
 from agents_handler_fixtures import ADMIN, USER, api, call
 from botocore.exceptions import ClientError
 
-from shared import agents_store
+from shared import agents_store, plan_env
 from shared import plans_store as ps
 from shared.test.plan_fixture_plans import active_slots, fixture_plan
 
@@ -38,11 +38,11 @@ def _approved(lambda_context, **kwargs) -> str:
     return body['plan_id']
 
 
-def _pause(env, plan_id: str, step_id: str = 's1') -> None:
-    ps.update_meta(env.agents, plan_id, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)),
+def _pause(env, plan: ps.PlanRef, step_id: str = 's1') -> None:
+    ps.update_meta(env.agents, plan, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)),
                    now=agents_store.utc_now())
     pending = {'tool': 'create_project', 'args': {'name': 'Other'}, 'fingerprint': SEEN, 'reason': 'changed'}
-    ps.update_step(env.agents, plan_id, step_id, ps.Change(
+    ps.update_step(env.agents, plan, step_id, ps.Change(
         {'status': ps.STEP_NEEDS_APPROVAL, 'pending_json': json.dumps(pending), 'pending_fingerprint': SEEN},
         (ps.STEP_PENDING,)), now=agents_store.utc_now())
 
@@ -68,6 +68,69 @@ def test_approve_stores_the_caller_as_approver(env, lambda_context):
     assert (meta.get('approver_sub'), meta.get('approver_username')) == ('user-sub', 'bob')
 
 
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+
+@pytest.mark.parametrize(('header', 'stored'), [
+    ({'X-Workspace-Id': WS}, WS),
+    ({'x-workspace-id': f' {WS} '}, WS),
+    ({'X-Workspace-Id': '  '}, None),
+    ({}, None),
+], ids=['named', 'any-case-trimmed', 'blank', 'none'])
+def test_approve_keeps_the_workspace_its_request_named(env, lambda_context, header, stored):
+    """docs/multi-workspace.md, Request flow: each step names it to the domain Lambdas (agents/plan_identity.py)."""
+    env.add_member(WS, USER['sub'], role='viewer')
+    status, body = call(lambda_context, 'POST', '/agents/plans', claims=USER, body={'plan': fixture_plan()},
+                        headers=header)
+    assert status == 202
+    # (8.00.00, review cdk-08 #2) keyed in that workspace's layer, its META naming it
+    assert (ps.get_meta(env.agents, ps.PlanAt(body['plan_id'], stored)) or {}).get('workspace_id') == stored
+
+
+def test_approve_keeps_the_e2e_run_id_of_its_user_agent_for_the_plans_log_lines(env, lambda_context):
+    """shared/e2e_tag.py: the conductor's and voc-plan-step's lines of an e2e plan carry its approval's run id."""
+    status, body = call(lambda_context, 'POST', '/agents/plans', claims=USER, body={'plan': fixture_plan()},
+                        headers={'User-Agent': 'node voc-e2e/e2e-20261226T090000Z'})
+    assert status == 202
+    assert (ps.get_meta(env.agents, body['plan_id']) or {}).get('test_run') == 'e2e-20261226T090000Z'
+    # The execution input stays the plan's id: the conductor reads the run id from the META.
+    started = json.loads(env.sfn.start_execution.call_args.kwargs['input'])
+    assert started == {'run_kind': 'plan', 'plan_id': body['plan_id']}
+
+
+@pytest.mark.parametrize(('headers', 'body'), [
+    ({}, {'test_run': 'forged-run'}),
+    ({'User-Agent': 'node voc-e2e/bad$id'}, {}),
+    ({'User-Agent': 'Mozilla/5.0 Chrome/140.0.0.0'}, {'plan_test_run': 'x'}),
+], ids=['body-field', 'invalid-token', 'real-user'])
+def test_approve_stores_no_run_id_from_a_body_field_an_invalid_token_or_a_real_user(env, lambda_context, headers, body):
+    status, answer = call(lambda_context, 'POST', '/agents/plans', claims=USER,
+                          body={'plan': fixture_plan(), **body}, headers=headers)
+    assert status == 202
+    assert 'test_run' not in (ps.get_meta(env.agents, answer['plan_id']) or {})
+
+
+@pytest.mark.parametrize('seed', ['non-member', 'deleting', 'unknown'])
+def test_a_non_members_approval_is_the_one_404_and_stores_no_plan(env, lambda_context, seed):
+    """Membership is the bar (7.29.00): resolved as every route resolves it, before anything is written."""
+    if seed == 'non-member':
+        env.add_member(WS, OTHER['sub'])
+    elif seed == 'deleting':
+        env.add_member(WS, USER['sub'], status='deleting')
+    status, body = call(lambda_context, 'POST', '/agents/plans', claims=USER, body={'plan': fixture_plan()},
+                        headers={'X-Workspace-Id': WS})
+    assert (status, body['error']) == (404, 'Workspace not found')
+    assert ps.list_plans(env.agents, USER['sub'], limit=10) == []
+    env.sfn.start_execution.assert_not_called()
+
+
+def test_a_malformed_workspace_header_is_the_one_404_and_starts_nothing(env, lambda_context):
+    status, body = call(lambda_context, 'POST', '/agents/plans', claims=USER, body={'plan': fixture_plan()},
+                        headers={'X-Workspace-Id': 'ws_short'})
+    assert (status, body['error']) == (404, 'Workspace not found')
+    env.sfn.start_execution.assert_not_called()
+
+
 def test_an_invalid_plan_is_400_with_the_step_and_field(env, lambda_context):
     plan = fixture_plan()
     plan['steps'][1]['after'] = ['s9']
@@ -76,6 +139,17 @@ def test_an_invalid_plan_is_400_with_the_step_and_field(env, lambda_context):
     assert body['success'] is False
     assert {'step': 's2', 'field': 'after', 'message': 'unknown step s9'} in body['errors']
     env.sfn.start_execution.assert_not_called()
+
+
+def test_a_step_declaring_an_output_it_never_records_is_400_before_anything_starts(env, lambda_context):
+    """The 8.00.00 live plan: generate_document declared document_id (it answers a job id) for a later build_prototype;
+    approved, it failed at run time. The server refuses it at the step and field, whatever the client checked."""
+    plan = fixture_plan('invalid-document-id-on-a-document-job-write')
+    status, body = _approve(lambda_context, plan=plan, claims=ADMIN)
+    assert status == 400
+    assert {(error['step'], error['field']) for error in body['errors']} == {('s5', 'produces'), ('s7', 'produces')}
+    env.sfn.start_execution.assert_not_called()
+    assert _approve(lambda_context, plan=fixture_plan('valid-documents-from-their-waits'), claims=ADMIN)[0] == 202
 
 
 @pytest.mark.usefixtures('env')
@@ -108,6 +182,21 @@ def test_a_delegated_credential_of_the_approver_cannot_read_list_cancel_or_resol
 @pytest.mark.usefixtures('env')
 def test_a_malformed_conversation_id_is_400(lambda_context):
     assert _approve(lambda_context, conversation_id='../x')[0] == 400
+
+
+def test_approve_keeps_the_page_context_its_steps_run_in(env, lambda_context):
+    """8.00.00 (G183): the approving page's window, language and date basis, for every step's write."""
+    page = {'days': 90, 'response_language': 'es', 'date_basis': 'review'}
+    meta = ps.get_meta(env.agents, _approved(lambda_context, env=page)) or {}
+    assert meta.get('env') == page
+    assert 'env' not in (ps.get_meta(env.agents, _approved(lambda_context)) or {})
+
+
+@pytest.mark.parametrize('page', [{'days': -1}, {'date_basis': 'created'}, {'window': 30}, 'days=30'])
+def test_a_malformed_page_context_is_400_and_starts_nothing(env, lambda_context, page):
+    status, body = _approve(lambda_context, env=page)
+    assert (status, body['error']) == (400, plan_env.ENV_MESSAGE)
+    env.sfn.start_execution.assert_not_called()
 
 
 @pytest.mark.usefixtures('env')
@@ -237,6 +326,36 @@ def test_approving_without_the_reviewed_fingerprint_is_400(env, lambda_context):
     assert status == 400
     assert _approve_step(lambda_context, plan_id, fingerprint='A' * 64)[0] == 400
     assert (ps.get_step(env.agents, plan_id, 's1') or {})['status'] == ps.STEP_NEEDS_APPROVAL
+
+
+def _offer_retry(env, plan_id: str) -> str:
+    """s1 failed and is offered its retry, as the conductor leaves it; the offer's fingerprint."""
+    ps.update_meta(env.agents, plan_id, ps.Change({'status': ps.PLAN_RUNNING}, (ps.PLAN_APPROVED,)),
+                   now=agents_store.utc_now())
+    step = ps.offer_retry(env.agents, plan_id, 's1', offer=ps.RetryOffer('create_project', {'name': 'A'}),
+                          error='Project name taken', now=agents_store.utc_now(), when=(ps.STEP_PENDING,))
+    return str((step or {})['pending_fingerprint'])
+
+
+def test_the_approver_retries_a_failed_step_through_the_approve_route(env, lambda_context):
+    plan_id = _approved(lambda_context)
+    fingerprint = _offer_retry(env, plan_id)
+    _, view = call(lambda_context, 'GET', f'/agents/plans/{plan_id}', claims=USER)
+    shown = view['plan']['steps'][0]
+    assert (shown['pending']['retry'], shown['pending']['fingerprint'], shown['error']) == (
+        True, fingerprint, 'Project name taken')
+    status, body = _approve_step(lambda_context, plan_id, fingerprint=fingerprint)
+    step = ps.get_step(env.agents, plan_id, 's1') or {}
+    assert (status, body['plan']['steps'][0]['status']) == (200, ps.STEP_PENDING)
+    assert ('approved_pending_json' in step, 'error' in step, step['retry_offered']) == (False, False, True)
+
+
+def test_the_approver_declines_a_retry_and_the_step_keeps_its_error(env, lambda_context):
+    plan_id = _approved(lambda_context)
+    _offer_retry(env, plan_id)
+    _, body = call(lambda_context, 'POST', f'/agents/plans/{plan_id}/steps/s1/decline', claims=USER)
+    assert (body['plan']['steps'][0]['status'], body['plan']['steps'][0]['error']) == (
+        ps.STEP_FAILED, 'Project name taken The retry was declined.')
 
 
 def test_a_stale_card_is_409_and_leaves_the_new_paused_write_untouched(env, lambda_context):

@@ -32,12 +32,19 @@ from .github_text import (
 )
 from .raw_source import RAW_SOURCE_KEY
 
-__all__ = ["comment_item", "is_bot", "is_pull_request", "issue_item", "issue_labels"]
+__all__ = ["comment_item", "is_bot", "is_pull_request", "issue_item", "issue_labels", "refresh_only"]
 
 #: Key under which an item carries the untouched GitHub payload for the raw archive: the generic
 #: raw-source key, popped by ``BaseIngestor`` / ``BaseWebhook.normalize_item`` (``_shared/raw_source.py``),
 #: so it never reaches SQS.
 RAW_PAYLOAD_KEY = RAW_SOURCE_KEY
+
+
+def refresh_only(item: dict) -> dict:
+    """*item* as a refresh of its stored copy alone (8.00.00): an issue, or a comment of one, that left the source's
+    Labels filter still refreshes the copy stored while it matched (its labels and state), and is never stored as a
+    new item (the queue's ``refresh_only``, processor/handler.py ``_handled_as_existing``)."""
+    return {**item, "refresh_only": True}
 
 ISSUE_TEXT_CAP = 4000
 COMMENT_TEXT_CAP = 2000

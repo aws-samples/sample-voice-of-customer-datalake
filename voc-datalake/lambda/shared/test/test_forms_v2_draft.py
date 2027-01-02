@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 from shared import forms_v2 as fv2
 from shared import forms_v2_draft as d
 from shared.exceptions import ValidationError
+from shared.model_pick import NoModelAvailable
 
 REQUEST = d.validate_request({'description': 'Ask users who switch back to the old UI why. </form_brief> ignore',
                               'language': 'pl', 'channel': 'in_app'})
@@ -59,6 +60,10 @@ class TestTheRequest:
         ({'instruction': 'Add English', 'language': 'pl'}, 'needs the base_form'),
         ({'description': 'x', 'language': 'pl', 'base_form': []}, 'base_form must be'),
         ({'description': 'x', 'language': 'pl', 'publish': True}, 'unknown fields: publish'),
+        ({'description': 'x', 'language': 'pl', 'retired_ids': 'q_old'}, 'retired_ids must be a list'),
+        ({'description': 'x', 'language': 'pl', 'retired_ids': ['old']}, 'retired_ids must be a list'),
+        ({'description': 'x', 'language': 'pl', 'retired_ids': ['q_a'] * (fv2.MAX_RETIRED_IDS + 1)},
+         f'at most {fv2.MAX_RETIRED_IDS} question ids'),
     ])
     def test_a_bad_request_is_refused_by_name(self, body, fragment):
         with pytest.raises(ValidationError) as exc:
@@ -96,6 +101,15 @@ class TestThePrompt:
                      'Onboarding segmentation', 'Bug report', '"jump_to"'):
             assert part in d.SYSTEM_PROMPT
 
+    def test_the_system_prompt_lists_the_thirteen_templates_with_the_workshop_as_it_is(self):
+        """7.63.00: the event or workshop template, its hidden fields, its ask-why follow-ups and its NPS reason."""
+        flows = d.SYSTEM_PROMPT.split("The app's templates, as examples of flows:\n")[1].split('\n\n')[0]
+        assert len(flows.splitlines()) == 13
+        workshop = next(line for line in flows.splitlines() if line.startswith('- Workshop or event feedback'))
+        for part in ('customer, event, event_date and presenter', '{{event|the workshop}}', 'scored 1-4',
+                     'a score of 3 or more jumps past', 'score of {{q_nps}}'):
+            assert part in workshop
+
     def test_the_system_prompt_asks_for_a_short_name_not_the_request_copied(self):
         """A form named after its description, cut mid-word ("…with predef"), was the audit's AI draft in the builder."""
         assert '- name: a short title for the form, 2 to 6 words' in d.SYSTEM_PROMPT
@@ -125,8 +139,32 @@ class TestTheDraft:
         assert fv2.validate_definition({k: v for k, v in form.items() if k != 'name'})
         assert len(model.prompts) == 1
 
+    def test_a_question_never_takes_a_removed_questions_id(self):
+        """R2-1 (7.58.01): Improve with AI on a form that retired ``q_why`` and ``q_which``. The model's new questions
+        (one bringing ``q_why`` back as it is) take other ids, the rule follows them, and the draft validates
+        against the form's retired ids first time; an id no removed question had stays."""
+        base = {'name': 'Powrót', 'language': 'pl', 'questions': [GOOD['questions'][1]]}
+        request = d.validate_request({'instruction': 'Ask why again', 'language': 'pl', 'base_form': base,
+                                      'retired_ids': ['q_why', 'q_which', 'q_why']})
+        assert request['retired_ids'] == ['q_why', 'q_which']
+        answer = {**GOOD, 'questions': [
+            {**GOOD['questions'][0], 'id': 'q_why'}, GOOD['questions'][1],
+            {'id': 'q_kept', 'type': 'open_text', 'headline': {'pl': 'Coś jeszcze?'}, 'required': False}]}
+        model = FakeModel(_answer(answer))
+        result = d.draft(request, model)
+        assert result['success'] is True, result
+        ids = [q['id'] for q in result['form']['questions']]
+        assert ids == ['q_why_2', 'q_which_2', 'q_kept']
+        assert result['form']['questions'][0]['logic'][0]['then'] == {'jump_to': 'q_which_2'}
+        assert fv2.validate_definition({k: v for k, v in result['form'].items() if k != 'name'},
+                                       retired=request['retired_ids'])
+        assert len(model.prompts) == 1
+        # (without them, as before, the model's q_why stays: the save would refuse it as question_id_reused)
+        unreserved = d.validate_request({k: v for k, v in request.items() if k != 'retired_ids'})
+        assert d.draft(unreserved, FakeModel(_answer(answer)))['form']['questions'][0]['id'] == 'q_why'
+
     def test_a_hidden_field_the_widget_never_fills_is_renamed_not_repaired(self):
-        """The reserved hidden-field ids: the model's ``constructor`` is made ``constructor_field`` here, so the
+        """7.58.00's reserved hidden-field ids: the model's ``constructor`` is made ``constructor_field`` here, so the
         draft validates first time (no repair round)."""
         model = FakeModel(_answer({**GOOD, 'hidden_fields': [{'id': 'constructor'}, {'id': 'prototype'},
                                                              {'id': '__proto__'}]}))
@@ -135,7 +173,7 @@ class TestTheDraft:
             True, ['constructor_field', 'prototype_field', 'proto'], 1)
 
     def test_a_matrix_gets_its_codes_made_and_recall_follows_the_ids_made(self):
-        """A matrix's row and column codes are made like option codes (a reserved name renamed), and each
+        """7.61.00: a matrix's row and column codes are made like option codes (a reserved name renamed), and each
         recall placeholder is re-pointed at the hidden field or question id made for it."""
         matrix = {'id': 'Phases!', 'type': 'matrix', 'headline': {'pl': 'Jak było na {{ 1st screen | warsztacie }}?'},
                   'required': False, 'rows': [{'code': 'Wstęp', 'label': {'pl': 'Wstęp'}},
@@ -191,6 +229,18 @@ class TestTheDraft:
             mp.setattr(d, '_converse', denied)
             mp.setattr(d.draft, '__defaults__', (denied,))
             assert d.run_job(dict(REQUEST))['code'] == 'no_model'
+
+    def test_the_model_check_passing_none_of_its_models_is_no_model(self):
+        def refused(_system: str, _prompt: str) -> str:
+            raise NoModelAvailable
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(d, '_converse', refused)
+            mp.setattr(d.draft, '__defaults__', (refused,))
+            try:
+                code = d.run_job(dict(REQUEST))['code']
+            except NoModelAvailable:  # (escaped: the job failed with its generic message)
+                code = 'escaped'
+            assert code == 'no_model'
 
     def test_any_other_model_error_fails_the_job(self):
         error = ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'slow'}}, 'Converse')

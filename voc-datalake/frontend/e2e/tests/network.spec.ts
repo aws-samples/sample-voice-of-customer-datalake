@@ -5,7 +5,8 @@
  *
  * For /projects, /feedback-forms and /agents:
  * - slow 3G (Chromium emulation, after the shell loaded): the loading state
- *   shows, then the list; no error, no error boundary;
+ *   shows, then the list; no error, no error boundary (under E2E_MOCK the forms
+ *   page's code is loaded first, through its template picker: `warmCode`);
  * - the list request dropped (`route.abort`): an error state — never the
  *   "nothing here yet" empty state (components/LoadFailed on every list page) —
  *   then the page recovers on Try again once the network is back;
@@ -27,7 +28,7 @@ import { test } from '../lib/test'
 import { apiCall } from '../lib/api'
 import { composer, conversationLog } from '../lib/assistant'
 import { lastAssistantText, headWords, runStatusOf } from '../lib/assistantHealth'
-import { MOCK, apiUrl } from '../lib/env'
+import { MOCK, apiUrl, appPath } from '../lib/env'
 import { isRecord } from '../lib/guards'
 import { ERROR_BOUNDARY_TEXT, roleOf, settle, site } from '../lib/fixtures'
 import { armStreamCut, emulateSlow3g, failApiGet, navigateInApp, streamCutAt } from '../lib/network'
@@ -44,6 +45,12 @@ interface ListScreen {
   loaded: (page: Page) => Locator
   /** Brings the page back once the network is: Try again, or (no retry button) navigating away and back. */
   recover: (page: Page) => Promise<void>
+  /**
+   * E2E_MOCK only, before slow 3G: loads the page's code without its list. The Vite dev server serves the forms
+   * pages (7.55.00) as ~200 separate modules, a waterfall slow 3G does not finish in SLOW_LOAD_MS; a deployment
+   * serves them as one chunk.
+   */
+  warmCode?: (page: Page) => Promise<void>
 }
 
 const LOAD_FAILED = 'This could not be loaded. Check your connection and try again.'
@@ -56,6 +63,13 @@ const tryAgainOn = (text: string) => async (page: Page): Promise<void> => {
 }
 const tryAgain = tryAgainOn(LOAD_FAILED)
 const main = (page: Page): Locator => page.locator('main')
+/**
+ * Where Agent orchestration shows its automations list: an admin's Automations tab (agents.json shell.tabs.agents),
+ * the list's own panel; or, for a person who is not an admin of the page's scope (8.00.00, pages/Agents/Agents.tsx: no
+ * tab row, no tabpanel, no header buttons), the page's main itself.
+ */
+const automationsPanel = (page: Page): Locator =>
+  main(page).getByRole('tabpanel', { name: 'Automations' }).or(main(page).filter({ hasNot: page.getByRole('tabpanel') }))
 
 const SCREENS: readonly ListScreen[] = [
   {
@@ -70,15 +84,30 @@ const SCREENS: readonly ListScreen[] = [
     name: 'feedback-forms', path: '/feedback-forms', api: '/feedback-forms',
     loading: (p) => main(p).getByRole('status', { name: 'Loading...' }),
     error: (p) => failedAlert(p, LOAD_FAILED),
-    loaded: (p) => main(p).getByRole('button', { name: 'Edit form' }).or(main(p).getByText('No feedback forms yet')),
+    // A form card's ⋯ menu (feedbackForms.json card.actions), or the empty state's title.
+    loaded: (p) => main(p).getByRole('button', { name: /^More actions for / }).or(main(p).getByText('No feedback forms yet')),
     recover: tryAgain,
+    // The template picker is the same page module and reads no list.
+    warmCode: async (p) => {
+      await navigateInApp(p, '/feedback-forms/new')
+      await expect(main(p).getByRole('heading', { level: 1, name: 'New form' })).toBeVisible({ timeout: 30_000 })
+      await navigateInApp(p, NEUTRAL_PAGE)
+    },
   },
   {
     name: 'agents', path: '/agents', api: '/agents',
     loading: (p) => main(p).locator('.skeleton'),
     error: (p) => failedAlert(p, AGENTS_FAILED),
-    loaded: (p) => main(p).locator('a[href^="/agents/"]').or(main(p).getByText('No autonomous agents yet')),
+    // An automation's link inside the Automations tab's panel (an admin's header links to /agents/setup too), or the
+    // tab's empty state; a non-admin's page has no tabs and no header links (automationsPanel).
+    loaded: (p) => automationsPanel(p).locator(`a[href^="${appPath('/agents/')}"]`).or(automationsPanel(p).getByText('No automations yet')),
     recover: tryAgainOn(AGENTS_FAILED),
+    // Agent orchestration's page module and its tabs without the automations list: another tab of the same page.
+    warmCode: async (p) => {
+      await navigateInApp(p, '/agents/spend')
+      await expect(main(p).getByRole('heading', { level: 1, name: 'Agent orchestration' })).toBeVisible({ timeout: 30_000 })
+      await navigateInApp(p, NEUTRAL_PAGE)
+    },
   },
 ]
 
@@ -118,6 +147,7 @@ test.describe('bad networks', () => {
       test.skip(screen.name === 'agents' && roleOf(testInfo) !== 'admin', 'one role is enough for /agents')
       const crashes = watchCrashes(page)
       await openShell(page)
+      if (MOCK && screen.warmCode !== undefined) await screen.warmCode(page)
       const lift = await emulateSlow3g(page)
       try {
         await navigateInApp(page, screen.path)

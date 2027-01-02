@@ -5,6 +5,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from shared.feature_request_evidence import FeatureRequestEvidence
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 REQUEST = {'request_id': 'fr_00000000000000bb', 'board_id': 'brd_sales', 'title': 'Family seating',
            'description': 'Seat families together', 'status': 'planned', 'supporters': 3, 'category': 'Booking',
@@ -17,7 +20,7 @@ def _initialize(config: dict, mock_get_fb: MagicMock, load: MagicMock) -> dict:
     from research_step_handler import step_initialize
     mock_get_fb.return_value = [{'original_text': f'review {i}', 'feedback_id': f'fb{i}'} for i in range(3)]
     with patch('shared.feature_request_context.load_feature_request_evidence', load):
-        return step_initialize({'project_id': 'p1', 'job_id': 'job_1', 'research_config': config})
+        return step_initialize({'project_id': 'p1', 'job_id': 'job_1', 'research_config': config}, workspace=None)
 
 
 @pytest.mark.usefixtures('mock_tables', 'mock_job_status')
@@ -29,7 +32,7 @@ def test_requests_reach_the_stashed_block_and_the_derivation(scratch_s3):
     assert '[FR:fr_00000000000000bb] Family seating' in stashed
     assert stashed.index('### Review ') < stashed.index('<feature_requests>')
     assert result['derivation']['input_feature_request_ids'] == ['fr_00000000000000bb']
-    assert load.call_args.kwargs == {'board_ids': ['brd_sales'], 'days': 30, 'limit': 200}
+    assert load.call_args.kwargs == {'board_ids': ['brd_sales'], 'days': 30, 'limit': 200, 'workspace': None}
 
 
 @pytest.mark.usefixtures('mock_tables', 'mock_job_status')
@@ -49,3 +52,20 @@ def test_the_report_header_counts_the_requests():
     assert _feature_requests_line({'derivation': {}}) == ''
     assert _feature_requests_line({'derivation': {'input_feature_request_ids': 'fr_1'}}) == ''
     assert _feature_requests_line({}) == ''
+
+
+#: A selected persona made from board requests (8.00.00).
+BOARD_PERSONA = {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Ada',
+                 'input_feature_request_ids': ['fr_00000000000000bb']}
+
+
+@pytest.mark.parametrize(('named', 'reads'), [({}, True), ({'include_feature_requests': False}, False)])
+@pytest.mark.usefixtures('scratch_s3', 'mock_job_status')
+def test_a_config_naming_no_flag_inherits_it_from_a_persona_it_read(mock_tables, named, reads):
+    """8.00.00 (G180): an agent's run that names no flag reads the boards when a persona it read did; an explicit
+    false is honoured."""
+    mock_tables['projects'].query.return_value = {'Items': [BOARD_PERSONA]}
+    load = MagicMock(return_value=FeatureRequestEvidence([REQUEST], 1, False))
+    result = _initialize({'question': 'Q', 'days': 30, 'selected_persona_ids': ['pe1'], **named}, load=load)
+    assert load.called is reads
+    assert ('input_feature_request_ids' in result['derivation']) is reads

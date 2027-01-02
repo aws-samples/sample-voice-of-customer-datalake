@@ -1,4 +1,4 @@
-"""Removed personas take their avatar objects with them (QA track s3).
+"""Removed personas take their avatar objects with them (QA track s3; a deleted one's before its row since 8.00.00).
 
 Regenerating personas (replace semantics) and deleting one persona removed the
 PERSONA# rows but left `avatars/{persona_id}.*` in the raw-data bucket. The
@@ -37,13 +37,13 @@ class TestRegenerationSweepsTheReplacedAvatars:
         ]
         with patch.object(projects, 'projects_table', _table_with_rows(rows)), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep:
-            projects._clear_existing_personas('proj-1')
-        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a', 'persona_b'])
+            projects._clear_existing_personas('proj-1', workspace=None)
+        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a', 'persona_b'], workspace=None)
 
     def test_nothing_cleared_means_no_sweep(self):
         with patch.object(projects, 'projects_table', _table_with_rows([])), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep:
-            projects._clear_existing_personas('proj-1')
+            projects._clear_existing_personas('proj-1', workspace=None)
         sweep.assert_not_called()
 
     def test_a_failed_sweep_is_logged_and_generation_continues(self):
@@ -51,36 +51,43 @@ class TestRegenerationSweepsTheReplacedAvatars:
         with patch.object(projects, 'projects_table', _table_with_rows(rows)), \
                 patch.object(projects, '_delete_project_avatar_objects', side_effect=RuntimeError('s3 down')), \
                 patch.object(projects, 'logger') as log:
-            assert projects._clear_existing_personas('proj-1') is None
+            assert projects._clear_existing_personas('proj-1', workspace=None) is None
         assert log.exception.call_args.args[0].startswith('[PERSONA] Failed to delete the avatars of removed personas')
 
 
 @pytest.mark.usefixtures('bucket_env')
-class TestDeletingOnePersonaSweepsItsAvatar:
-    def test_the_deleted_personas_avatar_is_swept(self):
-        table = MagicMock()
-        with patch.object(projects, 'projects_table', table), \
-                patch.object(projects, 'projects_table_name', return_value='voc-projects'), \
-                patch.object(projects, '_delete_project_avatar_objects') as sweep:
-            assert projects.delete_persona('proj-1', 'persona_a') == {'success': True}
-        table.meta.client.transact_write_items.assert_called_once()
-        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a'])
+class TestDeletingOnePersonaDeletesItsObjectsFirst:
+    """8.00.00 (G117): a persona's delete removes its objects BEFORE its row (shared/persona_delete.py, whose own
+    suite tests what goes), so a refused object keeps the persona for the retry instead of an object left for good."""
 
-    def test_a_failed_row_delete_sweeps_nothing(self):
+    def test_the_objects_go_before_the_rows_transaction(self):
         table = MagicMock()
-        table.meta.client.transact_write_items.side_effect = RuntimeError('conditional check failed')
+        order: list[str] = []
+        table.meta.client.transact_write_items.side_effect = lambda **_: order.append('rows')
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, 'projects_table_name', return_value='voc-projects'), \
-                patch.object(projects, '_delete_project_avatar_objects') as sweep, \
-                pytest.raises(projects.ServiceError):
-            projects.delete_persona('proj-1', 'persona_a')
-        sweep.assert_not_called()
+                patch.object(projects, 'delete_persona_objects', side_effect=lambda *_a, **_k: order.append('objects')), \
+                patch.object(projects, 'mark_persona_threads'), \
+                patch.object(projects, '_delete_project_avatar_objects') as best_effort:
+            assert projects.delete_persona('proj-1', 'persona_a', workspace=None) == {'success': True}
+        assert order == ['objects', 'rows']
+        best_effort.assert_not_called()
+
+    def test_a_refused_object_keeps_the_persona_and_writes_no_row(self):
+        table = MagicMock()
+        with patch.object(projects, 'projects_table', table), \
+                patch.object(projects, 'delete_persona_objects', side_effect=projects.ServiceError('kept')), \
+                patch.object(projects, 'mark_persona_threads') as marks, \
+                pytest.raises(projects.ServiceError, match='kept'):
+            projects.delete_persona('proj-1', 'persona_a', workspace=None)
+        table.meta.client.transact_write_items.assert_not_called()
+        marks.assert_not_called()
 
 
 def test_without_a_bucket_nothing_is_swept(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
     with patch.object(projects, '_delete_project_avatar_objects') as sweep:
-        projects._sweep_removed_persona_avatars('proj-1', ['persona_a'])
+        projects._sweep_removed_persona_avatars('proj-1', ['persona_a'], workspace=None)
     sweep.assert_not_called()
 
 

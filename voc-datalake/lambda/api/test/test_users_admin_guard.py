@@ -10,6 +10,9 @@ from users_table_fixtures import cognito_users
 import users_handler
 from shared import user_admin_guard
 from shared.exceptions import ConflictError
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 CALLER = {'sub': 'sub-root', 'cognito:groups': 'admins'}
 SUBS = {'root': 'sub-root', 'alice': 'sub-alice', 'bob': 'sub-bob'}

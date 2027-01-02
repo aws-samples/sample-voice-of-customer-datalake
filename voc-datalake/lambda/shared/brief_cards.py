@@ -14,9 +14,21 @@ import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from shared.category_access import CategoryScope
+from shared.ws_repo import WorkspaceScope
+
+#: The kind of the org layer's trending-topic card (briefing/providers.py), whose facts an erasure reads
+#: (shared/briefing_citations.py).
+TRENDING_KIND: Final = 'trending_topic'
+#: The kinds whose every word the model wrote (briefing/writer.py): an idea and a personal note have no code title, so
+#: an erasure that clears a row's model words drops them (shared/briefing_citations.py ``redact``).
+KIND_IDEA: Final = 'idea'
+KIND_PERSONAL_NOTE: Final = 'personal_note'
+MODEL_ONLY_KINDS: Final = frozenset({KIND_IDEA, KIND_PERSONAL_NOTE})
+#: The stored card's code-written title (``BriefCard.code_title``), kept beside the model's ``title``.
+CODE_TITLE_FIELD: Final = 'code_title'
 
 Severity = Literal['info', 'warn', 'alert']
 CardLayer = Literal['org', 'personal']
@@ -28,7 +40,8 @@ MAX_EVIDENCE_IDS = 10
 
 @dataclass(frozen=True)
 class BriefContext:
-    """What a provider may read. ``scope`` is the reader group's category scope."""
+    """What a provider may read. ``scope`` is the reader group's category scope; ``workspace`` the brief's
+    workspace (its own rows only), None for the deployment's brief."""
 
     feedback_table: Any
     aggregates_table: Any
@@ -36,6 +49,7 @@ class BriefContext:
     now: datetime
     language: str = 'en'
     extra: dict[str, Any] = field(default_factory=dict)
+    workspace: WorkspaceScope | None = None
 
 
 @dataclass(frozen=True)
@@ -58,15 +72,21 @@ class BriefCard:
     actions: tuple[CardAction, ...] = ()
     feedback_ids: tuple[str, ...] = ()
     urls: tuple[str, ...] = ()
+    #: The title the code wrote, before the model re-worded it (briefing/writer.py ``apply_words`` keeps it): None
+    #: while the card holds its code title still, '' for a card whose every word is the model's (an idea, a note), or
+    #: a stored card that predates 8.00.00. An erasure puts it back (shared/briefing_citations.py ``redact``).
+    code_title: str | None = None
 
     def to_item(self) -> dict[str, Any]:
-        """The stored / wire shape (DynamoDB-safe: no floats are added here)."""
+        """The stored shape (DynamoDB-safe: no floats are added here); the brief's API leaves ``code_title`` out
+        (shared/briefing_store.py ``brief_view``)."""
         return {
             'id': self.id,
             'kind': self.kind,
             'layer': self.layer,
             'severity': self.severity,
             'title': self.title,
+            CODE_TITLE_FIELD: self.title if self.code_title is None else self.code_title,
             'facts': dict(self.facts),
             'body': self.body,
             'actions': [{'label': a.label, 'prompt': a.prompt} for a in self.actions[:MAX_ACTIONS]],

@@ -8,11 +8,19 @@ from __future__ import annotations
 import re
 from typing import Final
 
+#: Three or more line breaks in a row (folded to two).
+BLANK_RUNS_RE: Final = re.compile(r'\n{3,}')
+
 ELLIPSIS = '…'
 #: Any run of whitespace (newlines, tabs, repeated spaces).
 WHITESPACE_RE: Final = re.compile(r'\s+')
 #: Stripped before the ellipsis so a clip never reads "refunds,…" or "refunds —…".
 _TRAILING_PUNCTUATION = ' ,;:.-\u2014\u2013'  # space, comma, …, em dash, en dash
+
+
+def stripped_head(value: object, limit: int) -> str:
+    """A model's string field trimmed and cut at ``limit`` characters ('' for anything else)."""
+    return value.strip()[:limit] if isinstance(value, str) else ''
 
 
 def collapse_whitespace(text: str) -> str:

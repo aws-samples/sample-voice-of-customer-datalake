@@ -1,19 +1,23 @@
 /**
  * @fileoverview Participants → Lists: one card per list (name, kind, member count) with
- * open / edit / delete (admin), and "New list". Deleting a list keeps its people.
+ * open, and edit / delete (admin) in its ⋯ menu (two buttons a row, docs/kiro-design-system.md rule 10), and "New list".
+ * Deleting a list keeps its people.
  * @module pages/Participants/ListsTab
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ListPlus, Pencil, Trash2, Users } from 'lucide-react'
+import { ListPlus, Pencil, Users } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
-import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
+import { deleteGroup } from '../../components/RowActionsMenu/rowMenuEntries'
+import ParticipantsReadFailed from './ParticipantsReadFailed'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ParticipantList } from '../../api/participantsSchema'
-import { useIsAdmin } from '../../store/authStore'
+import { useManagesParticipants } from './useManagesParticipants'
 import ListFormModal from './ListFormModal'
 import ListMembersModal from './ListMembersModal'
+import type { ListDialogProps } from './ListMembersModal'
 import { KindBadge } from './ParticipantBadges'
 import { participantErrorMessage } from './participantErrors'
 
@@ -41,14 +45,17 @@ function ListCard({ list, isAdmin, onOpen, onEdit, onDelete }: Readonly<{
         <button type="button" onClick={onOpen} className="btn btn-primary btn-sm">
           <Users size={14} aria-hidden /> {t('lists.open')}
         </button>
-        <button type="button" onClick={onEdit} className="btn btn-secondary btn-sm" aria-label={t('lists.editNamed', { name: list.name })}>
-          <Pencil size={14} aria-hidden /> {t('actions.edit')}
-        </button>
+        {/* An admin's Edit and Delete share the card's ⋯ menu: two buttons a row (design system rule 10). */}
         {isAdmin ? (
-          <button type="button" onClick={onDelete} className="btn btn-danger btn-sm" aria-label={t('lists.deleteNamed', { name: list.name })}>
-            <Trash2 size={14} aria-hidden /> {t('actions.delete')}
+          <RowActionsMenu label={t('common:actions.moreFor', { name: list.name })} entries={[
+            { kind: 'action', id: 'edit', label: t('actions.edit'), icon: Pencil, onSelect: onEdit },
+            ...deleteGroup(t('actions.delete'), onDelete),
+          ]} />
+        ) : (
+          <button type="button" onClick={onEdit} className="btn btn-secondary btn-sm" aria-label={t('lists.editNamed', { name: list.name })}>
+            <Pencil size={14} aria-hidden /> {t('actions.edit')}
           </button>
-        ) : null}
+        )}
       </div>
     </li>
   )
@@ -67,7 +74,7 @@ function EmptyLists({ onCreate }: Readonly<{ onCreate: () => void }>) {
   )
 }
 
-function DeleteListConfirm({ list, onClose }: Readonly<{ list: ParticipantList; onClose: () => void }>) {
+function DeleteListConfirm({ list, onClose }: ListDialogProps) {
   const { t } = useTranslation('participants')
   const queryClient = useQueryClient()
   const remove = useMutation({
@@ -97,14 +104,15 @@ function DialogView({ dialog, onClose }: Readonly<{ dialog: Dialog; onClose: () 
 
 export default function ListsTab() {
   const { t } = useTranslation('participants')
-  const isAdmin = useIsAdmin()
+  // (the scope's admin, as the engagement API decides it: a workspace's admins inside one, useManagesParticipants)
+  const isAdmin = useManagesParticipants()
   const [dialog, setDialog] = useState<Dialog>({ kind: 'none' })
   const lists = useQuery({ queryKey: participantsKeys.lists(), queryFn: participantsApi.getLists })
   const create = () => setDialog({ kind: 'form', list: null })
 
   const body = () => {
     if (lists.isPending) return <p role="status" className="text-sm text-muted">{t('loading')}</p>
-    if (lists.isError) return <LoadFailed onRetry={() => void lists.refetch()} retrying={lists.isFetching} message={t('lists.loadFailed')} />
+    if (lists.isError) return <ParticipantsReadFailed error={lists.error} onRetry={() => void lists.refetch()} retrying={lists.isFetching} message={t('lists.loadFailed')} />
     if (lists.data.length === 0) return <EmptyLists onCreate={create} />
     return (
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('tabs.lists')}>

@@ -14,6 +14,11 @@ interface ContextSummaryProps {
   readonly config: ContextConfig
   readonly personas: ProjectPersona[]
   readonly documents: ProjectDocument[]
+  /**
+   * List only what is ticked, "None selected" when nothing is, never "All N": the merge wizard's, whose job reads only
+   * the ticked documents, research and personas (7.622.00). The generation wizards leave it off: none ticked = all.
+   */
+  readonly selectedOnly?: boolean
 }
 
 /**
@@ -69,7 +74,30 @@ function FeatureRequestsLine({ config }: Readonly<{ config: ContextConfig }>) {
   )
 }
 
-export default function ContextSummary({ config, personas, documents }: ContextSummaryProps) {
+interface EmptyListCounts {
+  readonly personas: number
+  readonly documents: number
+  readonly research: number
+}
+
+/**
+ * Each list's text when nothing in it is ticked: "All N …" (none ticked = all, the generation wizards'), or "None
+ * selected" where the summary lists only what is ticked (`selectedOnly`, the merge wizard's).
+ */
+function useEmptyListLabels(selectedOnly: boolean, counts: EmptyListCounts) {
+  const { t } = useTranslation('components')
+  if (selectedOnly) {
+    const none = t('components:dataSourceWizard.noneSelected')
+    return { personas: none, documents: none, research: none }
+  }
+  return {
+    personas: t('components:dataSourceWizard.allPersonas', { count: counts.personas }),
+    documents: t('components:dataSourceWizard.allDocuments', { count: counts.documents }),
+    research: t('components:dataSourceWizard.allResearch', { count: counts.research }),
+  }
+}
+
+export default function ContextSummary({ config, personas, documents, selectedOnly = false }: ContextSummaryProps) {
   const { t } = useTranslation('components')
   const sep = t('components:dataSourceWizard.labelSeparator')
   const selectedPersonas = personas.filter(p => config.selectedPersonaIds.includes(p.persona_id))
@@ -77,6 +105,9 @@ export default function ContextSummary({ config, personas, documents }: ContextS
   const otherDocs = documents.filter(d => d.document_type !== 'research')
   const selectedDocs = otherDocs.filter(d => config.selectedDocumentIds.includes(d.document_id))
   const selectedResearch = researchDocs.filter(d => config.selectedResearchIds.includes(d.document_id))
+  const empty = useEmptyListLabels(selectedOnly, {
+    personas: personas.length, documents: otherDocs.length, research: researchDocs.length,
+  })
 
   const hasNoSources = !config.useFeedback && !config.usePersonas && !config.useDocuments && !config.useResearch
     && !config.useFeatureRequests
@@ -89,28 +120,19 @@ export default function ContextSummary({ config, personas, documents }: ContextS
       
       {config.usePersonas && (
         <p><span className="text-muted">{withSeparator(t('components:dataSourceWizard.personas'), sep)}</span> {
-          formatListOrFallback(
-            selectedPersonas.map(p => p.name),
-            t('components:dataSourceWizard.allPersonas', { count: personas.length }),
-          )
+          formatListOrFallback(selectedPersonas.map(p => p.name), empty.personas)
         }</p>
       )}
       
       {config.useDocuments && (
         <p><span className="text-muted">{withSeparator(t('components:dataSourceWizard.documents'), sep)}</span> {
-          formatListOrFallback(
-            selectedDocs.map(d => d.title),
-            t('components:dataSourceWizard.allDocuments', { count: otherDocs.length }),
-          )
+          formatListOrFallback(selectedDocs.map(d => d.title), empty.documents)
         }</p>
       )}
       
       {config.useResearch && (
         <p><span className="text-muted">{withSeparator(t('components:dataSourceWizard.research'), sep)}</span> {
-          formatListOrFallback(
-            selectedResearch.map(d => d.title),
-            t('components:dataSourceWizard.allResearch', { count: researchDocs.length }),
-          )
+          formatListOrFallback(selectedResearch.map(d => d.title), empty.research)
         }</p>
       )}
       

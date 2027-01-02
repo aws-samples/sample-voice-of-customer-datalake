@@ -1,13 +1,13 @@
 /**
  * P3 — in-page tabs the screens sweep (lib/inventory.ts) does not reach (E2E-COVERAGE-GAPS §1b).
  *
- * - The forms builder (7.04.00, feedback forms): Questions / Flow / Languages / Hidden fields / Test / Share /
+ * - The forms builder (7.55.00, feedback forms): Questions / Flow / Languages / Hidden fields / Test / Share /
  *   Results / Settings. Its tabs are path segments (`/feedback-forms/new/<tab>`), but an unsaved form lives only in
  *   the page's history state (a bare address goes back to the picker), so it is opened the way a person does:
  *   `/feedback-forms/new` → the Blank form template → "Use this template". Each tab is clicked and its own content
  *   checked, then the form is left through the builder's back link with Discard: NOTHING is saved (no POST/PUT/DELETE
  *   under /feedback-forms is sent), so it is safe in production.
- * - Admin → Logs: Validation Failures / Processing Errors / Scraper Runs (admin
+ * - Administration → System → Logs (`/admin/system/logs`): Validation Failures / Processing Errors / Scraper Runs (admin
  *   only). Each sub-tab is pressed, its panel's GET answers, and the panel shows
  *   its own content (rows or its empty state). Read only. Also the 2.12 "logs
  *   show no customer data" check: no rendered text block over 200 characters.
@@ -30,6 +30,7 @@ interface FormTab {
 const FORM_TABS: readonly FormTab[] = [
   { name: 'Questions', segment: 'questions', shows: (m) => m.getByRole('button', { name: 'Improve with AI', exact: true }) },
   { name: 'Flow', segment: 'flow', shows: (m) => m.getByRole('list', { name: 'Questions and their rules' }) },
+  // (a menu button since 7.55.01: RowActionsMenu, its items the languages)
   { name: 'Languages', segment: 'languages', shows: (m) => m.getByRole('button', { name: 'Add language' }) },
   { name: 'Hidden fields', segment: 'hidden-fields', shows: (m) => m.getByRole('heading', { name: 'Hidden fields', level: 2 }) },
   { name: 'Test', segment: 'test', shows: (m) => m.getByRole('switch', { name: 'Test link' }) },
@@ -129,7 +130,7 @@ test.describe('in-page tabs', () => {
     const { record, problems } = await runStep({
       page, role, theme: 'dark', step: 'p3-admin-logs-tabs',
       action: async (recorder) => {
-        await page.goto(site('/admin?tab=system&section=logs'), { waitUntil: 'domcontentloaded' })
+        await page.goto(site('/admin/system/logs'), { waitUntil: 'domcontentloaded' })
         await expect(page.getByRole('heading', { name: 'System Logs' })).toBeVisible()
         for (const [index, tab] of LOGS_TABS.entries()) {
           const button = page.getByRole('button', { name: tab.name, exact: true })

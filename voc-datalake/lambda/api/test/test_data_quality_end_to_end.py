@@ -8,6 +8,7 @@ model, Comprehend and Translate are stubbed.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -28,6 +29,7 @@ from shared import reprocess_jobs as jobs
 from shared.api import clear_categories_cache
 from shared.category_access import access_key
 from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX
+from shared.source_profiles import NO_SOURCE_SETTINGS
 
 ADMIN = {'sub': 'admin-1', 'cognito:groups': 'admins'}
 RESTRICTED = {'sub': 'rita-1', 'cognito:groups': 'users', 'cognito:username': 'rita'}
@@ -59,22 +61,27 @@ def _table(resource, name: str, indexes: list[tuple[str, str, str]]):
 
 
 @contextmanager
-def _world() -> Generator[tuple]:
+def _world() -> Generator[tuple, None, None]:
     with mock_aws():
+        # The raw bucket: a reprocess keeps the item as it was under silver/ before it changes it in place
+        # (shared/silver_provenance.py; no version kept, no change).
+        boto3.client('s3', region_name='us-east-1').create_bucket(Bucket=os.environ['RAW_DATA_BUCKET'])
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         feedback = _table(resource, 'e2e-feedback', [('gsi1-by-date', 'gsi1pk', 'gsi1sk')])
         aggregates = _table(resource, 'e2e-aggregates', [(AGGREGATES_BY_METRIC_TYPE_INDEX, 'metric_type', 'pk')])
         aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': CATEGORIES})
-        aggregates.put_item(Item={**access_key(RESTRICTED['sub']), 'categories': ['delivery']})
+        aggregates.put_item(Item={**access_key(RESTRICTED['sub'], workspace=None), 'categories': ['delivery']})
         processor._settings_cache.clear()
         processor._failed_settings.clear()
-        processor._settings_cache.update({'dimensions': (float('inf'), []), 'sources': (float('inf'), [])})
+        processor._settings_cache.update({'dimensions': (float('inf'), []),
+                                          'sources': (float('inf'), NO_SOURCE_SETTINGS)})
         clear_categories_cache()
         metrics_handler.app.clear_context()
         with patch.object(processor, 'feedback_table', feedback), \
              patch.object(aggregator, 'aggregates_table', aggregates), \
              patch.object(aggregator, 'IDEMPOTENCY_TABLE', ''), \
              patch.object(aggregator, 'lower_earliest_date', lambda _date: None), \
+             patch.object(aggregator, 'mark_source_counters_from', lambda: None), \
              patch.object(metrics_handler, 'feedback_table', feedback), \
              patch.object(metrics_handler, 'aggregates_table', aggregates):
             yield feedback, aggregates

@@ -60,6 +60,11 @@ describe('the background-job tools advertise their exact schema', () => {
         title: textProp('Document title.', 200),
         feature_idea: textProp('The feature idea to write up, naming its subject (whose customers, which product).', 4000),
         persona_ids: idListProp('Personas to write for.', 20),
+        all_personas: {
+          type: 'boolean',
+          description: 'Set by propose_plan, never by you: every persona of a project the plan creates, after its '
+            + 'personas job. persona_ids, when given, are the selection instead.',
+        },
         document_ids: idListProp('Documents to use as context.', 20),
         sources: SOURCES_PROP,
       },

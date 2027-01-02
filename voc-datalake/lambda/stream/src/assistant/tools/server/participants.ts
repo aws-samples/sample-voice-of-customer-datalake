@@ -1,12 +1,14 @@
 /**
  * `participants` pack read (docs/participants.md): `list_participant_lists`, a
  * synchronous invoke of the engagement API (`voc-engagement-api`,
- * `GET /participants/lists`) as the caller — every signed-in user may read
- * the lists. Only the list fields reach the model (id, name, kind,
+ * `GET /participants/lists`) as the caller — an administrator's read (the
+ * privacy fix, 12-02): anyone else's assistant gets the API's 403, reported
+ * in its words (participants.refusal.test.ts). Only the list fields reach the model (id, name, kind,
  * description, member count): never a member, an email or who created it.
  *
- * Not a plan read: voc-plan-step holds no ENGAGEMENT_FUNCTION (plan-step/think.ts
- * excludes it), and the pack's writes are card-only.
+ * A plan read too since 8.00.00 (voc-plan-step holds ENGAGEMENT_FUNCTION for think steps; the
+ * conductor forwards `admins` for this pack while the approver still is one), and the pack's writes
+ * are card-only.
  */
 import { z } from 'zod';
 import type { AssistantRunContext, ServerToolDefinition } from '../../types.js';

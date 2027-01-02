@@ -43,19 +43,20 @@ async function ids(rows: FeedbackRow[], toolInput: unknown, filters?: Parameters
 }
 
 interface Block {
-  source: string; date: string; sentiment: string; score: string; category: string;
+  source: string; reviewDate: string; imported: string; sentiment: string; score: string; category: string;
   rating: string; text: string; problem?: string;
 }
 
 /** The item block as the model reads it, written out field by field. */
 function block(n: number, b: Block): string {
   const problemLine = b.problem === undefined ? '' : `- Problem Summary: ${b.problem}`;
-  return `### Feedback #${n}\n- Source: ${b.source}\n- Date: ${b.date}\n- Sentiment: ${b.sentiment} (${b.score})\n`
+  return `### Feedback #${n}\n- Source: ${b.source}\n- Review date: ${b.reviewDate}\n- Imported on: ${b.imported}\n`
+    + `- Sentiment: ${b.sentiment} (${b.score})\n`
     + `- Category: ${b.category}\n- Rating: ${b.rating}\n- Text: "${b.text}"\n${problemLine}\n\n`;
 }
 
 const DEFAULT_BLOCK: Block = {
-  source: 'webscraper', date: today, sentiment: 'negative', score: '-0.80', category: 'delivery',
+  source: 'webscraper', reviewDate: today, imported: today, sentiment: 'negative', score: '-0.80', category: 'delivery',
   rating: '2', text: 'My package arrived late and damaged', problem: 'Package delayed and damaged',
 };
 
@@ -72,7 +73,7 @@ describe('list formatting', () => {
     const sparse = { feedback_id: 's'.repeat(32), date: today, original_text: `${'x'.repeat(400)}TAIL`, rating: null };
     const result = await search([makeFeedbackItem(), sparse], {});
     expect(result.formatted).toBe(`Found 2 relevant feedback items:\n\n${block(1, DEFAULT_BLOCK)}${block(2, {
-      source: 'unknown', date: 'N/A', sentiment: 'unknown', score: '0.00', category: 'other',
+      source: 'unknown', reviewDate: 'N/A', imported: today, sentiment: 'unknown', score: '0.00', category: 'other',
       rating: 'N/A', text: 'x'.repeat(400),
     })}`);
   });

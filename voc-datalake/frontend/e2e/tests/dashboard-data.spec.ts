@@ -14,7 +14,7 @@ import path from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { apiCall, listOf } from '../lib/api'
-import { OUT_DIR, type Role } from '../lib/env'
+import { OUT_DIR, appPath, type Role } from '../lib/env'
 import { ERROR_BOUNDARY_TEXT, pinTimeRange, roleOf, runStep, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { injectFailure, type InjectionSpec } from '../lib/inject'
@@ -99,7 +99,7 @@ async function expectEmptyWorkspace(page: Page, role: Role): Promise<void> {
   if (role === 'admin') {
     await expect(page.getByRole('heading', { name: /^Welcome — let.s get your feedback flowing$/ })).toBeVisible()
     await expect(page.getByText(WORKSPACE_EMPTY)).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Start here' })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('link', { name: 'Start here' })).toHaveAttribute('href', appPath('/'))
     return
   }
   await expect(page.getByRole('heading', { name: SCOPED_EMPTY_HEADING })).toBeVisible()

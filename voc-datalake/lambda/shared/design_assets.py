@@ -19,6 +19,8 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.logging import logger
+from shared.scoped_keys import scoped_object_key
+from shared.ws_repo import WorkspaceScope
 
 SVG_TYPE: Final = 'image/svg+xml'
 DESIGN_PREFIX: Final = 'company-context/design/'
@@ -29,9 +31,15 @@ SVG_DISPOSITION: Final = 'attachment; filename="logo.svg"'
 Signer = Callable[[str, bool], str]
 
 
-def put_svg(s3: Any, bucket: str, key: str, svg: str) -> bool:
-    """Store sanitised SVG markup at ``key`` as a download-only object → whether it was stored. Never raises."""
-    if not bucket or not key.startswith(DESIGN_PREFIX) or not key.endswith('.svg') or not svg:
+def design_prefix(workspace: WorkspaceScope | None) -> str:
+    """``DESIGN_PREFIX`` of a scope: the deployment's, or under the workspace's own ``ws/{ws}/``."""
+    return scoped_object_key(workspace, DESIGN_PREFIX)
+
+
+def put_svg(s3: Any, bucket: str, key: str, svg: str, *, workspace: WorkspaceScope | None) -> bool:
+    """Store sanitised SVG markup at ``key`` (under ``workspace``'s design prefix) as a download-only object →
+    whether it was stored. Never raises."""
+    if not bucket or not key.startswith(design_prefix(workspace)) or not key.endswith('.svg') or not svg:
         return False
     try:
         s3.put_object(Bucket=bucket, Key=key, Body=svg.encode('utf-8'), ContentType=SVG_TYPE,

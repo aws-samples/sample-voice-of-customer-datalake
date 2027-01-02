@@ -12,7 +12,8 @@
  *
  * `@all` = the project's personas in project order, capped at MENTION_LIMITS.maxPersonas; the
  * block names the ones left out. Mentioned ids that no longer exist are reported, never fatal.
- * Fails OPEN: a failed read means no persona answers and a note in the block; the run goes on.
+ * Fails OPEN: a failed read means no persona answers and a note in the block; the run goes on. The workspace's daily
+ * token cap is thrown on (lib/workspace-token-cap.ts): the run ends with RUN_ERROR `workspace_token_cap` at once.
  */
 import { randomUUID } from 'node:crypto';
 import { MENTION_ALL_PERSONAS, MENTION_LIMITS, MENTION_TOOL_CALL_PREFIX, type Mentions } from '../contract.js';
@@ -22,6 +23,7 @@ import { AssistantToolError } from '../tools/errors.js';
 import { clip } from '../tools/format.js';
 import { loadChatContext, type ChatContext, type ChatContextDocument, type ChatContextPersona } from '../tools/server/chat-context.js';
 import { briefingFor, consultPersonas, type PersonaResponse } from '../tools/server/persona-consult.js';
+import { rethrowWorkspaceTokenCap } from '../../lib/workspace-token-cap.js';
 import { documentLabel } from '../document-label.js';
 import { emitToolCall, events } from './emitter.js';
 import { buildMentionsBlock, type MentionsOutcome } from './mentions-block.js';
@@ -118,22 +120,26 @@ async function askPersonas(
   const documentIds = tagged.map((document) => document.document_id);
   const callIds = emitCalls(ctx, selection.personas, { question, ...(documentIds.length > 0 ? { document_ids: documentIds } : {}) });
   const answered = new Set<string>();
-  const responses = await consultPersonas(
-    { deps, ctx, modelId, projectName: context.projectName, question, briefing: briefingFor(tagged, context.documents) },
-    selection.personas,
-    {
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
-      onAnswer: (response: PersonaResponse) => {
-        answered.add(response.persona_id);
-        emitResult(ctx, callIds.get(response.persona_id), JSON.stringify({ responses: [response] }));
+  try {
+    const responses = await consultPersonas(
+      { deps, ctx, modelId, projectName: context.projectName, question, briefing: briefingFor(tagged, context.documents) },
+      selection.personas,
+      {
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+        onAnswer: (response: PersonaResponse) => {
+          answered.add(response.persona_id);
+          emitResult(ctx, callIds.get(response.persona_id), JSON.stringify({ responses: [response] }));
+        },
       },
-    },
-  );
-  // Stopped mid-round: every call still gets a result, so the stored thread stays well formed.
-  for (const persona of selection.personas) {
-    if (!answered.has(persona.persona_id)) emitResult(ctx, callIds.get(persona.persona_id), STOPPED_RESULT);
+    );
+    return { ...outcome, responses };
+  } finally {
+    // Stopped mid-round (by the user, or by the workspace's token cap, thrown on): every call still gets a result,
+    // so the stored thread stays well formed.
+    for (const persona of selection.personas) {
+      if (!answered.has(persona.persona_id)) emitResult(ctx, callIds.get(persona.persona_id), STOPPED_RESULT);
+    }
   }
-  return { ...outcome, responses };
 }
 
 async function runRound(deps: ToolDeps, input: PersonaRoundInput): Promise<MentionsOutcome> {
@@ -161,6 +167,7 @@ export function createPersonaRound(deps: ToolDeps): PersonaRound {
     try {
       return buildMentionsBlock(await runRound(deps, input));
     } catch (err) {
+      rethrowWorkspaceTokenCap(err);
       // Error class only: never the question, a persona or a document.
       console.warn(`persona round failed (${err instanceof Error ? err.name : 'unknown'})`);
       return buildMentionsBlock({ ...emptyOutcome(), failure: failureText(err) });

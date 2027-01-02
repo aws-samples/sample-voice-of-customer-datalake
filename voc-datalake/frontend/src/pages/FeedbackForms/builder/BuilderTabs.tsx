@@ -3,8 +3,8 @@
  * Settings, as `IconTabs`. A tab with problems shows a 6 px dot and says it in sr-only text ("Languages, 4 missing
  * translations").
  *
- * (forms audit F15) The eight tabs do not fit a phone: at 390 px the rail cut "Hidde…" with no sign that it
- * scrolls. They sit in a `.tab-strip` (IconTabs `scrollLabels`, components/TabStrip): the cut side
+ * (7.55.01, forms audit F15) The eight tabs do not fit a phone: at 390 px the rail cut "Hidde…" with no sign that it
+ * scrolls. They sit in a `.tab-strip` now (IconTabs `scrollLabels`, as the run workspace's sessions): the cut side
  * fades, two scroll buttons show while it overflows, and the tab shown is brought into view. Where the tabs fit,
  * none of this shows.
  *

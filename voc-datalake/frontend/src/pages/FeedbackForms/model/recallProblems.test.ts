@@ -20,7 +20,7 @@ describe('recall in the form\'s problems', () => {
     expect(recallCodes(form([nps, pick]))).toStrictEqual([])
   })
 
-  it('blocks only Publish for a recall text that names nothing, a later question or an answer never shown', () => {
+  it('blocks only Publish for a recall text that names nothing, a later question or an answer never shown (7.63.00)', () => {
     const text: Question = { id: 'q_text', type: 'open_text', headline: en('Tell us'), required: false, long: true, input_type: 'text' }
     const draft = form([{ ...nps, headline: en('{{nobody}} and {{q_pick}}') }, pick, text], {
       endings: [{ id: 'end_thanks', title: en('Thanks for {{q_text}}') }],

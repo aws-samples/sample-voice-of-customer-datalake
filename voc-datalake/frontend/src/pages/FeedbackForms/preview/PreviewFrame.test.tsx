@@ -6,9 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { blankForm } from '../test/blankForm'
-import { widget } from '../test/widgetScriptStub'
 import { frameSize } from './frameSize'
 import PreviewFrame from './PreviewFrame'
+import { widget } from '../test/widgetScriptStub'
 
 vi.mock('./widgetScript', () => import('../test/widgetScriptStub'))
 

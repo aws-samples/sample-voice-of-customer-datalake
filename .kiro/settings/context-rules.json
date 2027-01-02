@@ -59,7 +59,14 @@
     }
   ],
   "alwaysInclude": [
-    "steering/kiro-ide.md"
+    "steering/changelog.md",
+    "steering/coding-standards.md",
+    "steering/deployment.md",
+    "steering/kiro-ide.md",
+    "steering/product.md",
+    "steering/structure.md",
+    "steering/tech.md",
+    "steering/tenets.md"
   ],
   "fileMatchRules": {
     "description": "Files with 'inclusion: fileMatch' frontmatter are auto-included when editing matching files",

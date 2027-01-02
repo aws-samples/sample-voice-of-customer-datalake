@@ -18,16 +18,30 @@ def _no_dimension_or_source_settings():
     the cache keeps every test that does not care from sending that read anywhere.
     """
     from processor import handler
+    from shared.source_profiles import NO_SOURCE_SETTINGS
 
     # Stamped at +inf so `now - stamp` is never past the TTL: the seed never expires.
-    seeded = (float('inf'), [])
+    # The sources entry is a scope's whole row as read (``SourceSettings``): no profiles, no default saved.
     handler._settings_cache.clear()
-    handler._settings_cache.update({'dimensions': seeded, 'sources': seeded})
+    handler._settings_cache.update({'dimensions': (float('inf'), []),
+                                    'sources': (float('inf'), NO_SOURCE_SETTINGS)})
     # A read failure recorded by one test must not make the next one fail closed (xdist workers share the module).
     handler._failed_settings.clear()
+    # A workspace's settings (never seeded here: a test of a workspace message seeds or stores its own).
+    handler._workspace_categories.clear()
     yield
     handler._settings_cache.clear()
     handler._failed_settings.clear()
+    handler._workspace_categories.clear()
+
+
+@pytest.fixture(autouse=True)
+def _every_workspace_is_active(monkeypatch):
+    """Every workspace a message names is active, unless a test restores the real check (test_workspace_status.py):
+    the suites here have no voc-workspaces table, and the status read has its own tests."""
+    from processor import handler
+
+    monkeypatch.setattr(handler, 'workspace_active', lambda _scope: True)
 
 
 @pytest.fixture
@@ -82,3 +96,13 @@ def sample_llm_insights():
             }
         }
     }
+
+
+@pytest.fixture(autouse=True)
+def _no_tombstones(monkeypatch):
+    """(7.604.00) The erased-item rule (shared/erased_items.py) finds no tombstone here, unless a test reads the real
+    rule (test_erased_item_refused.py overrides this fixture by name): these suites hold no voc-aggregates rows to
+    read, and the rule has its own tests (shared/test/test_erased_items.py)."""
+    from processor import handler
+
+    monkeypatch.setattr(handler, '_erased_check', lambda _raw, _item, _scope: handler.NO_TOMBSTONE)

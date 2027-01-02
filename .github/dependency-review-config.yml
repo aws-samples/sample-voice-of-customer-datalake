@@ -66,3 +66,6 @@ allow-dependencies-licenses:
   # "MIT AND MITNFA" (MIT plus no false attribution) for some versions. User-agent parsing pulled in
   # by the AWS SDK for JavaScript; permissive, but not common enough to allow generically.
   - pkg:npm/bowser
+  # Python-2.0.1 as GitHub's dependency graph reports it (2026-12-24; PyPI declares PSF-2.0, already on the list).
+  # typing_extensions, pinned by the engineering checkout cache's image; the PSF license, unmodified.
+  - pkg:pypi/typing-extensions

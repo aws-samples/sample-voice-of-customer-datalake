@@ -1,0 +1,12 @@
+{
+ "files": {
+  "dotnet/Calc.cs": "using System;\n\nnamespace Example.Calc\n{\n    public class Calculator\n    {\n        public int Add(int a, int b) { return Math.Max(a, b); }\n        private void Hidden() { }\n    }\n}\n",
+  "native/calc.c": "#include \"calc.h\"\n#include <stdio.h>\n\n/* Adds. */\nint add(int a, int b) { return clamp(a + b); }\n\nstatic int hidden(void) { printf(\"x\"); return 0; }\n\nstruct point { int x; };\n",
+  "native/engine.cpp": "#include \"engine.h\"\n\nnamespace engine {\nclass Runner {\n  public:\n    int run() { return step(); }\n};\nint step() { return 1; }\n}\n",
+  "php/Calc.php": "<?php\nnamespace App\\Calc;\n\nuse App\\Util\\Helper;\n\nclass Calculator {\n    public function add($a, $b) { return Helper::clamp($a + $b); }\n    private function hidden() {}\n}\n",
+  "ruby/calc.rb": "require_relative 'helper'\n\nmodule Calc\n  # Adds.\n  class Calculator\n    def add(a, b)\n      clamp(a + b)\n    end\n  end\nend\n",
+  "scala/Calc.scala": "package example.calc\n\nimport example.util.Helper\n\nclass Calculator {\n  def add(a: Int, b: Int): Int = Helper.clamp(a + b)\n}\n\ntrait Shape { def area(): Double }\n",
+  "scripts/build.sh": "#!/bin/sh\n. ./scripts/common.sh\n\n# Builds it.\nbuild() {\n  make all\n}\n",
+  "swift/Calc.swift": "import Foundation\n\npublic class Calculator {\n    func add(_ a: Int, _ b: Int) -> Int {\n        return clamp(a + b)\n    }\n}\n\nstruct Point { var x: Int }\n"
+ }
+}

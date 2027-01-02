@@ -67,7 +67,7 @@ def projects_fake(ctx: NodeContext) -> Mock:
 
 
 @contextmanager
-def stubbed_context_blocks() -> Generator[None]:
+def stubbed_context_blocks() -> Generator[None, None, None]:
     """The context blocks stubbed so the POSTed ``writer_context`` is a literal."""
     with (
         patch.object(context_blocks, 'memories', return_value='<memory>M</memory>'),

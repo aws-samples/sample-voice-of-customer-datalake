@@ -25,7 +25,6 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from shared import aws as shared_aws
 from shared import cloudfront_signing
 
 URL = 'https://d111.cloudfront.net/avatars/persona_1.jpeg'
@@ -115,11 +114,11 @@ class TestTheExactPolicyIsSigned:
 
 class TestUnsetEnvMeansNotConfigured:
     @pytest.mark.parametrize(('present', 'value'), [
-        ('CDN_SIGNING_SECRET_ARN', 'arn:x'),
+        ('CDN_SIGNING_PARAMETER', '/voc/cdn/signing-key'),
         ('CDN_SIGNING_KEY_PAIR_ID', 'K1'),
     ])
     def test_one_variable_absent(self, monkeypatch, present, value):
-        monkeypatch.delenv('CDN_SIGNING_SECRET_ARN', raising=False)
+        monkeypatch.delenv('CDN_SIGNING_PARAMETER', raising=False)
         monkeypatch.delenv('CDN_SIGNING_KEY_PAIR_ID', raising=False)
         monkeypatch.setenv(present, value)
         assert cloudfront_signing.is_configured() is False
@@ -127,12 +126,12 @@ class TestUnsetEnvMeansNotConfigured:
 
 class TestEveryRefusalNamesItsCause:
     @pytest.mark.parametrize(('env', 'extra'), [
-        ({}, {'has_secret': False, 'has_key_pair_id': False}),
-        ({'CDN_SIGNING_SECRET_ARN': 'arn:x'}, {'has_secret': True, 'has_key_pair_id': False}),
-        ({'CDN_SIGNING_KEY_PAIR_ID': 'K1'}, {'has_secret': False, 'has_key_pair_id': True}),
+        ({}, {'has_parameter': False, 'has_key_pair_id': False}),
+        ({'CDN_SIGNING_PARAMETER': '/voc/cdn/signing-key'}, {'has_parameter': True, 'has_key_pair_id': False}),
+        ({'CDN_SIGNING_KEY_PAIR_ID': 'K1'}, {'has_parameter': False, 'has_key_pair_id': True}),
     ])
     def test_not_configured(self, monkeypatch, mock_logger, env, extra):
-        monkeypatch.delenv('CDN_SIGNING_SECRET_ARN', raising=False)
+        monkeypatch.delenv('CDN_SIGNING_PARAMETER', raising=False)
         monkeypatch.delenv('CDN_SIGNING_KEY_PAIR_ID', raising=False)
         for key, value in env.items():
             monkeypatch.setenv(key, value)
@@ -146,26 +145,23 @@ class TestEveryRefusalNamesItsCause:
         assert mock_logger.mock_calls == []
 
     @pytest.mark.usefixtures('reset_signer_cache')
-    @pytest.mark.parametrize(('secret', 'message'), [
+    @pytest.mark.parametrize(('stored', 'message'), [
         ({'password': 'seeded-by-cdk'},
-         'Failed to sign CloudFront URL: signing secret has no privateKeyPem'),
+         'Failed to sign CloudFront URL: signing parameter has no privateKeyPem'),
+        (['not', 'an', 'object'],
+         'Failed to sign CloudFront URL: signing parameter has no privateKeyPem'),
         ({'privateKeyPem': _ec_private_key_pem()},
          'Failed to sign CloudFront URL: CloudFront signing key must be RSA, got ECPrivateKey'),
     ])
-    def test_unusable_secret(self, monkeypatch, mock_logger, secret, message):
-        """A secret that exists but holds no usable RSA key (CDK seeds it with a
-        random password before the custom resource writes the key) must not
-        degrade to an unsigned URL."""
-        monkeypatch.setenv('CDN_SIGNING_SECRET_ARN', 'arn:aws:secretsmanager:us-east-1:1:secret:x')
+    def test_unusable_parameter(self, monkeypatch, mock_logger, stored, message):
+        """A parameter that exists but holds no usable RSA key (a hand edit)
+        must not degrade to an unsigned URL. Read decrypted, by the one name CDK hands down."""
+        monkeypatch.setenv('CDN_SIGNING_PARAMETER', '/voc/cdn/signing-key')
         monkeypatch.setenv('CDN_SIGNING_KEY_PAIR_ID', 'K1')
-        shared_aws.clear_secret_cache()
-        try:
-            with patch.object(shared_aws, 'get_secrets_client') as mock_client:
-                mock_client.return_value.get_secret_value.return_value = {
-                    'SecretString': json.dumps(secret),
-                }
-                assert cloudfront_signing.sign_url(URL) is None
-        finally:
-            shared_aws.clear_secret_cache()
+        with patch.object(cloudfront_signing, 'get_ssm_client') as mock_client:
+            mock_client.return_value.get_parameter.return_value = {'Parameter': {'Value': json.dumps(stored)}}
+            assert cloudfront_signing.sign_url(URL) is None
+        mock_client.return_value.get_parameter.assert_called_once_with(
+            Name='/voc/cdn/signing-key', WithDecryption=True)
         mock_logger.exception.assert_called_once_with(message)
         mock_logger.error.assert_not_called()

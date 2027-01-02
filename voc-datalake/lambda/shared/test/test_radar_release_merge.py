@@ -47,18 +47,19 @@ class TestFeatureKey:
 class TestStoreTime:
     def test_the_same_name_months_apart_merges_whatever_the_embedding(self, table):
         store_candidate(table, _candidate('Agent', '2026-03-24', 'https://example-air.example/agent', kind='official'),
-                        _unit(0), TODAY, 'march')
+                        _unit(0), TODAY, 'march', workspace=None)
         outcome = store_candidate(table, _candidate('agent.', None, 'https://travel.example/example-air-agent'),
-                                  _unit(5), TODAY, 'october')
+                                  _unit(5), TODAY, 'october', workspace=None)
         assert outcome == 'merged'
-        [release] = list_releases(table, 'example-air', date(2025, 1, 1), 10)
+        [release] = list_releases(table, 'example-air', date(2025, 1, 1), 10, workspace=None)
         assert (release['feature'], release['release_date'], release['mentions']) == ('Agent', '2026-03-24', 2)
         assert len(release['urls']) == 2
 
     def test_another_name_far_apart_still_files_a_new_record(self, table):
-        store_candidate(table, _candidate('Agent', '2026-03-24', 'https://a.example/example-air-1'), _unit(0), TODAY, 'a')
+        store_candidate(table, _candidate('Agent', '2026-03-24', 'https://a.example/example-air-1'), _unit(0), TODAY,
+                        'a', workspace=None)
         assert store_candidate(table, _candidate('Agent mode', '2026-10-01', 'https://b.example/example-air-2'),
-                               _unit(0), TODAY, 'b') == 'added'
+                               _unit(0), TODAY, 'b', workspace=None) == 'added'
 
     def test_same_name_prefers_the_official_dated_record_among_stored_duplicates(self):
         rows = [{'feature': 'Loops', 'date_approximate': True, 'release_date': '2026-10-25'},
@@ -103,7 +104,7 @@ class TestReadTime:
         for n, day in enumerate(['2026-02-01', '2026-04-01']):
             table.put_item(Item={'pk': 'RELEASE#example-air', 'sk': f'{day}#o{n}', 'release_id': f'o{n}',
                                  'feature': f'Other {n}', 'release_date': day, 'urls': [], 'titles': []})
-        releases = list_releases(table, 'example-air', date(2025, 1, 1), 3, EXAMPLE_AIR)
+        releases = list_releases(table, 'example-air', date(2025, 1, 1), 3, EXAMPLE_AIR, workspace=None)
         assert [r['feature'] for r in releases] == ['Loops', 'Other 1', 'Other 0']
         assert (releases[0]['mentions'], len(releases[0]['urls'])) == (4, 4)
 
@@ -112,13 +113,13 @@ class TestReadTime:
                              'feature': 'Loops', 'release_date': '2026-05-01',
                              'urls': ['https://tools.example/four-layers-of-controls'],
                              'titles': ['Another company outlines four layers of controls']})
-        [release] = list_releases(table, 'example-air', date(2025, 1, 1), 10, EXAMPLE_AIR)
+        [release] = list_releases(table, 'example-air', date(2025, 1, 1), 10, EXAMPLE_AIR, workspace=None)
         assert (release['feature'], release['urls'], release['titles']) == ('Loops', [], [])
 
     def test_without_a_brand_match_the_citations_read_as_stored(self, table):
         table.put_item(Item={'pk': 'RELEASE#example-air', 'sk': '2026-05-01#r1', 'release_id': 'r1', 'feature': 'Loops',
                              'release_date': '2026-05-01', 'urls': ['https://tools.example/x'], 'titles': ['X']})
-        [release] = list_releases(table, 'example-air', date(2025, 1, 1), 10)
+        [release] = list_releases(table, 'example-air', date(2025, 1, 1), 10, workspace=None)
         assert release['urls'] == ['https://tools.example/x']
 
 
@@ -144,5 +145,5 @@ class TestIndexTitles:
                                  'feature': feature, 'release_date': f'2026-05-0{n + 1}',
                                  'urls': [hub, f'https://travel.example/example-air-{story}'],
                                  'titles': ['Coding sessions on mobile', feature]})
-        releases = list_releases(table, 'example-air', date(2025, 1, 1), 10, EXAMPLE_AIR)
+        releases = list_releases(table, 'example-air', date(2025, 1, 1), 10, EXAMPLE_AIR, workspace=None)
         assert [r['titles'] for r in releases] == [['', 'Copilot'], ['', 'Guided reviews']]

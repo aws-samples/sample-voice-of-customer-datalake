@@ -8,7 +8,7 @@ import { test } from '../lib/test'
 import { resolveIds, resolvePath, type Ids } from '../lib/designRun'
 import { roleOf, runStep, pinTheme, settle, site, type Theme } from '../lib/fixtures'
 import { SCREENS } from '../lib/inventory'
-import { apiUrl, type Role } from '../lib/env'
+import { apiUrl, routerPath, type Role } from '../lib/env'
 import { breachOf, enforceBudgets, screenDclBudget, screenSlowestCallBudget, slowestApiCall } from '../lib/budgets'
 
 const THEMES: Record<Role, Theme[]> = { admin: ['dark', 'light'], user: ['dark'] }
@@ -36,7 +36,7 @@ test.describe('screens', () => {
             await settle(page)
             const heading = await page.getByRole('heading').first().textContent().catch(() => null)
             const landedUrl = new URL(page.url())
-            const landed = landedUrl.pathname
+            const landed = routerPath(landedUrl.pathname)
             recorder.note(`landed on ${landed}${landedUrl.search}; first heading: ${heading?.trim() ?? '(none)'}`)
             if (screen.adminOnly === true && role === 'user') {
               expect(landed, 'user must be redirected away from an admin route').not.toMatch(/^\/(admin|data-explorer|settings)/)
@@ -44,8 +44,11 @@ test.describe('screens', () => {
             if (screen.step === 'not-found') {
               await expect(page.getByText('Page not found')).toBeVisible()
             }
-            if (screen.step === 'settings-redirect' && role === 'admin') {
-              expect(landed).toBe('/admin')
+            // `/settings` and `/admin` open General (7.59.00); every other Administration location is its own address.
+            if ((screen.step === 'settings-redirect' || screen.step === 'admin-home') && role === 'admin') {
+              expect(landed).toBe('/admin/general')
+            } else if (screen.step.startsWith('admin-') && role === 'admin') {
+              expect(`${landed}${landedUrl.hash}`, 'the Administration place is its own canonical address').toBe(target)
             }
           },
         })

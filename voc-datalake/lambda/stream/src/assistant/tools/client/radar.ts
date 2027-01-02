@@ -7,9 +7,9 @@
  *     list changed before approval.
  *   - `run_radar_scan`: POST /radar/scan, every brand or one.
  *
- * Both are CARD_ONLY_WRITE_TOOLS (plan/schema.ts): the plan-step runner may not
- * invoke the Radar API, so a plan never names them; "set up Radar for X" runs as
- * approval cards in the chat.
+ * Both are CARD_ONLY_WRITE_TOOLS (plan/schema.ts): the plan-step runner only reads
+ * the Radar API (think steps' `get_radar`), so a plan never names them; "set up
+ * Radar for X" runs as approval cards in the chat.
  *
  * Every Radar read here is GET /radar/brands as the caller, so a brand the user
  * may not see reads as absent.

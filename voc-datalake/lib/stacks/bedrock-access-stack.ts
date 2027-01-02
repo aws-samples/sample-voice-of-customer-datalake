@@ -7,8 +7,9 @@
  *   - AnthropicUseCaseSubmission: Anthropic's first-time use case form. Opt-in
  *     (`anthropicUseCase` in context), hosted by the us-east-1 VocWebSearchStack.
  *   - BedrockModelAgreements: a Marketplace agreement per allowlisted Claude model
- *     (in the app region) plus the persona-avatar image model's. Every deploy,
- *     best effort, hosted by VocCoreStack.
+ *     (in the app region) plus the persona-avatar image model's, and, while an
+ *     enabled plugin reads with them, the web search surface's OpenAI GPT models'
+ *     (in the app region). Every deploy, best effort, hosted by VocCoreStack.
  *
  * So with no form and `-c enableWebSearch=false`, a deployment touches no region
  * but its own.
@@ -27,6 +28,8 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import { z } from 'zod';
 import { ALLOWED_FOUNDATION_MODEL_IDS, IMAGE_MODEL_ID, IMAGE_MODEL_REGION } from '../utils/model-allowlist';
+import { WEB_SEARCH_MODELS, WEB_SEARCH_REGION } from '../utils/web-search-models';
+import { marketplaceProductIdsOf, marketplaceSubscriptionStatements } from '../utils/marketplace-product-ids';
 import { acknowledgeNag } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, bedrockAgreementSuppressions, marketplaceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
 
@@ -201,7 +204,12 @@ export class AnthropicUseCaseSubmission extends Construct {
  * The Bedrock model agreements (EULA + Marketplace subscription), on EVERY
  * deployment, best effort: one per allowlisted Claude model (REQUIRED_MODELS) in
  * the hosting stack's region, and the persona-avatar image model's (IMAGE_MODEL_ID
- * in IMAGE_MODEL_REGION, us-west-2 whatever the app region).
+ * in IMAGE_MODEL_REGION, us-west-2 whatever the app region). With `webSearchModels`
+ * (an enabled plugin reads review pages through Amazon Bedrock web search,
+ * lib/utils/web-search-models.ts `webSearchModelsInUse`), one per OpenAI GPT model of
+ * the web search surface (WEB_SEARCH_MODELS) in WEB_SEARCH_REGION (us-east-1, where every
+ * web search request goes, whatever the app region): their Marketplace offers are accepted
+ * the same way, so nobody accepts them by hand.
  *
  * Bedrock also subscribes a model on its first invocation, but only when the
  * caller holds `aws-marketplace:Subscribe`, and most of this app's Lambda roles do
@@ -230,6 +238,11 @@ export interface ModelAgreementOptions {
    * after fixing what refused an agreement. Absent = nothing re-runs.
    */
   readonly retry?: string;
+  /**
+   * Whether an enabled plugin reads pages with the web search surface's OpenAI GPT models: then their agreements
+   * are requested too, best effort like every other. Absent = none of them.
+   */
+  readonly webSearchModels?: boolean;
 }
 
 export class BedrockModelAgreements extends Construct {
@@ -246,7 +259,10 @@ export class BedrockModelAgreements extends Construct {
 
   private constructor(scope: Construct, id: string, options: ModelAgreementOptions) {
     super(scope, id);
-    const agreements = new ModelAgreementProvider(this, options.retry);
+    const webSearchModels = options.webSearchModels === true ? WEB_SEARCH_MODELS : [];
+    // Subscribe is held to the listings of the models agreed below, and to no other Marketplace product.
+    const productIds = marketplaceProductIdsOf([IMAGE_MODEL_ID, ...REQUIRED_MODELS, ...webSearchModels]);
+    const agreements = new ModelAgreementProvider(this, productIds, options.retry);
     agreements.agree(this, 'ImageModelAgreement', IMAGE_MODEL_ID, IMAGE_MODEL_REGION);
     // Where the app runs. Passed as a property rather than read by the handler, so the
     // template states it.
@@ -254,20 +270,24 @@ export class BedrockModelAgreements extends Construct {
     REQUIRED_MODELS.forEach((modelId, index) => {
       agreements.agree(this, `ClaudeModelAgreement${index}`, modelId, appRegion);
     });
+    webSearchModels.forEach((modelId, index) => {
+      agreements.agree(this, `WebSearchModelAgreement${index}`, modelId, WEB_SEARCH_REGION);
+    });
   }
 }
 
 /**
  * The custom-resource provider that accepts one Bedrock model's agreement (EULA +
  * Marketplace subscription) per custom resource, used by BedrockModelAgreements for
- * the image model and every Claude model alike. Deliberately not a Construct: its
+ * the image model, every Claude model and the web search surface's GPT models alike. Deliberately not a Construct: its
  * resources are created directly in the host construct, so the image agreement's
  * provider kept its logical ids when the Claude agreements joined it.
  */
 class ModelAgreementProvider {
   private readonly serviceToken: string;
 
-  constructor(host: Construct, private readonly retry?: string) {
+  /** `productIds`: the Marketplace listings of the models this provider agrees (lib/utils/marketplace-product-ids.ts). */
+  constructor(host: Construct, productIds: readonly string[], private readonly retry?: string) {
 
     // Lambda function to fetch offer token and create agreement
     const modelAgreementLambda = new lambda.Function(host, 'ModelAgreementLambda', {
@@ -293,11 +313,11 @@ class ModelAgreementProvider {
       resources: ['*'],
     }));
 
-    // AWS Marketplace permissions required for Bedrock model subscriptions
-    modelAgreementLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['aws-marketplace:ViewSubscriptions', 'aws-marketplace:Subscribe'],
-      resources: ['*'],
-    }));
+    // AWS Marketplace permissions required for Bedrock model subscriptions: Subscribe only to the agreed models'
+    // listings (aws-marketplace:ProductId), ViewSubscriptions (no condition key) apart.
+    for (const statement of marketplaceSubscriptionStatements(productIds)) {
+      modelAgreementLambda.addToRolePolicy(statement);
+    }
 
     // Create a custom resource provider
     const modelAgreementProvider = new cr.Provider(host, 'ModelAgreementProvider', {

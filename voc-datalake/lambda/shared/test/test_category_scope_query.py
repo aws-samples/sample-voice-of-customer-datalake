@@ -15,6 +15,11 @@ ROWS = [
     {'pk': 'd', 'category': '', 'source_platform': 'tickets'},   # empty -> 'other'
     {'pk': 'e', 'category': 'delivery'},                         # no source
 ]
+#: A scraper's rows under its name and under that name's key (shared/source_keys.py: `Shop Reviews` -> `shop_reviews`).
+NAMED_ROWS = [
+    {'pk': 'f', 'category': 'delivery', 'source_platform': 'Shop Reviews'},
+    {'pk': 'g', 'category': 'delivery', 'source_platform': 'shop_reviews'},
+]
 
 
 @pytest.fixture
@@ -37,7 +42,6 @@ def _admitted(table, scope: CategoryScope) -> set[str]:
 @pytest.mark.parametrize('scope', [
     CategoryScope(all=False, categories=frozenset({'delivery'})),
     CategoryScope(all=False, categories=frozenset({'other'})),
-    CategoryScope(all=True, source_allow=frozenset({'web'})),
     CategoryScope(all=True, source_deny=frozenset({'tickets'})),
     CategoryScope(all=False, categories=frozenset({'delivery', 'other'}), source_deny=frozenset({'web'})),
 ])
@@ -61,3 +65,55 @@ def test_admits_nothing():
 
 def test_combine_skips_none():
     assert combine(None, None) is None
+
+
+def test_an_explicit_source_grant_is_not_pushed_down_without_the_stored_names():
+    # (it admits a name by its key too, which no IN of the granted ids names: pushed, it would hide `Shop Reviews`)
+    assert scope_filter(CategoryScope(all=True, source_allow=frozenset({'web'}))) is None
+    # an empty grant admits nothing (`admits_nothing`): no IN of no operand is sent
+    assert scope_filter(CategoryScope(all=True, source_allow=frozenset()), ['web']) is None
+
+
+def test_a_grant_past_the_in_limit_is_left_to_the_filter():
+    # metrics-feedback-04: the granted ids plus the names keying to them are one IN, at most 100 operands
+    granted = frozenset(f's{n}' for n in range(MAX_IN_OPERANDS))
+    names = [f'S{n}' for n in range(3)]
+    assert scope_filter(CategoryScope(all=True, source_allow=granted), []) is not None
+    assert scope_filter(CategoryScope(all=True, source_allow=granted), names) is None
+
+
+@pytest.fixture
+def named_table(table):
+    for row in NAMED_ROWS:
+        table.put_item(Item=row)
+    return table
+
+
+@pytest.mark.parametrize('scope', [
+    CategoryScope(all=True, source_allow=frozenset({'shop_reviews'})),
+    CategoryScope(all=True, source_deny=frozenset({'shop_reviews'})),
+    CategoryScope(all=False, categories=frozenset({'delivery'}), source_deny=frozenset({'web'})),
+], ids=['granted', 'restricted', 'restricted-with-categories'])
+def test_the_pushed_down_scope_reads_every_row_the_policy_admits_whatever_the_names_form(named_table, scope):
+    policy = {row['pk'] for row in [*ROWS, *NAMED_ROWS] if admits_item(scope, row)}
+    assert policy <= _admitted(named_table, scope)
+    # (and both forms of the name fall on the same side of the rule)
+    assert ('f' in policy) == ('g' in policy)
+
+
+#: Every stored `source_platform` of the seeded rows: the scope's counted sources (`METRIC#daily_source#<name>` keys).
+STORED_NAMES = ['web', 'app', 'tickets', 'Shop Reviews', 'shop_reviews']
+
+
+@pytest.mark.parametrize('scope', [
+    CategoryScope(all=True, source_allow=frozenset({'shop_reviews'})),
+    CategoryScope(all=True, source_allow=frozenset({'web', 'shop_reviews'})),
+    CategoryScope(all=False, categories=frozenset({'other'}), source_allow=frozenset({'web', 'tickets'})),
+], ids=['granted-by-key', 'granted-two', 'granted-with-categories'])
+def test_a_grant_pushed_down_with_the_stored_names_reads_exactly_what_the_policy_admits(named_table, scope):
+    # metrics-feedback-04: with the counted names the grant is pushed down as `IN (ids + names keying to them)`,
+    # so a capped walk reads only the caller's rows, `Shop Reviews` under the grant `shop_reviews` included
+    condition = scope_filter(scope, STORED_NAMES)
+    assert condition is not None
+    admitted = {row['pk'] for row in named_table.scan(FilterExpression=condition)['Items']}
+    assert admitted == {row['pk'] for row in [*ROWS, *NAMED_ROWS] if admits_item(scope, row)}

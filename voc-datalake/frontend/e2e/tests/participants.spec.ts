@@ -1,6 +1,6 @@
 /**
- * Participants (docs/participants.md): `/participants?tab=lists|people|asks` and a
- * project's Participants tab (`/projects/{id}?tab=participants`).
+ * Participants (docs/participants.md): `/participants/lists|people|asks` and a
+ * project's Participants tab (`/projects/{id}/participants`).
  *
  * Admin, serial:
  * 1. Lists: "New list" → `${RUN_PREFIX}list`, Edit renames it, Delete → "Delete this
@@ -20,8 +20,10 @@
  * 5. MOCK ONLY: one ask to the fixture list "Example Air employees" (@example.com
  *    people) appears under Asks. NEVER in production: an ask emails real people.
  *
- * e2e-user (production only; the mock has no login): no list Delete and no "Delete
- * person" control, and forced admin-only DELETEs are 403.
+ * e2e-user (production only; the mock has no login): not the participants' administrator (8.00.00: in the run's
+ * workspace only its admins are, lambda/shared/participants_access.py; outside one the deployment's `admins`), so the
+ * page says why and offers no list Delete or "Delete person" control, and forced admin-only DELETEs are 403. In the
+ * run's workspace (`E2E_WORKSPACE`) the admin's lists and people are that workspace's own.
  *
  * Lists and people are not ledger kinds: every one made here is deleted in this file
  * (`afterAll` too) and proven gone with a GET.
@@ -38,7 +40,7 @@ import { assertStep, escapeRegExp, isApi, roleOf, settle, site } from '../lib/fi
 import { isRecord } from '../lib/guards'
 import { injectFailure } from '../lib/inject'
 import {
-  addPersonToList, createList, deleteListAs, e2eEmail, erasePersonAs, listIdNamed, personIdByEmail,
+  ERASURE_BUSY_WAIT_MS, addPersonToList, createList, deleteListAs, e2eEmail, erasePersonAs, listIdNamed, personIdByEmail,
   E2E_LEGAL_BASIS, GONE, listStatus, personStatus, readEngagementSettings,
 } from '../lib/participants'
 import { ensureE2eProject } from '../lib/projects'
@@ -58,6 +60,8 @@ const EMAIL = { person: e2eEmail('person'), reachPerson: e2eEmail('reach-person'
 const MOCK_LIST = 'Example Air employees'
 /** An id no person or list has; the admin check comes before the lookup (participants_routes.py). */
 const NOBODY = { person: 'per_e2e0000000000nobody', list: 'lst_e2e0000000000nobody' }
+/** participants.json errors.adminOnly (English), the page for anyone but the participants' administrator. */
+const ADMIN_ONLY = /only an administrator can see people, lists and asks/i
 const EMAIL_OFF = /Email sending is not configured for this deployment, so asks cannot be sent/
 const DRAFT_ISSUES = ['Choose at least one list or person.', 'Write a subject.', 'Write a message.', 'Choose a feedback form.']
 
@@ -68,7 +72,7 @@ const listCard = (page: Page, name: string): Locator =>
   page.getByRole('list', { name: 'Lists' }).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) })
 
 async function openParticipants(page: Page, tab: 'lists' | 'people' | 'asks'): Promise<void> {
-  await page.goto(site(`/participants?tab=${tab}`), { waitUntil: 'domcontentloaded' })
+  await page.goto(site(`/participants/${tab}`), { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Participants', level: 1 })).toBeVisible()
   await expect(page.getByRole('tab', { name: new RegExp(`^${tab}$`, 'i') })).toHaveAttribute('aria-selected', 'true')
 }
@@ -95,6 +99,8 @@ test.describe('participants (admin)', () => {
 
   test.afterAll(async ({}, testInfo) => {
     if (roleOf(testInfo) !== 'admin') return
+    // Each erase may wait out the boards erasure the one before it started (lib/participants.ts erasePersonAs).
+    testInfo.setTimeout(testInfo.timeout + made.people.size * ERASURE_BUSY_WAIT_MS)
     for (const id of made.people) expect(await erasePersonAs(id), `person ${id} gone`).toBe(404)
     for (const id of made.lists) expect(await deleteListAs(id), `list ${id} gone`).toBe(404)
   })
@@ -110,14 +116,17 @@ test.describe('participants (admin)', () => {
       await expect(listCard(page, NAME.list)).toBeVisible()
     })
     await assertStep(page, 'admin', 'participants-list-rename', async () => {
-      await page.getByRole('button', { name: `Edit ${NAME.list}`, exact: true }).click()
+      // Edit and Delete are in the list card's ⋯ menu (two buttons a row, design system rule 10).
+      await page.getByRole('button', { name: `More actions for ${NAME.list}`, exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
       await expect(dialogNamed(page, 'Edit list').getByLabel('Name')).toHaveValue(NAME.list)
       expect(await saveListForm(page, 'Edit list', NAME.renamed, 'PUT')).toBe(listId)
       await expect(listCard(page, NAME.renamed)).toBeVisible()
       await expect(listCard(page, NAME.list)).toHaveCount(0)
     })
     await assertStep(page, 'admin', 'participants-list-delete', async () => {
-      await page.getByRole('button', { name: `Delete ${NAME.renamed}`, exact: true }).click()
+      await page.getByRole('button', { name: `More actions for ${NAME.renamed}`, exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
       const confirm = dialogNamed(page, 'Delete this list?')
       await expect(confirm.getByText(NAME.renamed)).toBeVisible()
       const deleted = page.waitForResponse((r) => isApi(r, 'DELETE', /\/participants\/lists\/[^/]+$/))
@@ -205,7 +214,7 @@ test.describe('participants (admin)', () => {
     const linkedLists = page.getByRole('region', { name: 'Linked lists' })
 
     await assertStep(page, 'admin', 'participants-project-link', async () => {
-      await page.goto(site(`/projects/${encodeURIComponent(projectId)}?tab=participants`), { waitUntil: 'domcontentloaded' })
+      await page.goto(site(`/projects/${encodeURIComponent(projectId)}/participants`), { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('heading', { name: 'Participants', level: 2 })).toBeVisible()
       const add = page.getByRole('region', { name: 'Add participants' })
       await add.getByLabel('Add a list').selectOption({ label: NAME.projectList })
@@ -299,22 +308,15 @@ test.describe('participants (e2e-user)', () => {
     test.skip(roleOf(testInfo) !== 'user', 'the refusals run as e2e-user')
   })
 
-  test('e2e-user sees no delete or erase control', async ({ page }) => {
-    await assertStep(page, 'user', 'participants-user-controls', async (recorder) => {
-      await openParticipants(page, 'lists')
-      await settle(page, 300)
-      await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
-      await openParticipants(page, 'people')
-      await settle(page, 300)
-      const first = page.getByRole('table').getByRole('button').first()
-      if (await first.count() === 0) {
-        recorder.note('no people on the deployment: the person modal is not opened')
-        return
+  test('e2e-user is told why and sees no delete or erase control', async ({ page }) => {
+    await assertStep(page, 'user', 'participants-user-controls', async () => {
+      for (const tab of ['lists', 'people'] as const) {
+        await page.goto(site(`/participants/${tab}`), { waitUntil: 'domcontentloaded' })
+        await expect(page.getByRole('heading', { name: 'Participants', level: 1 })).toBeVisible()
+        await expect(page.getByRole('alert').filter({ hasText: ADMIN_ONLY })).toBeVisible()
+        await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Delete person' })).toHaveCount(0)
       }
-      await first.click()
-      await expect(page.getByRole('button', { name: 'Save' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Delete person' })).toHaveCount(0)
-      await page.keyboard.press('Escape')
     })
   })
 

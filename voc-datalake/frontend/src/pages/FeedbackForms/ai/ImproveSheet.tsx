@@ -1,15 +1,16 @@
 /**
- * @fileoverview "Improve with AI" (UX §12.2): a dialog opened from the Questions tab and the header's ⋯. Step 1 is
+ * @fileoverview "Improve with AI" (UX §12.2): a SideSheet opened from the Questions tab and the header's ⋯. Step 1 is
  * an instruction (with "Try" examples, and "Improve question N" when a question is selected); the AI reads the form
- * as it is now, unsaved edits included. Step 2 is its changes as a diff to accept or reject (FormDiff). Apply writes
- * them into the draft, unsaved; nothing the AI makes is saved until the person saves.
+ * as it is now, unsaved edits included; while it drafts, Stop (asked first) ends it and drops what it would answer.
+ * Step 2 is its changes as a diff to accept or reject (FormDiff). Apply writes them into the draft, unsaved; nothing
+ * the AI makes is saved until the person saves.
  *
  * @module pages/FeedbackForms/ai/ImproveSheet
  */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Sparkles } from 'lucide-react'
-import FormDialog from '../ui/FormDialog'
+import SideSheet from '../../../components/SideSheet/SideSheet'
 import { useDraft } from '../builder/formDraftContext'
 import { useBuilderUi } from '../builder/builderUi'
 import { useAiDraftRequest } from './useAiDraftRequest'
@@ -91,7 +92,9 @@ export default function ImproveSheet({ isOpen, onClose }: Readonly<{ isOpen: boo
   }
   const ask = async (text: string) => {
     asked.current = text
-    const answer = await request.run({ description: text, instruction: text, language: draft.form.language, channel: 'link', base_form: draft.form })
+    // (7.58.01: the removed questions' ids, which none of the AI's questions takes)
+    const answer = await request.run({ description: text, instruction: text, language: draft.form.language, channel: 'link', base_form: draft.form,
+      retired_ids: [...draft.retiredIds] })
     if (answer !== null) improve.propose(draft.form, answer)
   }
   const submit = () => {
@@ -110,7 +113,7 @@ export default function ImproveSheet({ isOpen, onClose }: Readonly<{ isOpen: boo
     : <ReviewFooter proposal={proposal} count={improve.effective.size} held={improve.held} onBack={improve.reset} onApply={apply} />
   return (
     <>
-      <FormDialog isOpen={isOpen} onClose={close} icon={Sparkles} title={t('ai.improve.title')}
+      <SideSheet isOpen={isOpen} onClose={close} size="wide" icon={Sparkles} title={t('ai.improve.title')}
         description={t('ai.improve.description')} footer={footer}>
         {proposal === null
           ? (
@@ -118,7 +121,7 @@ export default function ImproveSheet({ isOpen, onClose }: Readonly<{ isOpen: boo
               selected={selectedAt === -1 ? null : selectedAt + 1} onRetry={() => { void ask(asked.current) }} />
           )
           : <ReviewBody improve={improve} proposal={proposal} />}
-      </FormDialog>
+      </SideSheet>
       <p role="status" className="sr-only">{applied > 0 ? t('ai.improve.applied', { count: applied }) : ''}</p>
     </>
   )

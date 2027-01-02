@@ -2,7 +2,7 @@
  * @fileoverview 5.60 company personas on the persona detail: "Promote to company" is
  * for an admin who can edit the project, never inside the library; it posts the
  * promote route, refreshes the library list and links to it. A copied persona says
- * where it came from.
+ * where it came from. It is an item of the header's ⋯ menu (two controls a row, design system rule 10).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
@@ -15,7 +15,9 @@ import type { PersonaScope } from './personaScope'
 import type { ProjectPersona } from '../../api/projectTypes'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+// (the real store beside the doubles: 7.66.00's in-app micro-feedback reads useAuthStore under the persona)
+vi.mock('../../store/authStore', (importOriginal) =>
+  import('@test/fetchApiRoutes').then((m) => m.authStoreWithOriginal(importOriginal)))
 
 const { default: PersonaDetailView } = await import('./PersonaDetailView')
 
@@ -35,7 +37,13 @@ function renderDetail(persona: ProjectPersona, { scope = projectPersonaScope('pr
   return { invalidate }
 }
 
-const promoteButton = () => screen.queryByRole('button', { name: 'Promote to company' })
+/** The header's ⋯ menu opened (when there is one): its Promote item, or null. */
+async function promoteButton(): Promise<HTMLElement | null> {
+  const menu = screen.queryByRole('button', { name: 'More actions for Deadline-Driven Dana' })
+  if (menu === null) return null
+  await userEvent.click(menu)
+  return screen.queryByRole('menuitem', { name: 'Promote to company' })
+}
 
 beforeEach(() => {
   resetFetchApi()
@@ -43,33 +51,33 @@ beforeEach(() => {
 })
 
 describe('Promote to company', () => {
-  it('is offered to an admin who can edit the project', () => {
+  it('is offered to an admin who can edit the project', async () => {
     renderDetail(DANA)
-    expect(promoteButton()).toBeInTheDocument()
+    expect(await promoteButton()).toBeInTheDocument()
   })
 
-  it('is not offered to a non-admin editor', () => {
+  it('is not offered to a non-admin editor', async () => {
     adminFlag.isAdmin = false
     renderDetail(DANA)
-    expect(promoteButton()).not.toBeInTheDocument()
+    expect(await promoteButton()).toBeNull()
   })
 
-  it('is not offered to an admin on a project they can only view', () => {
+  it('is not offered to an admin on a project they can only view', async () => {
     renderDetail(DANA, { canEdit: false })
-    expect(promoteButton()).not.toBeInTheDocument()
+    expect(await promoteButton()).toBeNull()
   })
 
-  it('is never offered inside the company library', () => {
+  it('is never offered inside the company library', async () => {
     renderDetail(DANA, { scope: COMPANY_PERSONA_SCOPE })
-    expect(promoteButton()).not.toBeInTheDocument()
+    expect(await promoteButton()).toBeNull()
   })
 
   it('posts the promote route, refreshes the library and links to it', async () => {
     route({ [PROMOTE]: () => ({ success: true, persona: { ...DANA, persona_id: 'persona_new' } }) })
     const user = userEvent.setup()
     const { invalidate } = renderDetail(DANA)
-    await user.click(screen.getByRole('button', { name: 'Promote to company' }))
-    expect(await screen.findByRole('link', { name: 'Open the library' })).toHaveAttribute('href', '/company?tab=personas')
+    await user.click(await promoteButton() ?? document.body)
+    expect(await screen.findByRole('link', { name: 'Open the library' })).toHaveAttribute('href', '/company/personas')
     expect(fetchApi).toHaveBeenCalledWith('/projects/proj_1/personas/persona_1/promote', expect.objectContaining({ method: 'POST' }))
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['company-personas'] }))
   })
@@ -78,7 +86,7 @@ describe('Promote to company', () => {
     fetchApi.mockRejectedValue(new Error('API Error: 500'))
     const user = userEvent.setup()
     renderDetail(DANA)
-    await user.click(screen.getByRole('button', { name: 'Promote to company' }))
+    await user.click(await promoteButton() ?? document.body)
     expect(await screen.findByRole('alert')).toHaveTextContent("couldn't be copied to the company library")
   })
 })

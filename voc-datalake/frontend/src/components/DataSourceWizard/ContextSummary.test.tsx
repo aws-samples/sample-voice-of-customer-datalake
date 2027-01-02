@@ -178,6 +178,33 @@ describe('ContextSummary', () => {
     })
   })
 
+  describe('A selected-only summary (the merge wizard, 7.622.00)', () => {
+    // A merge reads only the documents, research and personas ticked: "All 3 documents" described a merge the wizard
+    // refuses ("Select at least 2 documents").
+    it.each([
+      ['documents', { useDocuments: true }, 'Documents:'],
+      ['research', { useResearch: true }, 'Research:'],
+      ['personas', { usePersonas: true }, 'Personas:'],
+    ])('says none selected for %s when none is ticked, never all of them', (_what, toggles, label) => {
+      render(<ContextSummary config={createConfig(toggles)} personas={mockPersonas} documents={mockDocuments} selectedOnly />)
+
+      expect(screen.getByText(label).closest('p')).toHaveTextContent(`${label} None selected`)
+    })
+
+    it('lists the two documents ticked', () => {
+      const config = createConfig({ useDocuments: true, selectedDocumentIds: ['d1', 'd2'] })
+      render(<ContextSummary config={config} personas={[]} documents={mockDocuments} selectedOnly />)
+
+      expect(screen.getByText('Documents:').closest('p')).toHaveTextContent('Documents: Product Spec, PR/FAQ Doc')
+    })
+
+    it('leaves the generation wizards, which pass no prop, reading none ticked as all', () => {
+      renderSummary({ useDocuments: true }, { documents: mockDocuments })
+
+      expect(screen.getByText('Documents:').closest('p')).toHaveTextContent('Documents: All 2 documents')
+    })
+  })
+
   describe('Multiple Sources', () => {
     it('shows all enabled sources together', () => {
       renderSummary(

@@ -42,8 +42,10 @@ function insightsParams({ board, days }: InsightsQuery): string {
   return params.toString()
 }
 
+/** The current workspace's boards' figures (fetchApi's default scope: `X-Workspace-Id` in a workspace, the
+ * deployment's boards outside one). */
 export async function getFeatureRequestInsights(query: InsightsQuery): Promise<FeatureRequestInsights> {
-  return normalizeInsights(await fetchApi<unknown>(`/feature-requests/insights?${insightsParams(query)}`))
+  return normalizeInsights(await fetchApi<unknown>(`/feature-requests/insights?${insightsParams(query)}`, { method: 'GET' }))
 }
 
 /** Admin: queue a page of not-yet-enriched requests (`board` omitted = every board). */

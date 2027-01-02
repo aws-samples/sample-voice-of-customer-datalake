@@ -60,7 +60,7 @@ const unlinkedForm = {
 
 type StoredForm = Readonly<{ form_id: string; name: string; project_id?: string; document_id?: string }>
 
-/** The forms the spec serves: the picker edits the link of the one it opens (Settings › Linked project, 7.04.00). */
+/** The forms the spec serves: the picker edits the link of the one it opens (Settings › Linked project, 7.55.00). */
 const served: { forms: readonly StoredForm[] } = { forms: [] }
 
 /** The picker as the builder's Settings tab holds it: the form's link, and what it is now (`link-value`). */

@@ -80,15 +80,15 @@ class TestLegacyClient:
         client.connect()
         prompts = [p['name'] for p in _result(client.request('prompts/list'))['prompts']]
         resources = [r['uri'] for r in _result(client.request('resources/list'))['resources']]
-        assert prompts == ['weekly_summary', 'triage_urgent', 'prfaq_from_feedback']
+        assert prompts == ['weekly_summary', 'triage_urgent', 'prfaq_from_feedback', 'playbook']
         assert resources == ['voc://categories', 'voc://company-context']
 
     def test_the_prfaq_prompt_depends_on_the_token_scope(self, world):
         params = {'name': 'prfaq_from_feedback', 'arguments': {'topic': 'Lost bags'}}
         read_text = _prompt_text(world.client(world.mint('alice', scope='read')).request('prompts/get', params))
         write_text = _prompt_text(world.client(world.mint('alice', scope='write')).request('prompts/get', params))
-        assert 'create_document' not in read_text
-        assert 'Only when the user confirms, save it with create_document' in write_text
+        assert 'documents_create' not in read_text
+        assert 'Only when the user confirms, save it with documents_create' in write_text
 
     def test_a_prompt_get_is_audited_without_its_arguments(self, world):
         minted = world.mint('alice', scope='read')
@@ -164,5 +164,5 @@ class TestModernClient:
 
     def test_lists_are_served(self, world):
         minted = world.mint('alice', scope='read')
-        assert len(_result(_modern(world, minted, 'prompts/list', {}))['prompts']) == 3
+        assert len(_result(_modern(world, minted, 'prompts/list', {}))['prompts']) == 4
         assert len(_result(_modern(world, minted, 'resources/list', {}))['resources']) == 2

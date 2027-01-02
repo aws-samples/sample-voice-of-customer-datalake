@@ -191,7 +191,9 @@ describe('frontend/scripts/update-env.sh', () => {
       ...[...runtimeConfig.matchAll(/import\.meta\.env\.(VITE_[A-Z_]+)/g)].map((m) => m[1]),
     ]
       // Local-only escape hatches have no CloudFormation output to read from.
-      .filter((name) => name !== 'VITE_ENABLE_WEB_SEARCH');
+      .filter((name) => name === undefined
+        || !['VITE_ENABLE_WEB_SEARCH', 'VITE_ENABLE_ENGINEERING', 'VITE_ENABLE_WORKSPACE_DELETE',
+          'VITE_ENABLE_VOICE', 'VITE_PROJECTS_PER_WORKSPACE', 'VITE_BEDROCK_WEB_SEARCH'].includes(name));
     expect(required.length, 'expected runtimeConfig.ts to read VITE_ vars').toBeGreaterThan(0);
 
     const written = new Set(
@@ -343,10 +345,10 @@ function schemaKeys(): string[] {
 }
 
 /**
- * Keys both writers still emit for browsers on a cached older bundle, which RuntimeConfigSchema no
- * longer reads. Each leaves with the resource it names (5.64.00: the identity pool, kept one more release).
+ * The identity pool's id left config.json in 8.00.00 (it was transitional since 5.64.00, for cached older bundles):
+ * neither writer emits it, and deploy.sh no longer fetches the output.
  */
-const TRANSITIONAL_CONFIG_KEYS = ['cognito.identityPoolId'];
+const RETIRED_CONFIG_KEY = 'cognito.identityPoolId';
 
 /** The CDK runtimeConfig's keys with every option on; one synth shared by the cases below. */
 const cdkConfigKeys = (() => {
@@ -378,22 +380,16 @@ describe('runtime config.json keys', () => {
     const cdkKeys = cdkConfigKeys();
     const schema = schemaKeys();
     expect(deployShConfigKeys(), 'deploy.sh vs the CDK runtimeConfig').toStrictEqual(cdkKeys);
-    expect(schema, 'RuntimeConfigSchema vs the CDK runtimeConfig (less the transitional keys)')
-      .toStrictEqual(cdkKeys.filter((key) => !TRANSITIONAL_CONFIG_KEYS.includes(key)));
+    expect(schema, 'RuntimeConfigSchema vs the CDK runtimeConfig').toStrictEqual(cdkKeys);
   }, SYNTH_TIMEOUT_MS);
 
-  it('each transitional key is still written and no longer read (a stale entry fails here)', () => {
-    for (const key of TRANSITIONAL_CONFIG_KEYS) {
-      expect(cdkConfigKeys(), `${key} is still written`).toContain(key);
-      expect(schemaKeys(), `${key} is no longer read`).not.toContain(key);
-    }
+  it('neither writer emits the retired identity pool id', () => {
+    expect(cdkConfigKeys(), 'the CDK runtimeConfig').not.toContain(RETIRED_CONFIG_KEY);
+    expect(deployShConfigKeys(), 'deploy.sh').not.toContain(RETIRED_CONFIG_KEY);
   }, SYNTH_TIMEOUT_MS);
 
-  it('deploy.sh refuses an empty IdentityPoolId exactly while cognito.identityPoolId is transitional', () => {
-    // The guard keeps a cached older page working; left behind after the key goes, it would fail
-    // `deploy:frontend` once the pool and its output are deleted.
-    const guarded = readFileSync(DEPLOY_SH, 'utf8').includes('Error: Could not fetch IdentityPoolId from $CORE_STACK');
-    expect(guarded, 'the IdentityPoolId guard in deploy.sh').toBe(TRANSITIONAL_CONFIG_KEYS.includes('cognito.identityPoolId'));
+  it('deploy.sh no longer reads the IdentityPoolId output, which VocCoreStack no longer declares', () => {
+    expect(readFileSync(DEPLOY_SH, 'utf8')).not.toContain('IdentityPoolId');
   });
 
   it('reads real key sets (each parser sees nested keys), so equality is not vacuous', () => {
@@ -405,10 +401,13 @@ describe('runtime config.json keys', () => {
 
   it('reads the board, email and hosted-UI values from outputs a stack declares', () => {
     const deploy = readFileSync(DEPLOY_SH, 'utf8');
-    const stacks = ['core-stack.ts', 'api-stack.ts'].map((f) => readFileSync(join(PROJECT_ROOT, 'lib', 'stacks', f), 'utf8')).join('\n');
-    for (const key of ['BoardUserPoolId', 'BoardUserPoolClientId', 'EmailAvailable', 'UserPoolDomain', 'PasskeyAvailable']) {
+    // (core-outputs.ts: VocCoreStack's outputs, created on the stack it is handed)
+    const stacks = ['core-stack.ts', 'core-outputs.ts', 'api-stack.ts']
+      .map((f) => readFileSync(join(PROJECT_ROOT, 'lib', 'stacks', f), 'utf8')).join('\n');
+    for (const key of ['BoardUserPoolId', 'BoardUserPoolClientId', 'EmailAvailable', 'UserPoolDomain', 'PasskeyAvailable',
+      'EngineeringAvailable']) {
       expect(deploy).toContain(`select(.OutputKey=="${key}")`);
-      expect(stacks).toMatch(new RegExp(`new cdk\\.CfnOutput\\(this, '${key}'`));
+      expect(stacks).toMatch(new RegExp(`new cdk\\.CfnOutput\\((?:this|stack), '${key}'`));
     }
   });
 
@@ -425,5 +424,17 @@ describe('runtime config.json keys', () => {
     expect(block).toMatch(/^if ! \[\[ "\$HOSTED_UI_DOMAIN" =~ \$HOSTED_UI_HOST_PATTERN \]\]; then/);
     expect(block).toContain('echo "WARNING: VocCoreStack output UserPoolDomain is ${HOSTED_UI_DOMAIN:-missing}');
     expect(block).not.toMatch(/\bexit\b/);
+  });
+});
+
+// The bootstrap runs without the app (3h-S12a-2a's follow-up): with one, `cdk bootstrap` synthesizes it, and a synth
+// with the projects' switch off reads the switch's deployed record and refuses an account not bootstrapped yet, so a
+// new account's first bootstrap would be refused. `--app=` (empty) overrides cdk.json's app; with no app an explicit
+// environment is needed, and `unknown-account` / `unknown-region` resolve to the credentials' own.
+describe('the bootstrap script', () => {
+  it('bootstraps without the app, in the account and region of the credentials', () => {
+    const pkg = PackageScriptsSchema.parse(JSON.parse(readFileSync(join(PROJECT_ROOT, '..', 'package.json'), 'utf8')));
+    expect((pkg.scripts?.['cdk:bootstrap'] ?? '').split(/\s+/))
+      .toStrictEqual(expect.arrayContaining(['bootstrap', '--app=', 'aws://unknown-account/unknown-region']));
   });
 });

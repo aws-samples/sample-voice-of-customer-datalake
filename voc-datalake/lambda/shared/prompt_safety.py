@@ -44,9 +44,25 @@ DATA_BLOCK_TAGS = (
     'author_draft',
     # Feedback-board requests, a separate evidence source (shared/feature_request_context.py).
     'feature_requests',
+    # A prototype's screens, headings and visible text (shared/prototype_outline.py): model-written HTML,
+    # read by the assistant (its get_prototype_outline tool) and MCP clients as data.
+    'prototype_outline',
+    # The PRD / PR/FAQ text a walkthrough draft is written from (shared/prototype_walkthrough_draft.py).
+    'walkthrough_source',
     # A feedback form's AI draft (shared/forms_v2_draft.py): what the person asked for, and the form they have now.
     'form_brief',
     'current_form',
+    # A form report's AI summary (shared/forms_v2_report_ai.py): the open-text answers it groups into themes.
+    'form_answers',
+    # The Validate step (shared/validation_ai.py, 7.68.00): the criteria and tasks a person wrote, and the real
+    # testers' results (their "What was missing?" answers among them) a report's summary reads.
+    'validation_script',
+    'validation_results',
+    # A project's product description (api/product_context.py ``build_product_context_block``, 7.104.00): the fields a
+    # person typed or accepted from an extract of the product sources, in the PRD, PR/FAQ and prototype prompts.
+    'product_context',
+    # The enrichment model's name and address pass (shared/pii_llm.py, 8.00.00 G122): the customer's texts it reads.
+    'feedback',
 )
 
 _TAG_RE = re.compile(
@@ -86,6 +102,11 @@ _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 
+#: What a customer's text that reads like an instruction to a model shows in a prompt instead (the revise-from-comments
+#: evidence, a persona's evidence pack).
+WITHHELD = '[withheld: this text reads like an instruction to the AI]'
+
+
 def injection_findings(text: object) -> list[str]:
     """Names of the injection patterns ``text`` matches ([] when clean).
 
@@ -118,3 +139,8 @@ def data_block(tag: str, body: str) -> str:
     if not content:
         return ''
     return f'<{tag}>\n{DATA_NOTICE}\n\n{neutralise_tags(content)}\n</{tag}>'
+
+
+def data_block_room(tag: str) -> int:
+    """What ``data_block`` adds around its body (its tags and notice): a prompt budget leaves it room (8.00.00)."""
+    return len(data_block(tag, '.')) - 1

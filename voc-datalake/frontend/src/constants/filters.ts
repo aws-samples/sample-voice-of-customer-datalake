@@ -1,8 +1,11 @@
 // Shared filter constants for feedback data
-export const SOURCES = [
-  'webscraper',
+import { S3_TRIGGER_PLUGINS, SCRAPER_CONFIGS_PLUGIN } from '../plugins/capabilities'
+
+// The scraper list's plugin, manual import and the S3 import's (their manifests' capabilities, never spelled ids).
+export const SOURCES: string[] = [
+  ...(SCRAPER_CONFIGS_PLUGIN === undefined ? [] : [SCRAPER_CONFIGS_PLUGIN]),
   'manual_import',
-  's3_import',
+  ...S3_TRIGGER_PLUGINS,
 ]
 
 export const CATEGORIES = [

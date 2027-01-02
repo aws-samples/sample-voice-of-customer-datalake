@@ -20,6 +20,8 @@ import re
 from decimal import Decimal
 from typing import Final
 
+from shared.digests import SHA256_HEX_RE
+
 # ECMAScript WhiteSpace + LineTerminator — what String.prototype.trim removes (Python's
 # str.strip() also removes \x1c-\x1f and \x85, so it cannot be used).
 _JS_TRIM_RE: Final = re.compile(
@@ -111,8 +113,8 @@ def canonical_json(value: object) -> str:
     raise CanonicalJsonError(f'no canonical form for {type(value).__name__}')
 
 
-#: What :func:`canonical_write_fingerprint` returns: a lowercase sha256 hex digest.
-FINGERPRINT_RE: Final = re.compile(r'[0-9a-f]{64}')
+#: What :func:`canonical_write_fingerprint` returns: a lowercase sha256 hex digest (shared/digests.py's one pattern).
+FINGERPRINT_RE: Final = SHA256_HEX_RE
 
 
 def canonical_write_fingerprint(tool: str, args: dict) -> str:

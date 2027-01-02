@@ -54,6 +54,17 @@ regexTarget = "match"
 regexes = ['''tok_[0-9a-f]{16}\b''']
 
 [[allowlists]]
+description = """An S3 object key in a JSON body (`"key":"ws/…"`, a workspace-scoped key under `ws/<workspace>/`) is a
+path, not a credential: the engineering objects' migration tests (7.415.00) copy such a body byte for byte. Only the
+`ws/` prefix, and only in the Lambdas' test folders: the rule still fires on any other `"key":` value and anywhere
+else."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^voc-datalake/lambda/.*/test/''']
+regexTarget = "match"
+regexes = ['''key"\s*:\s*"ws/[A-Za-z0-9_./-]+"''']
+
+[[allowlists]]
 description = "`logo_pending_s3_key` is a DynamoDB attribute NAME (an S3 object key), not a credential."
 targetRules = ["generic-api-key"]
 regexTarget = "match"
@@ -65,7 +76,26 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''^voc-datalake/lambda/shared/test/test_mcp_tokens_mutation\.py$''']
 regexTarget = "match"
-regexes = ['''_SECRET_HEX = .fedcba9876543210.''']
+regexes = ['''_SECRET_HEX = ['"]fedcba9876543210['"]''']
+
+[[allowlists]]
+description = """S3 object keys in E3's envelope routing test (7.340.00): `key='inbound/abc123'` names a stored email's
+object under the inbound prefix, not a credential. Only that file and that key shape."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^voc-datalake/lambda/email_intake/test/test_envelope_routing\.py$''']
+regexTarget = "line"
+regexes = ['''key='inbound/[a-z0-9]+'''']
+
+[[allowlists]]
+description = """A made-up access key id in the deployed record's read test (7.326.00): the test checks that a failed
+read's message has its ARN, account and access key replaced (`<access key>`) before it is shown. Not a credential;
+only that literal, only that file."""
+targetRules = ["aws-access-token"]
+condition = "AND"
+paths = ['''^voc-datalake/lib/utils/deployed-record-read\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''AKIAABCDEFGHIJKLMNOP''']
 
 [[allowlists]]
 description = """The PEM header in an assertion regex (`/-----BEGIN PRIVATE KEY-----/`): the test checks the
@@ -75,3 +105,19 @@ condition = "AND"
 paths = ['''^voc-datalake/lib/stacks/cdn-signing-keys\.test\.ts$''']
 regexTarget = "line"
 regexes = ['''-----BEGIN PRIVATE KEY-----/\)''']
+
+[[allowlists]]
+description = "A hex stand-in for a GitHub App's OAuth client secret in a test that it is never kept: not a real one."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^voc-datalake/lambda/engineering/connectors/test/test_public_workflow\.py$''']
+regexTarget = "match"
+regexes = ['''CLIENT_SECRET = ['"]0123456789abcdef0123456789abcdef01234567['"]''']
+
+[[allowlists]]
+description = "A Kiro API key's stand-in in the Kiro harness's tests: not a real key."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness\.py$''']
+regexTarget = "match"
+regexes = ['''KEY = ['"]kiro-test-key-0123456789['"]''']

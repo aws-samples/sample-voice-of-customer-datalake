@@ -11,7 +11,7 @@ import re
 import secrets
 import time
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, Final
 
 import boto3
 from aws_lambda_powertools.event_handler import Response, content_types
@@ -51,12 +51,16 @@ from product_context import (
 from projects import (
     add_persona_note,
     add_project_member,
+    check_document_text,
+    check_new_document_text,
     create_document,
     create_project,
     delete_document,
     delete_persona,
     delete_project,
+    document_saver,
     duplicate_document,
+    ensure_document_feedback,
     ensure_persona_feedback,
     ensure_research_feedback,
     feedback_filters_from_body,
@@ -70,7 +74,6 @@ from projects import (
     remove_project_member,
     require_persona,
     restore_document,
-    run_research,
     search_member_candidates,
     set_project_visibility,
     stored_document_type,
@@ -81,14 +84,20 @@ from projects import (
     update_project_member,
 )
 from shared import (
+    ai_mode,
     ai_writing,
+    artifact_ai_mode,
     assist_jobs,
     category_access,
     category_gate,
     company_personas_routes,
     decision_records,
+    document_comments,
+    document_history,
+    document_lineage_routes,
     document_review,
     document_review_routes,
+    document_revision,
     document_series,
     draft_intent,
     feature_request_context,
@@ -98,16 +107,34 @@ from shared import (
     model_profile,
     persona_copy_routes,
     persona_evidence_marker,
+    persona_grounding_routes,
+    product_proposal_routes,
+    product_source_routes,
+    product_source_worker,
     project_access,
     project_gate,
+    project_object_retry,
+    project_request_scope,
+    project_validation_routes,
+    prototype_draft_discard,
+    prototype_drafts,
+    prototype_feedback,
+    prototype_outline,
     prototype_pins,
+    prototype_walkthrough,
+    prototype_walkthrough_draft,
     row_lineage_ack,
+    voice_session_routes,
+    write_audit,
 )
 from shared import prioritization_axes as axes_mod
+from shared.actor_stamp import REQUESTED_BY_CONFIG
 from shared.api import (
     MAX_PERSONAS_PER_GENERATION,
+    RESEARCH_FEEDBACK_DAYS,
     api_handler,
     create_api_resolver,
+    decimal_default,
     get_caller_subject,
     # Appended rather than sorted in, to avoid a conflict with #344 and #330 while
     # they are open; sort this block once both have landed.
@@ -115,12 +142,25 @@ from shared.api import (
     validate_bool,
     validate_date_basis,
     validate_int,
+    validate_requested_days,
+    validate_string_list,
 )
-from shared.aws import get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
+from shared.aws import (
+    CONDITION_FAILED,
+    cancellation_codes,
+    cancelled_by_condition,
+    get_dynamodb_resource,
+    invoke_lambda_async,
+    is_conditional_check_failure,
+)
 from shared.caller_claims import first_claim
 from shared.company_personas import is_company_container
+from shared.concurrency import ordered_map
 from shared.data_version import bump_config_version
 from shared.delete_audit import actor_from_event
+from shared.document_comments import TEAM_MEMBER_NAME
+from shared.document_feedback import DOCUMENT_FEEDBACK_DAYS, validated_feedback_lists
+from shared.document_save_checks import Saver
 from shared.document_versions import MERGE_OUTPUT_TYPES, MERGE_VERSIONED_DOCUMENT_TYPES, split_versioned_title
 from shared.dynamo_paging import query_all
 from shared.exceptions import (
@@ -132,31 +172,54 @@ from shared.exceptions import (
     ServiceError,
     ValidationError,
 )
+from shared.focus_group_documents import FOCUS_GROUP_TYPE
+from shared.http_statuses import NOT_FOUND_MESSAGE
+from shared.human_documents import HUMAN_DOC_TYPES
+from shared.ingest_tables import scoped_calls
 from shared.jobs import create_job
 from shared.logging import logger, tracer
-from shared.persona_import import validate_import_config
+from shared.persona_import import PDF_MEDIA_TYPE, PDF_TEXT_FLAG, validate_import_config
+from shared.persona_import_pdf import pdf_text
+from shared.prioritization_ballots import ballots_moved, ballots_pk, board_ballots, is_ballot, is_moved_marker
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
     BALLOT_TRANSACT_ROW_INDEX,
+    LEGACY_SCORES_SK,
     PRIORITIZATION_PK,
     ROW_BALLOT_WRITES_FIELD,
     ROW_FROZEN_AT_FIELD,
     ROW_SK_PREFIX,
+    parse_ballot_sk,
 )
 from shared.prioritization_row_batch import batch_project_ids, ensure_rows_batch
+from shared.prioritization_row_counts import decrement_entry, ensure_row_count, increment_entry, read_row_count
 from shared.project_access import Caller, ProjectAccess
+from shared.project_keys import (
+    PROTOTYPE_SK_PREFIX,
+    REFERENCE_DOCUMENT_PREFIXES,
+    project_id_of,
+    project_pk,
+)
+from shared.project_request_scope import DEPLOYMENT, ProjectScope, refuse_project_create_elsewhere
 from shared.project_writes import (
     PROJECT_DELETION_ATTRIBUTE,
     is_project_tombstone,
     is_verification_fixture,
-    project_pk,
 )
+from shared.prototype_versions import save_walkthrough, version_html
+from shared.prototypes import prototype_draft_signed_url
 from shared.request_body import json_body_value, json_object_body
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN, is_clampable_number, validated_row_id
+from shared.scoped_keys import scoped_pk
+from shared.scoped_query import iter_partition
+from shared.subcategory_scope import subcategory_selection
 from shared.tables import configured_table, get_aggregates_table, get_jobs_table, get_projects_table
 from shared.timestamps import now_iso
 from shared.voting_session_close import close_project_sessions, close_row_sessions
 from shared.warm_init import warm_at_init
+from shared.workspace_config import get_scoped_item
+from shared.workspace_routing import workspace_payload
+from shared.ws_repo import WorkspaceScope
 
 # API resolver with standard CORS
 app = create_api_resolver()
@@ -173,6 +236,9 @@ app = create_api_resolver()
 # `project_access.required_level`; the decision from `resolve_access`.
 
 _CALLER_CONTEXT_KEY = document_review_routes.CALLER_CONTEXT_KEY
+#: The document types ``POST /projects/{id}/documents`` files with the reviews they cite, checked against the caller's
+#: categories: a saved focus group and (8.00.00) a hand-written PR/FAQ / PRD.
+CITING_DOC_TYPES: Final = (FOCUS_GROUP_TYPE, *HUMAN_DOC_TYPES)
 _ACCESS_CONTEXT_KEY = document_review_routes.ACCESS_CONTEXT_KEY
 
 
@@ -190,34 +256,366 @@ def _caller_category_scope() -> dict:
     applies it); a restricted user's persona/research/document job therefore
     never quotes a review they could not see. Admins cost no read.
     """
-    scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table())
+    # In a workspace: its categories, restricted sources and the person's row there, where its admin role (never the
+    # deployment's `admins` group) sees everything (shared/category_gate.py ``scope_in``).
+    scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(),
+                                          context=_request_scope().context)
     return category_access.scope_to_config(scope)
 
 
-def _gate_meta(project_id: str) -> dict | None:
+_SCOPE_CONTEXT_KEY = project_request_scope.SCOPE_CONTEXT_KEY
+
+
+def _gate_meta(project_id: str, workspace: WorkspaceScope | None) -> dict | None:
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
-    return project_gate.read_gate_meta(table, project_id)
+    return project_gate.read_gate_meta(table, project_id, workspace=workspace)
 
 
-def _project_access_for(project_id: str, caller: Caller, level: str) -> ProjectAccess:
-    """The caller's access, or the refusal the HTTP contract prescribes.
+def _project_access_for(project_id: str, caller: Caller, level: str, scope: ProjectScope, *,
+                        reach_a_stopped_delete: bool = False, for_cleanup: bool = False) -> ProjectAccess:
+    """The caller's access, or the refusal the HTTP contract prescribes, decided in the request's ``scope`` (the
+    deployment's projects, or a workspace's from the caller's membership there: shared/project_request_scope.py).
 
     The company persona library's reserved container (shared/company_personas.py) is not a
-    project: every ``/projects/{id}/...`` route answers it 404, admins included.
+    project: every ``/projects/{id}/...`` route answers it 404, admins included. A deployment admin's missing or
+    deleted project is the same 404 (the gate reads its META, since 7.197.00 here and 7.198.00 in the gate itself);
+    ``reach_a_stopped_delete``: the project's own delete still reaches a delete that began and stopped;
+    ``for_cleanup``: a route that tidies what a delete left (the board admin's row delete) keeps the admin's pass.
     """
     if is_company_container(project_id):
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
     return project_gate.require_project_level(
-        lambda: _gate_meta(project_id), caller, level,
+        lambda: _gate_meta(project_id, scope.workspace), caller, level,
+        workspace=scope.workspace, membership=scope.membership, reach_a_stopped_delete=reach_a_stopped_delete,
+        for_cleanup=for_cleanup,
     )
+
+
+_P = '/projects/<project_id>'
+_DOC = f'{_P}/documents/<document_id>'
+_PROTO = f'{_P}/prototypes/<document_id>'
+_PERSONA = f'{_P}/personas/<persona_id>'
+
+#: The product documents and the Product tab's sources and proposals (3h-S3b, 7.106.00): api/product_context.py,
+#: shared/product_source_routes.py and shared/product_proposal_routes.py, each passing the request's scope to every
+#: store, the twin's event naming the resolved workspace. The extract is not among them: its job is 3h-S8's.
+PRODUCT_ROUTES: Final = frozenset({
+    ('GET', f'{_P}/product-context'), ('PUT', f'{_P}/product-context'), ('GET', f'{_P}/product-docs'),
+    ('POST', f'{_P}/product-docs/upload-url'), ('DELETE', f'{_P}/product-docs/<doc_id>'),
+    ('POST', f'{_P}/product-docs/<doc_id>/uploaded'), ('POST', f'{_P}/product-docs/<doc_id>/refresh'),
+    ('POST', f'{_P}/product-docs/urls'), ('POST', f'{_P}/product-docs/answers'),
+    ('GET', f'{_P}/product-proposals/latest'), ('POST', f'{_P}/product-proposals/<proposal_id>/accept'),
+    ('POST', f'{_P}/product-proposals/<proposal_id>/dismiss'),
+})
+
+#: A project's decisions (3h-S3c, 7.116.00): the create and the edit pass the request's scope to
+#: shared/decision_records.py, which reads and writes the project's partition in it. Pursue is not among them: it
+#: starts the PR/FAQ generation, a job of 3h-S8's.
+DECISION_ROUTES: Final = frozenset({('POST', f'{_P}/decisions'), ('PUT', f'{_P}/decisions/<document_id>')})
+
+#: The personas' evidence (3h-S3c, 7.121.00): the pack, its freshness and the refresh (shared/persona_grounding_routes.py)
+#: read the persona, the project's filters and the reviews in the request's scope, and the caller's category scope
+#: against that workspace's configuration.
+GROUNDING_ROUTES: Final = frozenset({
+    ('POST', f'{_P}/personas/evidence-pack'), ('GET', f'{_PERSONA}/evidence-freshness'),
+    ('POST', f'{_PERSONA}/evidence/refresh'),
+})
+
+#: A document's lineage (8.00.00, G138): its cited sentences and their reviews' Silver rows and raw bucket keys
+#: (shared/document_lineage_routes.py) read the document, the reviews and the caller's category scope in the request's
+#: scope.
+LINEAGE_ROUTES: Final = frozenset({('GET', f'{_DOC}/lineage')})
+
+#: The prioritization board (3h-S3c, part 3): its rows, the ballots cast on the page and its scoring setup are rows of
+#: the request's scope's own board partition (``_board_pk``), a row's project is read and gated in that scope, and the
+#: "every row" bypass is that scope's admin (``_board_admin``). The room votes (api/ballots_handler.py) score the same
+#: board: the deployment's, or a workspace's own (``WS#{ws}#PRIORITIZATION``, its sessions and ballots in that scope).
+BOARD_ROUTES: Final = frozenset({
+    ('GET', '/projects/prioritization'), ('PUT', '/projects/prioritization'), ('PATCH', '/projects/prioritization'),
+    ('POST', '/projects/prioritization/rows'), ('POST', '/projects/prioritization/rows/compose'),
+    ('PATCH', '/projects/prioritization/rows/<row_id>'), ('PUT', '/projects/prioritization/rows/<row_id>/lineage-ack'),
+    ('DELETE', '/projects/prioritization/rows/<row_id>'), ('GET', '/projects/prioritization/config'),
+    ('PUT', '/projects/prioritization/config'),
+})
+
+#: A document's and a persona's delete (3h-S4, part 1): api/projects.py ``delete_document`` and ``delete_persona`` in
+#: the request's scope (the row, the counter, the saved revisions, the avatar objects, the citing documents, the
+#: ``AUDIT#delete`` row naming the workspace; a prototype's HTML object under ``ws/{ws}/`` since 3h-S7's part 2b). The
+#: project's delete (3h-S4, part 2): ``delete_project`` in the request's scope (its META and fence, its registry
+#: row's mark, its review links and comment threads, its partition and voice session rows, objects, versions and job
+#: rows, its records naming the workspace); its open room votes are closed on its own board only
+#: (``api_delete_project``).
+DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA), ('DELETE', _P)})
+#: A document's comment threads (3h-S5, part 1): the list, a new thread, a reply, resolve and reopen, the marks of
+#: what a saved version addressed and a thread's delete (shared/document_review_routes.py) read and write the series'
+#: comment partition in the request's scope (``WS#{ws}#DCOMMENTS#{project}#{series}``, listed in the project's own
+#: partition).
+COMMENT_ROUTES: Final = frozenset({
+    ('GET', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments/<comment_id>/replies'),
+    ('POST', f'{_DOC}/comments/<comment_id>/resolve'), ('POST', f'{_DOC}/comments/<comment_id>/reopen'),
+    ('POST', f'{_DOC}/comments/addressed'), ('DELETE', f'{_DOC}/comments/<comment_id>'),
+})
+
+#: A series' review link (3h-S5, part 2): its read, create and revoke (shared/document_review_routes.py) act in the
+#: request's scope; a workspace's link is its own row, routed from the deployment-wide ``DOCSHARE#{id}`` (3e).
+LINK_ROUTES: Final = frozenset({('GET', f'{_DOC}/share'), ('POST', f'{_DOC}/share'), ('DELETE', f'{_DOC}/share')})
+
+#: The reviewer routes (3h-S5, part 2): a reviewer is outside every workspace, so these never resolve one from the
+#: request (``_resolves_its_own_scope``); they act in the workspace the link's routing row names, once its status says
+#: ``active`` (shared/document_share.py ``require_share_for``).
+REVIEWER_ROUTES: Final = frozenset({
+    ('GET', '/review/<share_id>'), ('POST', '/review/<share_id>/comments'),
+    ('POST', '/review/<share_id>/comments/<comment_id>/replies'),
+})
+
+#: A project's jobs and the first job that runs in a workspace (3h-S8, part 1): the job list and a job's status read
+#: the request's scope's rows (``WS#{ws}#PROJECT#{id}`` / ``JOB#…`` in voc-jobs), and the Product tab's extract starts
+#: its document-generator job there, its event naming the workspace (``_job_event``). Every other job's start stays
+#: refused here by name, and its worker refuses the work too (shared/jobs.py ``job_handler``).
+JOB_ROUTES: Final = frozenset({
+    ('GET', f'{_P}/jobs'), ('GET', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/product-extract'),
+})
+
+#: The three feedback assists (3h-S8, part 2): the PR/FAQ autofill, the document brief and the research questions
+#: start their assist job in the request's scope, and its work reads that workspace's project, feedback (its own
+#: by-date, by-category and by-channel partitions), labels and product context, under the caller's category scope there.
+ASSIST_ROUTES: Final = frozenset({
+    ('POST', f'{_P}/prfaq-autofill'), ('POST', f'{_P}/documents/suggest-brief'),
+    ('POST', f'{_P}/research/suggest-questions'),
+})
+#: A document's two assists (3h-S8, part 3): its persona review and "Revise from comments" (with a pass's proposal
+#: saved through the document's PUT, already threaded).
+DOC_ASSIST_ROUTES: Final = frozenset({('POST', f'{_DOC}/persona-review'), ('POST', f'{_DOC}/revise-from-comments')})
+#: The document generator's written documents (3h-S8, part 4): the PRD and the PR/FAQ, the product report and a Pursue
+#: decision's seeded PR/FAQ start their job in the request's scope (the AI-writing check's owner, the methodology's
+#: artifacts and Pursue's decision read there, the job row there, its event or state machine input naming the
+#: workspace), and the generator runs them there, grounded in that workspace's own company context with no memory.
+GENERATOR_ROUTES: Final = frozenset({
+    ('POST', f'{_P}/document'), ('POST', f'{_P}/product-report'), ('POST', f'{_P}/decisions/<document_id>/pursue'),
+})
+#: A job's delete, the wizards' live count, the persona import and a documents merge (3h-S8, part 5): the delete
+#: removes the request's scope's job row, the count reads that workspace's feedback (its cache keyed by the scope), and
+#: the import and the merge start their job there (the AI-writing check's owner read there, the job row there, the
+#: worker's event naming the workspace), and their workers run there.
+JOB_WORK_ROUTES: Final = frozenset({
+    ('DELETE', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/feedback-preview'), ('POST', f'{_P}/personas/import'),
+    ('POST', f'{_P}/documents/merge'),
+})
+#: Persona generation and research (3h-S8, the second half of part 5): the no-feedback pre-check reads the request's
+#: scope's feedback, a start asking for the feedback boards' requests is a 400 there (the boards' one table is the
+#: deployment's), the job row is there and the worker's event (or the research state machine's input) names the
+#: workspace; the persona generator and the research steps run there, and so does research's synchronous fallback.
+PERSONA_RESEARCH_ROUTES: Final = frozenset({('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research')})
+#: The Validate step (3h-S3c, shared/project_validation_routes.py): the view, the criteria (a job, or by hand), the plan
+#: (a job, or a blank one), the synthetic run and the report. The project's META and its block, its PRDs, personas,
+#: prototypes and documents are the request's scope's; the four jobs run in their job's workspace; the testers' card
+#: (`PUT …/validation/form`, since 3h-S7's card) is on the version's own pin form in the scope's forms partition, and
+#: its results are the scope's own testers' answers (shared/prototype_validation.py).
+VALIDATION_ROUTES: Final = frozenset({
+    ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'), ('PUT', f'{_P}/validation/criteria'),
+    ('POST', f'{_P}/validation/plan'), ('POST', f'{_P}/validation/synthetic'), ('POST', f'{_P}/validation/report'),
+    ('PUT', f'{_P}/validation/form'),
+})
+#: The voice sessions (3h-S3c, the voice; shared/voice_session_routes.py): a persona's four routes, the product
+#: interview's four and the month's usage. The project's rows (the persona, the pointer, the evidence pack under the
+#: workspace's categories and restricted sources, the product form and sources) and the transcript's job and what it
+#: saves are the request's scope's; the session row names its workspace; the month, the live set and a person's
+#: counters stay the deployment's (one runtime, one bill), and so does the month's usage route.
+_VOICE = f'{_PERSONA}/voice-sessions'
+_INTERVIEW = f'{_P}/product-interview/voice-sessions'
+VOICE_ROUTES: Final = frozenset({
+    ('GET', _VOICE), ('POST', _VOICE), ('GET', f'{_VOICE}/<session_id>'), ('POST', f'{_VOICE}/<session_id>/end'),
+    ('GET', _INTERVIEW), ('POST', _INTERVIEW), ('GET', f'{_INTERVIEW}/<session_id>'),
+    ('POST', f'{_INTERVIEW}/<session_id>/end'), ('GET', '/projects/voice/usage'),
+})
+#: A prototype's pins (3h-S7, part 1): the list, the series' feedback, a reply, resolve and reopen, and the two batch
+#: moves read the prototype's row in the request's scope's project and its pins in that scope's own pin partitions
+#: in voc-aggregates (``WS#{ws}#PINS#{form_id}``, shared/prototype_pins.py ``pins_pk``).
+PIN_ROUTES: Final = frozenset({
+    ('GET', f'{_PROTO}/pins'), ('GET', f'{_PROTO}/feedback'), ('POST', f'{_PROTO}/pins/<pin_id>/replies'),
+    ('POST', f'{_PROTO}/pins/<pin_id>/resolve'), ('POST', f'{_PROTO}/pins/<pin_id>/reopen'),
+    ('POST', f'{_PROTO}/pins/addressed'), ('POST', f'{_PROTO}/pins/resolve'),
+})
+#: A prototype's own reads and its walkthrough save (3h-S7, part 2): the outline and the walkthrough read the version's
+#: row in the request's scope's project and its object under that scope's prefix; a save is a new version there, with
+#: its pin form in that scope's forms partition under the scope's own form id, stored on the row
+#: (shared/prototype_pins.py ``scoped_pin_form_id``, ``form_id_of``). A prototype's delete (3h-S7 part 2b), Back to vN
+#: and duplicate (part 2c) act in the request's scope through their own threaded routes.
+PROTOTYPE_ROUTES: Final = frozenset({
+    ('GET', f'{_PROTO}/outline'), ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
+})
+#: A prototype's drafts (3h-S7's drafts, part 1): the read, Apply and the discard read the prototype, its series, the
+#: draft's job row and the draft's object in the request's scope (shared/prototype_drafts.py); Apply's version goes
+#: through that scope's prototype store and its marks and replies to that scope's pins
+#: (shared/prototype_incorporation.py). The start (part 2) reads its series, pins and HTML there and records its job
+#: there; the document generator runs that job in its scope (``_per_workspace_work``). With them the walkthrough's draft (an assist job, ``_walkthrough_draft_work``): its start reads the version in the
+#: request's scope and its work the version, its HTML and its PRD / PR/FAQ sources in its job's scope.
+DRAFT_ROUTES: Final = frozenset({
+    ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
+    ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_PROTO}/drafts'),
+})
+#: A prototype's build (3h-S7's build): its sources (the PRD and PR/FAQ, research, visuals and the base a revision
+#: names) are checked in the request's scope's project and the job row is there; the document generator runs the job in
+#: its scope (``_per_workspace_work``): it reads those sources, its grounding, design system and logo there, writes the
+#: version, its object under ``ws/{ws}/prototypes/`` and its pin form there, and claims the form's lookup row naming the
+#: workspace (shared/workspace_routing.py ``hold_lookup``) before the version.
+BUILD_ROUTES: Final = frozenset({('POST', f'{_P}/build-prototype')})
+
+#: The avatars (3h-S6): a project persona's and a library persona's regenerate check the persona in the request's
+#: scope and start its assist job there; the work regenerates in the job's workspace, the image under that scope's
+#: ``ws/{ws}/avatars/`` (shared/avatar.py ``avatar_prefix``), signed for the ``/ws/{one id}/avatars/*`` behaviour.
+AVATAR_ROUTES: Final = frozenset({
+    ('POST', f'{_PERSONA}/regenerate-avatar'), ('POST', '/company-personas/<persona_id>/regenerate-avatar'),
+})
+
+#: The company persona library (3h-S3c part 4, shared/company_personas_routes.py): a workspace's own, read by its
+#: members, written by its admin; its avatar regenerate is AVATAR_ROUTES'.
+COMPANY_PERSONA_ROUTES: Final = frozenset({
+    ('GET', '/company-personas'), ('POST', '/company-personas/generate'), ('POST', '/company-personas/import'),
+    ('GET', '/company-personas/jobs'), ('GET', '/company-personas/jobs/<job_id>'),
+    ('PUT', '/company-personas/<persona_id>'), ('DELETE', '/company-personas/<persona_id>'),
+    ('POST', '/company-personas/<persona_id>/notes'),
+})
+
+#: The persona copy and promote (3h-S3c part 5, shared/persona_copy_routes.py): within the request's scope only (the
+#: workspace's library and its projects the caller owns or is a member of); the promote is the library admin's.
+PERSONA_COPY_ROUTES: Final = frozenset({
+    ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy'),
+})
+
+#: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
+#: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
+THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
+    'test_product_routes_workspace.py': PRODUCT_ROUTES,
+    'test_decision_routes_workspace.py': DECISION_ROUTES,
+    'test_persona_grounding_workspace.py': GROUNDING_ROUTES,
+    'test_document_lineage_workspace.py': LINEAGE_ROUTES,
+    'test_board_routes_workspace.py': BOARD_ROUTES,
+    'test_deletes_workspace.py': DELETE_ROUTES,
+    'test_comment_routes_workspace.py': COMMENT_ROUTES,
+    'test_review_links_workspace.py': LINK_ROUTES | REVIEWER_ROUTES,
+    'test_jobs_workspace.py': JOB_ROUTES,
+    'test_assists_workspace.py': ASSIST_ROUTES,
+    'test_document_assists_workspace.py': DOC_ASSIST_ROUTES,
+    'test_generator_routes_workspace.py': GENERATOR_ROUTES,
+    'test_job_work_routes_workspace.py': JOB_WORK_ROUTES,
+    'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
+    'test_voice_routes_workspace.py': VOICE_ROUTES,
+    'test_validation_routes_workspace.py': VALIDATION_ROUTES,
+    'test_company_personas_workspace.py': COMPANY_PERSONA_ROUTES,
+    'test_persona_copy_routes_workspace.py': PERSONA_COPY_ROUTES,
+    'test_prototype_pins_workspace.py': PIN_ROUTES,
+    'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
+    'test_avatar_routes_workspace.py': AVATAR_ROUTES,
+    'test_prototype_drafts_workspace.py': DRAFT_ROUTES,
+    'test_prototype_build_workspace.py': BUILD_ROUTES,
+}
+
+#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
+#: personas' evidence and the board since 3h-S3c, a document's comment threads, its review link and the reviewer
+#: routes, in the link's own workspace, since 3h-S5), as ``(method, Powertools
+#: route template)``: each passes the request's scope to every store and gate call it makes.
+THREADED_ROUTES: Final = frozenset({
+    ('GET', '/projects'), ('POST', '/projects'), ('GET', _P), ('PUT', _P), ('POST', f'{_P}/chat-context'),
+    ('PUT', f'{_P}/visibility'), ('POST', f'{_P}/owner'),
+    ('GET', f'{_P}/members'), ('GET', f'{_P}/members/candidates'), ('POST', f'{_P}/members'),
+    ('PUT', f'{_P}/members/<member_sub>'), ('DELETE', f'{_P}/members/<member_sub>'),
+    ('POST', f'{_P}/documents'), ('PUT', _DOC), ('POST', f'{_DOC}/quote-check'), ('GET', f'{_DOC}/versions'),
+    ('POST', f'{_P}/documents/quote-check'),
+    ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
+    ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
+}).union(*THREADED_FAMILIES.values())
+
+
+#: Every other route of this API, by the 3h slice that moves it (docs/multi-workspace.md, "3h, the switch"). In a
+#: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
+#: deployment's rows; the flip (3h-S12) needs this map empty.
+NOT_YET: Final[dict[tuple[str, str], str]] = {
+    # (3h-S3c has left whole: the library, the persona copy and promote, the voice and the Validate step are
+    # COMPANY_PERSONA_ROUTES, PERSONA_COPY_ROUTES, VOICE_ROUTES and VALIDATION_ROUTES.)
+    # (3h-S7 has left whole: the prototypes' pins (part 1), reads (part 2), drafts, build (BUILD_ROUTES) and the
+    # Validate step's testers' card (VALIDATION_ROUTES).)
+    # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
+    # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
+    # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
+    # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
+    # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
+    # count, the persona import, a documents merge, persona generation and research in its part 5.)
+}
+#: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
+#: another container must not list them; and the voice offers and a session's state, GETs that write
+#: (shared/voice_sessions.py ``offer`` saves the caller's sessions left without End, ``status`` ends a URL never used
+#: and saves an ended one), so such a member is not let write from the warm cache (7.109.01).
+_FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')}).union(
+    (method, template) for method, template in VOICE_ROUTES if method == 'GET' and template != '/projects/voice/usage')
+#: The writes by method that are reads: the chat context (a POST for its body) resolves from the warm cache.
+#: (8.00.00, Q5) and a document's text checked for the assistant's card (``api_check_document_text``; a new one's,
+#: ``api_check_new_document_text``, REVIEW-3).
+_POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context'), ('POST', f'{_DOC}/quote-check'),
+                                   ('POST', f'{_P}/documents/quote-check')})
+
+
+def _route_template() -> str:
+    """The template Powertools matched (``/projects/<project_id>``), or '' when no route matched: Powertools then runs
+    the middleware on its own catch-all route, whose rule matches every path (the empty one too, which no registered
+    route's rule, each starting with ``/``, does) and whose ``path`` is the request's own."""
+    route = app.context.get('_route')
+    rule = getattr(route, 'rule', None)
+    if rule is None or rule.match('') is not None:
+        return ''
+    template = getattr(route, 'path', '')
+    return template if isinstance(template, str) else ''
+
+
+def _resolves_its_own_scope(path: str) -> bool:
+    """The Documents Library (``/projects/library`` and below: shared/library_routes.py resolves its own scope) and
+    the reviewer routes (``/review/…``: a reviewer is outside the workspace, the link names it, 3h-S5)."""
+    segments = [part for part in path.split('/') if part]
+    return segments[:2] == ['projects', 'library'] or segments[:1] == ['review']
+
+
+#: The 409 of a route asked in a workspace it does not serve (3h-S12a-1; a fail-safe: ``NOT_YET`` is empty): its code
+#: (shared/project_request_scope.py), and the answer naming the route and the slice that brings it.
+NOT_PER_WORKSPACE_YET_CODE: Final = project_request_scope.NOT_PER_WORKSPACE_YET_CODE
+
+
+#: The answer to a path no route of the projects API matches.
+UNKNOWN_ROUTE: Final = NOT_FOUND_MESSAGE
+
+
+def not_per_workspace_yet(method: str, template: str) -> str:
+    """The refusal's text for ``(method, template)``: the route and the slice that brings it to a workspace."""
+    return (f'The projects route {method} {template or "(none matched)"} is not available inside a workspace yet: '
+            f'it comes with {NOT_YET.get((method, template), "a later release")}.')
+
+
+def _request_scope_of(raw_event: dict, method: str, path: str, template: str) -> ProjectScope:
+    """The request's scope (shared/project_request_scope.py; the deployment's while the switch is off), never resolved
+    for a route that resolves its own (``_resolves_its_own_scope``). In a workspace a route not in ``THREADED_ROUTES``
+    is refused by name, with its slice (a 409 ``not_per_workspace_yet``, since 3h-S12a-1: the switch can now be on,
+    so a member can reach it), before the gate reads anything. With the switch on, a request that names no workspace
+    is refused too (a 409 ``workspace_required``, since 3h-S12a-2a: a project lives in a workspace then, and the
+    deployment's rows are never served), before anything is read; the routes that resolve their own scope are not."""
+    if _resolves_its_own_scope(path):
+        return DEPLOYMENT
+    key = (method, template)
+    # A write resolves the membership from the table, never the warm cache; so does the picker (it answers addresses).
+    fresh = (method not in ('GET', 'HEAD') and key not in _POSTED_READS) or key in _FRESH_READS
+    scope = project_request_scope.project_scope(raw_event, fresh=fresh)
+    if scope.workspace is None and project_request_scope.RESOLVE:
+        raise ConflictError(project_request_scope.WORKSPACE_REQUIRED,
+                            code=project_request_scope.WORKSPACE_REQUIRED_CODE)
+    if scope.workspace is not None and key not in THREADED_ROUTES:
+        raise ConflictError(not_per_workspace_yet(method, template), code=NOT_PER_WORKSPACE_YET_CODE)
+    return scope
 
 
 def project_access_middleware(app, next_middleware):
     """Powertools middleware enforcing per-project permissions.
 
-    BOTH context keys are written on every non-preflight request, gated or not.
+    EVERY context key is written on every non-preflight request, gated or not.
     Powertools clears `app.context` only after a SUCCESSFUL resolve, so a request
     that raised could otherwise leave its caller behind in a warm container for
     the next request's ungated route (list/create) to pick up.
@@ -226,24 +624,47 @@ def project_access_middleware(app, next_middleware):
     method = event.http_method.upper()
     if method == 'OPTIONS':
         return next_middleware(app)
+    template = _route_template()
+    if not template:
+        # No route matched (a retired one, /projects/{id}/api-tokens, or a typo): the 404 of any unknown path, in a
+        # workspace or not, before the scope is resolved or anything read (never a 409 naming "(none matched)").
+        raise NotFoundError(UNKNOWN_ROUTE)
     caller = _caller_from_event(event.raw_event)
     access = None  # pragma: no mutate  every reader isinstance-checks, so any non-ProjectAccess is this
     route = project_access.project_route(event.path)
-    if (project_access.is_library_path(event.path)
+    if (project_access.is_reserved_path(event.path)
             and '<project_id>' in str(getattr(app.context.get('_route'), 'path', ''))):
-        # /projects/library/jobs reached a project route with the library's segment as its id: no such project.
+        # /projects/library/jobs (or /projects/voice/…) reached a project route with a reserved segment as its id: no
+        # such project.
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
+    scope = _request_scope_of(event.raw_event, method, event.path, template)
     if route is not None:
         # Powertools' `<project_id>` group captures exactly this path segment, so
         # the gate and the route address one project.
         project_id, rest = route
         level = project_access.required_level(method, rest)
-        access = _project_access_for(project_id, caller, level)
-    app.append_context(**{_CALLER_CONTEXT_KEY: caller, _ACCESS_CONTEXT_KEY: access})
+        access = _project_access_for(project_id, caller, level, scope,
+                                     reach_a_stopped_delete=method == 'DELETE' and not rest)
+    app.append_context(**{_CALLER_CONTEXT_KEY: caller, _ACCESS_CONTEXT_KEY: access, _SCOPE_CONTEXT_KEY: scope})
     return next_middleware(app)
 
 
 app.use(middlewares=[project_access_middleware])
+
+#: The POSTs that answer data and write nothing, so no write audit row (shared/write_audit.py); a literal, read by
+#: api/test/test_write_audit_contract.py. The chat context is also in ``_POSTED_READS`` (its warm-cache resolution).
+_UNAUDITED_POSTS = frozenset({
+    'POST /projects/<project_id>/chat-context', 'POST /projects/<project_id>/feedback-preview',
+    'POST /projects/<project_id>/personas/evidence-pack', 'POST /projects/library/context',
+    # (8.00.00, Q5) a document's text checked, not saved (the assistant's update_document card).
+    'POST /projects/<project_id>/documents/<document_id>/quote-check',
+    # (REVIEW-3 documents-01) a new document's text checked (the assistant's create_document card).
+    'POST /projects/<project_id>/documents/quote-check',
+})
+# Every accepted write of this API (projects, documents, the library, review links, the company personas,
+# prioritization) gets its audit row, in the request's workspace or the deployment's voc-projects (D4, G136).
+audit_writes = write_audit.middleware(tables={'/': 'PROJECTS_TABLE'}, reads=_UNAUDITED_POSTS)
+app.use(middlewares=[audit_writes])
 
 
 def _request_caller() -> Caller:
@@ -254,34 +675,51 @@ def _request_caller() -> Caller:
     return caller
 
 
-def _require_ai_writing(project_id: str, doc_type: object) -> None:
-    """403 with a coaching message unless the AI may write ``doc_type`` here (shared/ai_writing.py).
+def _request_scope() -> ProjectScope:
+    """The scope the middleware resolved for this request (``DEPLOYMENT`` until the flip, 3h-S12)."""
+    return project_request_scope.held_scope(app.context)
 
-    Only prfaq / prd are gated. An autonomous call (agent, plan step, MCP token) writes for
-    the person it acts as AND for the project's owner when that is someone else (an agent
-    hands its project to a category owner): both must work AI-driven.
+
+def _require_ai_writing(project_id: str, doc_type: object, workspace: WorkspaceScope | None) -> ai_mode.AiMode | None:
+    """403 with a coaching message unless the AI may write ``doc_type`` here (shared/ai_writing.py), the project's
+    owner read in ``workspace`` (the request's scope).
+
+    Only prfaq / prd are gated, and (8.00.00) a custom document for an autonomous caller. An autonomous call (agent,
+    plan step, MCP token) writes for the person it acts as AND for the project's owner when that is someone else (an
+    agent hands its project to a category owner): both must work AI-driven. Answers the caller's mode it read (None
+    for an ungated type).
     """
-    if not ai_writing.is_gated(doc_type):
-        return
     kind = ai_writing.writing_kind(app.current_event.raw_event)
+    if not ai_writing.is_gated(doc_type, kind):
+        return None
     subject = _request_caller().subject
     table = get_aggregates_table()
-    ai_writing.require_ai_writing(table, subject, doc_type, kind)
+    caller_mode = ai_writing.require_ai_writing(table, subject, doc_type, kind)
     if kind == ai_writing.KIND_AUTONOMOUS:
-        owner = (_gate_meta(project_id) or {}).get('owner_sub')
-        if isinstance(owner, str) and owner and owner != subject and not project_access.is_synthetic_subject(owner):
+        for owner in ai_writing.written_for(subject, (_gate_meta(project_id, workspace) or {}).get('owner_sub'))[1:]:
             ai_writing.require_ai_writing(table, owner, doc_type, kind)
+    return caller_mode
 
 
-def _require_autonomous_edit_allowed(project_id: str, document_id: str) -> None:
-    """An agent, plan step or MCP token editing a PR/FAQ / PRD is AI writing for its person.
+def _require_autonomous_edit_allowed(project_id: str, document_id: str, workspace: WorkspaceScope | None) -> None:
+    """An agent, plan step or MCP token editing a PR/FAQ / PRD, or (8.00.00) a custom document, is AI writing for its
+    person (the document read in ``workspace``, the request's scope).
 
     A person's own PUT (the editor, or an assistant card they approved) is their text and
     stays allowed in every mode, so the document is read only for an autonomous caller.
     """
     if ai_writing.writing_kind(app.current_event.raw_event) != ai_writing.KIND_AUTONOMOUS:
         return
-    _require_ai_writing(project_id, stored_document_type(project_id, document_id))
+    _require_ai_writing(project_id, stored_document_type(project_id, document_id, workspace=workspace), workspace)
+
+
+def _document_saver(workspace: WorkspaceScope | None) -> Saver:
+    """Who saves a document's text in this request (8.00.00, Q4; shared/document_save_checks.py): the caller's own
+    category and source access in the request's scope, never wider, and whether they are an autonomous writer (an
+    agent, plan step or MCP token), whose PR/FAQ or PRD has its quotations checked. Nothing is read until a save cites
+    a review its document does not list, or an autonomous writer saves one."""
+    autonomous = ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS
+    return document_saver(_caller_category_scope, workspace=workspace, autonomous=autonomous)
 
 
 def _request_access() -> ProjectAccess:
@@ -308,15 +746,15 @@ _GATE_BATCH_ATTEMPTS = 5
 _GATE_BATCH_BACKOFF_SECONDS = 0.05
 
 
-def _gate_meta_batch_chunk(table, project_ids: list[str]) -> dict[str, dict]:
-    """Gate projections for up to 100 projects, keyed by project id.
+def _gate_meta_batch_chunk(table, project_ids: list[str], workspace: WorkspaceScope | None) -> dict[str, dict]:
+    """Gate projections for up to 100 projects of ``workspace``, keyed by project id.
 
     Issued on the RESOURCE's client, which (like the ballot transaction's) takes and
     returns native Python values rather than `{'S': ...}` wire types.
     """
     client = table.meta.client
     gate_read = [
-        project_access.meta_gate_read(project_id, PROJECT_DELETION_ATTRIBUTE)
+        project_access.meta_gate_read(project_id, PROJECT_DELETION_ATTRIBUTE, workspace=workspace)
         for project_id in project_ids
     ]
     request: dict[str, Any] = {
@@ -335,8 +773,8 @@ def _gate_meta_batch_chunk(table, project_ids: list[str]) -> dict[str, dict]:
         response = client.batch_get_item(RequestItems=request)
         for item in (response.get('Responses') or {}).get(table.name, []):
             pk = item.get('pk') if isinstance(item, dict) else None
-            if isinstance(pk, str) and pk.startswith('PROJECT#'):
-                metas[pk[len('PROJECT#'):]] = item
+            if (project_id := project_id_of(pk, workspace=workspace)) is not None:
+                metas[project_id] = item
         unprocessed = response.get('UnprocessedKeys') or {}
         if not unprocessed.get(table.name, {}).get('Keys'):
             return metas
@@ -346,8 +784,9 @@ def _gate_meta_batch_chunk(table, project_ids: list[str]) -> dict[str, dict]:
     raise ServiceError('Failed to check project access')
 
 
-def _viewable_project_ids(project_ids: Iterable[str], caller: Caller) -> set[str]:
-    """Which of ``project_ids`` the (non-admin) caller may VIEW.
+def _viewable_project_ids(project_ids: Iterable[str], caller: Caller, scope: ProjectScope) -> set[str]:
+    """Which of ``project_ids`` the (non-admin) caller may VIEW in the request's ``scope`` (the board's rows are that
+    scope's own board's, `_board_pk`, 3h-S3c).
 
     Each distinct id is read once. A missing or tombstoned META is not viewable.
     """
@@ -357,28 +796,96 @@ def _viewable_project_ids(project_ids: Iterable[str], caller: Caller) -> set[str
     distinct = sorted({pid for pid in project_ids if pid})
     viewable: set[str] = set()
     for start in range(0, len(distinct), _GATE_BATCH_SIZE):
-        metas = _gate_meta_batch_chunk(table, distinct[start:start + _GATE_BATCH_SIZE])
+        metas = _gate_meta_batch_chunk(table, distinct[start:start + _GATE_BATCH_SIZE], scope.workspace)
+        # The caller's OWN view (``member_allows``): a row only the admin bypass shows is hidden here, and the board
+        # read audits that elevation once, in ``_rows_hidden_from_caller``.
         viewable.update(
             project_id for project_id, meta in metas.items()
             if not is_project_tombstone(meta)
-            and project_access.resolve_access(meta, caller).can_view
+            and project_access.resolve_access(meta, caller, workspace=scope.workspace,
+                                              membership=scope.membership).member_allows(project_access.LEVEL_VIEW)
         )
     return viewable
 
 
-def _require_row_project_edit(project_id: str) -> None:
-    """EDIT on the project a row is composed from; 404 without view, 403 view-only."""
-    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT)
+def _board_pk() -> str:
+    """The board's partition in voc-aggregates for the request's scope: the deployment's ``PRIORITIZATION``, or the
+    workspace's own copy of it (``WS#{ws}#PRIORITIZATION``, 3h-S3c), which holds that workspace's rows, ballots,
+    scoring setup and legacy scores, and nothing else."""
+    return scoped_pk(_request_scope().workspace, PRIORITIZATION_PK)
 
 
-def _require_project_exists(project_id: str) -> None:
-    """404 unless the project's META exists and is not a tombstone.
+def _board_admin(caller: Caller) -> bool:
+    """Whether ``caller`` sees every row of the board: the deployment's ``admins`` group on the deployment's board,
+    only the workspace's admin role on a workspace's (shared/project_access.py ``admin_bypass``), as the gate."""
+    return project_access.admin_bypass(caller, _request_scope().membership)
 
-    The gate decides an ADMIN without reading META (`require_project_level`), so
-    on an admin request a route that writes a record keyed to the project before
-    it looks the project up would write it for a project that does not exist. The
-    routes that do that call this first; for a non-admin it is a second, cheap read
-    of a META the gate has already confirmed.
+
+def _ballots_pk() -> str:
+    """(8.00.00, G164) The ballots' own partition for the request's scope (``PRIORITIZATION_BALLOTS``, a workspace's
+    ``WS#{ws}#PRIORITIZATION_BALLOTS``; shared/prioritization_ballots.py): where every ballot is written."""
+    return ballots_pk(_request_scope().workspace)
+
+
+def _ballot_partitions(table) -> tuple[str, ...]:
+    """The partitions a row's ballots are read and deleted in: the ballots' own, and the board's while the scope's
+    move is not done (its marker, one strongly consistent GetItem; scripts/projects/move_ballots.py writes it once no
+    ballot is left in the board's partition)."""
+    if ballots_moved(table, _request_scope().workspace):
+        return (_ballots_pk(),)
+    return (_ballots_pk(), _board_pk())
+
+
+def _row_ballots_condition(pk: str, row_id: str) -> Any:
+    """The key condition of one row's ballots in one of the scope's ballot partitions (``BALLOT#{row_id}#…``)."""
+    return Key('pk').eq(pk) & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
+
+
+def _require_board_admin() -> None:
+    """403 unless the caller administers the board: on the deployment's, the ``admins`` group as before
+    (``require_admin``); on a workspace's, only that workspace's admin role, never the deployment's group (a two-path
+    gate, pinned by test_route_admin_gates.py)."""
+    if _request_scope().workspace is None:
+        require_admin(app.current_event.raw_event)
+    else:
+        _require_workspace_board_admin()
+
+
+def is_board_admin() -> bool:
+    """Whether ``_require_board_admin`` lets the caller through: the gate itself, run, never a second reading of the
+    claims. The board's answer says it as ``board_admin``, so the page offers the board admin's controls (the scoring
+    setup's editor, a row's delete) exactly to whom their routes accept (test_board_routes_workspace.py pins them
+    together, role by role). In a workspace it shows what ``admin_bypass`` would allow without auditing it: a member
+    platform admin's elevation is audited when a board admin route acts on it, not on every board read."""
+    if _request_scope().workspace is not None:
+        return project_access.shows_admin_bypass(_request_caller(), _request_scope().membership)
+    try:
+        _require_board_admin()
+    except AuthorizationError:
+        return False
+    return True
+
+
+def _require_workspace_board_admin() -> None:
+    """403 unless the caller is the request's workspace's admin (shared/project_access.py ``admin_bypass``)."""
+    if not project_access.admin_bypass(_request_caller(), _request_scope().membership):
+        raise AuthorizationError('Admin access required')
+
+
+def _require_row_project_edit(project_id: str, *, for_cleanup: bool = False) -> None:
+    """EDIT on the project a row is composed from; 404 without view, 403 view-only. ``for_cleanup``: the board
+    admin's delete of a row whose project was deleted still passes (7.198.00)."""
+    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, _request_scope(),
+                        for_cleanup=for_cleanup)
+
+
+def _require_project_exists(project_id: str, workspace: WorkspaceScope | None) -> None:
+    """404 unless the project's META exists in ``workspace`` and is not a tombstone.
+
+    The projects API's middleware has already read META for every caller of a project route (for a deployment
+    admin since 7.197.00, in the gate since 7.198.00: shared/project_gate.py ``_require_live_for_admin``); this
+    second, cheap read stays for the routes that write a record keyed to the project before they look it up, so none
+    of them writes for a project that does not exist.
 
     The company persona library's container is reached only through ``/company-personas``,
     whose admin-only writes create its META first (``ensure_company_personas_meta``); the
@@ -386,18 +893,35 @@ def _require_project_exists(project_id: str) -> None:
     """
     if is_company_container(project_id):
         return
-    meta = _gate_meta(project_id)
+    meta = _gate_meta(project_id, workspace)
     if not meta or is_project_tombstone(meta):
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
 
 
-def _methodology_items(project_id: str) -> list[dict]:
-    """The keys of one project's artifacts, enough for shared/methodology.py (no content read)."""
-    return query_all(get_projects_table(), {
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'),
-        'ConsistentRead': True,
-        'ProjectionExpression': 'sk, document_id, persona_id',
-    })
+#: The artifact rows the methodology and the document's other evidence read (shared/methodology.py's steps and the
+#: reference documents, ``document_has_other_evidence``), in partition order.
+METHODOLOGY_PREFIXES: Final = tuple(sorted({*methodology.ARTIFACT_PREFIXES, *REFERENCE_DOCUMENT_PREFIXES}))
+
+
+def _methodology_items(project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The keys of one project's artifacts, enough for shared/methodology.py (no content read), in ``workspace``'s
+    project (the request's scope): one consistent ``begins_with`` query per artifact prefix, so the partition's META,
+    jobs' notes, comments and any other row are never read (tenet 7: a project's partition grows with its work). The
+    queries run side by side (shared/concurrency.py ``ordered_map``, results in prefix order), so the request waits for
+    the slowest, not their sum."""
+    table = get_projects_table()
+    pk = Key('pk').eq(project_pk(project_id, workspace=workspace))
+
+    def under(prefix: str) -> list[dict]:
+        return query_all(table, {
+            'KeyConditionExpression': pk & Key('sk').begins_with(prefix),
+            'ConsistentRead': True,
+            # A persona's evidence marker too (8.00.00): the methodology warns of personas with none behind them.
+            'ProjectionExpression': 'sk, document_id, persona_id, #evidence',
+            'ExpressionAttributeNames': {'#evidence': 'evidence'},
+        })
+
+    return [item for rows in ordered_map(under, METHODOLOGY_PREFIXES) for item in rows]
 
 
 def _started_job(
@@ -412,10 +936,10 @@ def _started_job(
 
     * The project EXISTS before any JOB row is written. The access gate has
       already refused a non-admin who cannot view the project (and so a missing
-      project, as 404); an admin skips that read, so without this an admin hitting
-      a mistyped id left a JOB row — and an async Lambda invocation — behind for a
-      project that was never there, and only then met the route's own 404 (or no
-      404 at all, for the routes that never read the project).
+      project, as 404); this read was added when the gate still decided a deployment admin without reading META, so
+      an admin hitting a mistyped id left a JOB row (and an async Lambda invocation) behind for a project that was
+      never there. Since 7.197.00 the middleware reads it for an admin too; this one stays as the job store's own
+      guard.
     * The job carries `initiated_by`: the subject of the caller whose request was
       gated. Jobs run later, under the Lambda's role, on behalf of someone; the
       membership that allowed the start can change before the job finishes, and
@@ -424,18 +948,43 @@ def _started_job(
     ``precheck`` runs after the existence read and before the row: a route's
     synchronous "would this job only fail?" check (F1, the no-feedback 400), so
     a missing project still answers 404 rather than 400.
+
+    The project and the job row are the request's scope's (3h-S8): the deployment's until the flip, a workspace's
+    for the job routes threaded there (``JOB_ROUTES``; every other job route is refused there by name, and its worker
+    refuses the work too, shared/jobs.py ``job_handler``).
     """
-    _require_project_exists(project_id)
+    workspace = _request_scope().workspace
+    _require_project_exists(project_id, workspace)
     if precheck is not None:
         precheck()
     # The job config carries the starter's model profile (and never a client-sent one), so the job
     # Lambda / every Step Functions step runs on the same models as the request (shared/model_profile.py).
     model_profile.stamp_config(config)
+    _stamp_requester_mode(config)
+    # The request's scope's job row, as `_job_event` names the same workspace.
     job_id, _ = create_job(
         project_id, job_type, config_key, config,
-        initiated_by=_request_caller().subject, **kwargs,
+        initiated_by=_request_caller().subject, workspace=workspace, **kwargs,
     )
     return job_id
+
+
+def _job_event(fields: dict[str, Any]) -> dict[str, Any]:
+    """A project job's worker event or state machine input: ``fields``, its workspace named only by
+    shared/workspace_routing.py ``workspace_payload`` (since 7.29.00), from the request's resolved membership (3h-S8:
+    the deployment's until the flip, so exactly ``fields`` as before).
+
+    The seam with assistant plans: a plan's project-job wait reads the job row where this event puts it, so the wait
+    follows the same seam (agents/plan_waits.py ``SEAM_KINDS``, agents/conductor/plan_decide.py);
+    agents/test/test_plan_workspace_waits.py pins that the two move together."""
+    return workspace_payload(fields, _request_scope().context)
+
+
+def _stamp_requester_mode(config: dict) -> None:
+    """(8.00.00, G179) The caller's way of working on a job's config (shared/artifact_ai_mode.py): what the job makes
+    with AI records it, for the leadership view's With AI split. A client-sent value is dropped."""
+    artifact_ai_mode.stamp_config(config, artifact_ai_mode.requester_mode(
+        get_aggregates_table(), _request_caller().subject, ai_writing.writing_kind(app.current_event.raw_event)))
 
 
 def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
@@ -444,13 +993,18 @@ def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
     The worker runs ``ASSIST_WORK[job_type]``; the client polls
     ``GET /projects/{id}/jobs/{job_id}``. Every synchronous refusal (400/403/404)
     has already been answered by the caller, and the project's existence is
-    checked here for the admin the gate decides without a META read.
+    checked here for the admin the gate decides without a META read, in the request's scope (3h-S8: the job row
+    and its event name the request's workspace; a work not ``per_workspace`` still refuses one in the worker,
+    shared/assist_jobs.py).
     """
-    _require_project_exists(project_id)
+    scope = _request_scope()
+    _require_project_exists(project_id, scope.workspace)
+    # A revision the pass applies, or a proposal its starter saves, records the starter's way of working (8.00.00).
+    _stamp_requester_mode(config)
     started = assist_jobs.start(
-        project_pk(project_id), job_type, config,
+        project_pk(project_id, workspace=scope.workspace), job_type, config,
         worker_function=assist_jobs.worker_function(),
-        initiated_by=_request_caller().subject, project_id=project_id,
+        initiated_by=_request_caller().subject, project_id=project_id, workspace=scope.context,
     )
     return assist_jobs.accepted(started)
 
@@ -462,19 +1016,25 @@ def _rows_hidden_from_caller(rows_by_id: dict[str, dict]) -> set[str]:
     tombstoned, is hidden from non-admins: fail closed.
     """
     caller = _request_caller()
-    if caller.is_admin or not rows_by_id:
+    scope = _request_scope()
+    if not rows_by_id:
+        return set()
+    # An admin in their own right sees every row (no META read); a member platform admin first as their membership
+    # does, and only rows that hides need the elevation, audited then (``_board_admin``: ``admin_bypass``).
+    if project_access.shows_admin_bypass(caller, scope.membership) and not project_access.is_elevated(scope.membership):
         return set()
     viewable = _viewable_project_ids(
         (
             project_id for row in rows_by_id.values()
             if isinstance(project_id := row.get('project_id'), str)
         ),
-        caller,
+        caller, scope,
     )
-    return {
+    hidden = {
         row_id for row_id, row in rows_by_id.items()
         if row.get('project_id') not in viewable
     }
+    return set() if hidden and _board_admin(caller) else hidden
 
 # Environment - Job Lambda function names
 PERSONA_GENERATOR_FUNCTION = os.environ.get('PERSONA_GENERATOR_FUNCTION', '')
@@ -512,45 +1072,65 @@ def api_list_projects():
     API Gateway resource (VocApiStack sits near CloudFormation's 500 ceiling).
     """
     params = app.current_event.query_string_parameters or {}
+    scope = _request_scope()
     if 'ids' in params:
-        return get_project_details(parse_project_detail_ids(params.get('ids') or ''), _request_caller())
-    return list_projects(_request_caller())
+        return get_project_details(parse_project_detail_ids(params.get('ids') or ''), _request_caller(),
+                                   workspace=scope.workspace, membership=scope.membership)
+    return list_projects(_request_caller(), workspace=scope.workspace, membership=scope.membership)
 
 
 @app.post("/projects")
 @tracer.capture_method
 def api_create_project():
-    return create_project(json_object_body(app), _request_caller())
+    """Create a project in the request's scope (in a workspace ``create_project`` refuses a viewer and an agent of
+    another run's scope).
+    With the projects' switch off (an existing deployment before its migration) one asked from a workspace other than
+    default is refused on the server, 400 (shared/project_request_scope.py ``refuse_project_create_elsewhere``): it
+    would land in the deployment's rows."""
+    refuse_project_create_elsewhere(app.current_event.raw_event)
+    scope = _request_scope()
+    return create_project(json_object_body(app), _request_caller(), workspace=scope.workspace,
+                          membership=scope.membership)
 
 
 @app.get("/projects/<project_id>")
 @tracer.capture_method
 def api_get_project(project_id: str):
-    return get_project(project_id, _request_caller())
+    scope = _request_scope()
+    return get_project(project_id, _request_caller(), workspace=scope.workspace, membership=scope.membership)
 
 
 @app.post("/projects/<project_id>/chat-context")
 @tracer.capture_method
 def api_project_chat_context(project_id: str):
     body = json_object_body(app)
+    scope = _request_scope()
     return get_project_chat_context(
         project_id, body.get('selected_document_ids', []), _request_caller(),
+        workspace=scope.workspace, membership=scope.membership,
     )
 
 
 @app.put("/projects/<project_id>")
 @tracer.capture_method
 def api_update_project(project_id: str):
-    return update_project(project_id, json_object_body(app))
+    return update_project(project_id, json_object_body(app), workspace=_request_scope().workspace)
 
 
 @app.delete("/projects/<project_id>")
 @tracer.capture_method
 def api_delete_project(project_id: str):
-    result = delete_project(project_id, actor=_delete_actor())
+    """Delete the project in the request's scope (``delete_project``; a workspace's since 3h-S4 part 2)."""
+    scope = _request_scope()
+    workspace = scope.workspace
+    result = delete_project(project_id, workspace=workspace, actor=_delete_actor(), source=scope.context)
+    if result.get('recorded') is False:
+        # A finished delete whose audit row is there: nothing was written, and the project is gone (7.199.00).
+        raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
     # Its rows stay in the prioritization partition; their open room votes must not
-    # (best effort, `shared.voting_session_close`; the ballot routes also refuse them).
-    close_project_sessions(get_aggregates_table(), project_id)
+    # (best effort, `shared.voting_session_close`; the ballot routes also refuse them). On its own scope's board only
+    # (7.301.00): a workspace's project never closes the deployment's vote of a row of the same project id.
+    close_project_sessions(get_aggregates_table(), project_id, workspace=workspace)
     return result
 
 
@@ -561,46 +1141,49 @@ def api_delete_project(project_id: str):
 @app.put("/projects/<project_id>/visibility")
 @tracer.capture_method
 def api_set_project_visibility(project_id: str):
-    return set_project_visibility(project_id, json_body_value(app))
+    return set_project_visibility(project_id, json_body_value(app), workspace=_request_scope().workspace)
 
 
 @app.get("/projects/<project_id>/members")
 @tracer.capture_method
 def api_list_project_members(project_id: str):
-    return get_project_members(project_id, _request_caller())
+    scope = _request_scope()
+    return get_project_members(project_id, _request_caller(), workspace=scope.workspace, membership=scope.membership)
 
 
 @app.get("/projects/<project_id>/members/candidates")
 @tracer.capture_method
 def api_member_candidates(project_id: str):
     params = app.current_event.query_string_parameters or {}
-    return search_member_candidates(project_id, params.get('q', ''))
+    return search_member_candidates(project_id, params.get('q', ''), workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/members")
 @tracer.capture_method
 def api_add_project_member(project_id: str):
-    return add_project_member(project_id, json_body_value(app), _request_caller())
+    return add_project_member(project_id, json_body_value(app), _request_caller(), workspace=_request_scope().workspace)
 
 
 @app.put("/projects/<project_id>/members/<member_sub>")
 @tracer.capture_method
 def api_update_project_member(project_id: str, member_sub: str):
-    return update_project_member(project_id, member_sub, json_body_value(app))
+    return update_project_member(project_id, member_sub, json_body_value(app), workspace=_request_scope().workspace)
 
 
 @app.delete("/projects/<project_id>/members/<member_sub>")
 @tracer.capture_method
 def api_remove_project_member(project_id: str, member_sub: str):
     return remove_project_member(
-        project_id, member_sub, _request_caller(), _request_access(),
+        project_id, member_sub, _request_caller(), _request_access(), workspace=_request_scope().workspace,
     )
 
 
 @app.post("/projects/<project_id>/owner")
 @tracer.capture_method
 def api_transfer_project_owner(project_id: str):
-    return transfer_project_owner(project_id, json_body_value(app), _request_caller())
+    scope = _request_scope()
+    return transfer_project_owner(project_id, json_body_value(app), _request_caller(), workspace=scope.workspace,
+                                  membership=scope.membership)
 
 
 # ============================================
@@ -610,7 +1193,7 @@ def api_transfer_project_owner(project_id: str):
 @app.post("/projects/<project_id>/personas/import")
 @tracer.capture_method
 def api_import_persona(project_id: str):
-    """Import a persona from an image or pasted text - runs as background job."""
+    """Import a persona from an image, a PDF or pasted text - runs as background job."""
     return _start_persona_import(project_id, json_object_body(app))
 
 
@@ -624,17 +1207,20 @@ def _start_persona_import(project_id: str, body: dict) -> dict:
     # watch a job run and fail instead of being told at the click. The rules live
     # in shared/persona_import.py because the job checks them again.
     input_type = validate_import_config(body.get('input_type'), content, media_type)
+    # A PDF's text is read here, with the Documents Library's extraction (G187), so the job gets text, never the file.
+    pdf = input_type == 'pdf'
     config = {
         'input_type': input_type,
-        'content': content,
-        'media_type': media_type
+        'content': pdf_text(content) if pdf else content,
+        'media_type': PDF_MEDIA_TYPE if pdf else media_type,
+        **({PDF_TEXT_FLAG: True} if pdf else {}),
     }
     job_id = _started_job(project_id, 'import_persona', 'import_config', config)
-    invoke_lambda_async(PERSONA_IMPORTER_FUNCTION, {
+    invoke_lambda_async(PERSONA_IMPORTER_FUNCTION, _job_event({
         'project_id': project_id,
         'job_id': job_id,
         'import_config': config
-    })
+    }))
     return {'success': True, 'job_id': job_id, 'status': 'running', 'message': 'Persona import started.',
             # An import cites no customer feedback: said at the start, like every methodology step.
             'methodology': persona_evidence_marker.import_start()}
@@ -643,14 +1229,15 @@ def _start_persona_import(project_id: str, body: dict) -> dict:
 @app.put("/projects/<project_id>/personas/<persona_id>")
 @tracer.capture_method
 def api_update_persona(project_id: str, persona_id: str):
-    return update_persona(project_id, persona_id, json_object_body(app))
+    return update_persona(project_id, persona_id, json_object_body(app), workspace=_request_scope().workspace)
 
 
 @app.put("/projects/<project_id>/personas/<persona_id>/protection")
 @tracer.capture_method
 def api_set_persona_protection(project_id: str, persona_id: str):
     """Protect a persona (or release it): a replace regeneration keeps a protected one."""
-    return projects.set_persona_protection(project_id, persona_id, json_object_body(app))
+    return projects.set_persona_protection(project_id, persona_id, json_object_body(app),
+                                           workspace=_request_scope().workspace)
 
 
 @app.delete("/projects/<project_id>/personas/<persona_id>")
@@ -660,26 +1247,29 @@ def api_delete_persona(project_id: str, persona_id: str):
 
 
 def _delete_actor() -> dict[str, str]:
-    """Who is deleting (``shared.delete_audit``): the request's caller, an agent / MCP token / plan as such."""
+    """The request's caller, an agent / MCP token / plan as such: who is deleting (``shared.delete_audit``), and who
+    wrote a product field (``field_meta``), added a product source (``created_by``) or asked for a prototype build
+    (``REQUESTED_BY_CONFIG``)."""
     return actor_from_event(app.current_event.raw_event)
 
 
 def _delete_persona_as_caller(project_id: str, persona_id: str) -> dict:
     """``delete_persona`` recorded as the request's caller (the project route and the company library)."""
-    return delete_persona(project_id, persona_id, actor=_delete_actor())
+    return delete_persona(project_id, persona_id, workspace=_request_scope().workspace, actor=_delete_actor())
 
 
 @app.post("/projects/<project_id>/personas/<persona_id>/notes")
 @tracer.capture_method
 def api_add_persona_note(project_id: str, persona_id: str):
-    return add_persona_note(project_id, persona_id, json_object_body(app))
+    return add_persona_note(project_id, persona_id, json_object_body(app), workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/personas/<persona_id>/regenerate-avatar")
 @tracer.capture_method
 def api_regenerate_persona_avatar(project_id: str, persona_id: str):
-    """202 + an assist job; the 404 for a missing persona stays synchronous."""
-    require_persona(project_id, persona_id)
+    """202 + an assist job; the 404 for a missing persona stays synchronous. In the request's scope (3h-S6): the
+    persona checked there, the job its workspace's, and its work regenerates there (``_avatar_assist_work``)."""
+    require_persona(project_id, persona_id, workspace=_request_scope().workspace)
     return _start_avatar_assist(project_id, persona_id)
 
 
@@ -690,14 +1280,16 @@ def _start_avatar_assist(project_id: str, persona_id: str) -> Response:
 @app.post("/projects/<project_id>/feedback-preview")
 @tracer.capture_method
 def api_preview_feedback(project_id: str):
-    """The persona / research wizards' live "N reviews match" (``mode``: estimate | exact)."""
+    """The persona / research wizards' live "N reviews match" (``mode``: estimate | exact), of the request's scope's
+    feedback (3h-S8, part 5)."""
     body = json_object_body(app)
     filters = {
         **feedback_filters_from_body(body),
         'date_basis': validate_date_basis(body.get('date_basis')),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
-    return projects.preview_feedback(project_id, filters, body.get('mode'), body.get('purpose', 'personas'))
+    return projects.preview_feedback(project_id, filters, body.get('mode'), body.get('purpose', 'personas'),
+                                     workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/personas/generate")
@@ -738,9 +1330,11 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         'generate_avatars': validate_bool(
             body.get('generate_avatars'), default=True, field='generate_avatars'
         ),
-        # Append instead of replace (autonomous agents send it); validated like the avatar flag.
+        # Append instead of replace; validated like the avatar flag. Absent means keep (8.00.00, D5): a replace
+        # deletes personas someone may have reviewed, so only an explicit false asks for it. The job always gets the
+        # bool, so its own reading (projects._is_additive) never meets an absent key from this route.
         'keep_existing_personas': validate_bool(
-            body.get('keep_existing_personas'), default=False, field='keep_existing_personas'
+            body.get('keep_existing_personas'), default=True, field='keep_existing_personas'
         ),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
         # Who started it: a replace run records the personas it deletes as theirs.
@@ -748,17 +1342,18 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         # Feedback-board requests as a separate evidence source (opt-in, shared/feature_request_context.py).
         **feature_request_context.evidence_options(body),
     }
+    workspace = _request_scope().workspace
     # 400 before any job row or invoke when nothing matches (F1): the job
     # would only fail with this same message after the caller had moved on.
     job_id = _started_job(
         project_id, 'generate_personas', 'filters', filters, ttl_minutes=30*24*60,
-        precheck=lambda: ensure_persona_feedback(filters),
+        precheck=lambda: ensure_persona_feedback(filters, workspace=workspace),
     )
-    invoke_lambda_async(PERSONA_GENERATOR_FUNCTION, {
+    invoke_lambda_async(PERSONA_GENERATOR_FUNCTION, _job_event({
         'project_id': project_id,
         'job_id': job_id,
         'filters': filters
-    })
+    }))
     return {'success': True, 'job_id': job_id, 'status': 'running', 'message': 'Persona generation started.'}
 
 
@@ -790,7 +1385,15 @@ def api_run_research(project_id: str):
     research_config = {
         'question': body.get('question', 'What are the main customer pain points?'),
         'title': body.get('title', ''),
-        **feedback_filters_from_body(body),
+        # Each a list of strings, absent or null read as all, else a 400 before any job (7.618.00).
+        'sources': validate_string_list(body.get('sources'), 'sources'),
+        'categories': validate_string_list(body.get('categories'), 'categories'),
+        'sentiments': validate_string_list(body.get('sentiments'), 'sentiments'),
+        # (8.00.00) The subcategories its categories are narrowed to (an agent's scope), else a 400.
+        **subcategory_selection(body),
+        # A bool, a negative, digits past six or no whole number is a 400; a window is bounded and stored (7.617.00,
+        # 7.618.00).
+        'days': validate_requested_days(body.get('days'), default=RESEARCH_FEEDBACK_DAYS),
         'date_basis': validate_date_basis(body.get('date_basis')),
         'selected_persona_ids': body.get('selected_persona_ids', []),
         'selected_document_ids': body.get('selected_document_ids', []),
@@ -801,35 +1404,37 @@ def api_run_research(project_id: str):
         # an explicit false, null or the string "false" keeps it off.
         'use_web_search': body.get('use_web_search', True) is True,
         **_web_query_cap(body),
-        **feature_request_context.evidence_options(body),
-        'filters': body,
+        # (8.00.00) An agent's, plan step's or MCP client's run that names no flag inherits it from the personas and
+        # documents it reads (shared/feature_request_context.py).
+        **feature_request_context.evidence_options(body, inherit=_inherits_board_requests()),
+        # No copy of the whole body (7.618.00): nothing reads one, and a job's export carried it.
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
+    # The research workflow is the only path (8.00.00): the stack always sets its ARN
+    # (lib/stacks/api-projects-lambda.ts), and the synchronous fallback, which could not read the feedback boards, is
+    # gone. Without it nothing starts: a 500 before any read, job row or paid run.
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
+    if not state_machine_arn:
+        raise ConfigurationError('Research workflow not configured')
+    workspace = _request_scope().workspace
     # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
     # Research reads personas only when some are selected: say so when it runs without.
-    assessment = methodology.assess('research', _methodology_items(project_id),
-                                    used={'personas': bool(research_config['selected_persona_ids'])})
-    # 400 before any job row or execution when nothing matches (F1). Only on the
-    # Step Functions path: the fallback (run_research) makes its own check.
+    selected_personas = research_config['selected_persona_ids']
+    assessment = methodology.assess('research', _methodology_items(project_id, workspace=workspace),
+                                    used={'personas': bool(selected_personas)},
+                                    read_persona_ids=({str(i) for i in selected_personas}
+                                                      if isinstance(selected_personas, list) else None))
+    # 400 before any job row or execution when nothing matches (F1).
     job_id = _started_job(
         project_id, 'research', 'research_config', research_config, status='pending',
-        precheck=(lambda: ensure_research_feedback(research_config)) if state_machine_arn else None,
+        precheck=lambda: ensure_research_feedback(research_config, workspace=workspace),
     )
-
-    if state_machine_arn:
-        boto3.client('stepfunctions').start_execution(
-            stateMachineArn=state_machine_arn,
-            name=job_id,
-            input=json.dumps({'job_id': job_id, 'project_id': project_id, 'research_config': research_config})
-        )
-    else:
-        answer = run_research(
-            project_id, body,
-            category_scope=research_config[category_access.SCOPE_CONFIG_KEY],
-        )
-        return {**answer, 'methodology': assessment}
-
+    boto3.client('stepfunctions').start_execution(
+        stateMachineArn=state_machine_arn,
+        name=job_id,
+        input=json.dumps(_job_event({'job_id': job_id, 'project_id': project_id,
+                                     'research_config': research_config}))
+    )
     return {'success': True, 'job_id': job_id, 'status': 'pending', 'message': 'Research started.',
             'methodology': assessment}
 
@@ -948,7 +1553,7 @@ def api_generate_document(project_id: str):
     # Validated BEFORE create_job, so a rejected request leaves no job row
     # describing work nobody will do, and bills no Bedrock call.
     doc_type = _validated_doc_type(body.get('doc_type'))
-    _require_ai_writing(project_id, doc_type)
+    _require_ai_writing(project_id, doc_type, _request_scope().workspace)
     title, _ = split_versioned_title(body.get('title', 'Untitled'))
     # A COPY, so the resolved values reach the stored config without rewriting
     # the request as received: `json_body` is a cached_property, and mutating it
@@ -959,12 +1564,19 @@ def api_generate_document(project_id: str):
     # `doc_config.get('doc_type', 'prd')` reads an explicit null as null rather
     # than as the default, and a null crashes it on `.upper()` after the job row
     # already exists.
-    options = feature_request_context.document_options(body)
+    # (8.00.00) An agent's, plan step's or MCP client's request that names no board-requests flag inherits it from the
+    # documents and personas it reads; a person's keeps the explicit default, off (shared/feature_request_context.py).
+    options = feature_request_context.document_options(body, inherit=_inherits_board_requests())
     # Feedback ON unless the body says false (M1): a headless POST that names no
     # data sources still grounds the document in customer evidence.
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])
     doc_config = {
         **body, 'doc_type': doc_type, 'title': title,
+        # Bounded and stored, as research's: the job and the no-feedback check read one window (7.616.00); a bool, a
+        # negative, digits past six or no whole number is a 400 (7.617.00, 7.618.00).
+        'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
+        # The feedback lists it names, each a list of strings within the caps, else a 400 before any job (7.620.00).
+        **validated_feedback_lists(body),
         **options,
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
@@ -973,16 +1585,28 @@ def api_generate_document(project_id: str):
             'methodology': assessment}
 
 
+def _inherits_board_requests() -> bool:
+    """Whether a request that names no board-requests flag inherits it (8.00.00): an agent's, a plan step's or an MCP
+    client's, which build on the project's work without choosing; a person chooses in the wizard."""
+    return ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS
+
+
 def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, dict]:
     """Create the job row and start a validated PRD / PR-FAQ generation.
 
     Answers the job id and the request's methodology assessment (shared/methodology.py),
     which also rides in the job config so the generator can finish it on the document.
+    The project's artifacts, the job row and its event are the request's scope's (3h-S8, part 4).
     """
     doc_type = doc_config['doc_type']
-    assessment = methodology.for_document_request(doc_type, _methodology_items(project_id), doc_config)
+    items = _methodology_items(project_id, workspace=_request_scope().workspace)
+    assessment = methodology.for_document_request(doc_type, items, doc_config)
     doc_config['methodology'] = assessment
-    job_id = _started_job(project_id, f'generate_{doc_type}', 'doc_config', doc_config, status='pending')
+    # A document with the feedback as its only evidence is refused on an empty window, as personas' are (7.616.00).
+    job_id = _started_job(
+        project_id, f'generate_{doc_type}', 'doc_config', doc_config, status='pending',
+        precheck=lambda: ensure_document_feedback(doc_config, items, workspace=_request_scope().workspace),
+    )
 
     state_machine_arn = os.environ.get('DOCUMENT_STATE_MACHINE_ARN', '')
     # The constant, not a second copy of its literal: a re-declared allowlist
@@ -998,14 +1622,14 @@ def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, 
         boto3.client('stepfunctions').start_execution(
             stateMachineArn=state_machine_arn,
             name=job_id,
-            input=json.dumps({'job_id': job_id, 'project_id': project_id, 'doc_config': doc_config})
+            input=json.dumps(_job_event({'job_id': job_id, 'project_id': project_id, 'doc_config': doc_config}))
         )
     else:
-        invoke_lambda_async(DOCUMENT_GENERATOR_FUNCTION, {
+        invoke_lambda_async(DOCUMENT_GENERATOR_FUNCTION, _job_event({
             'project_id': project_id,
             'job_id': job_id,
             'doc_config': doc_config
-        })
+        }))
     return job_id, assessment
 
 
@@ -1016,32 +1640,37 @@ def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, 
 @app.post("/projects/<project_id>/decisions")
 @tracer.capture_method
 def api_create_decision(project_id: str):
-    """Create a decision document (edit access, enforced by the project middleware)."""
-    return decision_records.create_decision(get_projects_table(), project_id, json_object_body(app), _request_caller())
+    """Create a decision document (edit access, enforced by the project middleware), in the request's scope."""
+    workspace = _request_scope().workspace
+    return decision_records.create_decision(get_projects_table(), project_id, json_object_body(app), _request_caller(),
+                                            workspace=workspace)
 
 
 @app.put("/projects/<project_id>/decisions/<document_id>")
 @tracer.capture_method
 def api_update_decision(project_id: str, document_id: str):
-    """Edit a decision in place; ``expected_revision`` guards a stale editor (409)."""
+    """Edit a decision in place, in the request's scope; ``expected_revision`` guards a stale editor (409)."""
+    workspace = _request_scope().workspace
     return decision_records.update_decision(
-        get_projects_table(), project_id, document_id, json_object_body(app), _request_caller())
+        get_projects_table(), project_id, document_id, json_object_body(app), _request_caller(), workspace=workspace)
 
 
 @app.post("/projects/<project_id>/decisions/<document_id>/pursue")
 @tracer.capture_method
 def api_pursue_decision(project_id: str, document_id: str):
     """Seed the PR/FAQ chain from a Pursue decision: the ordinary PR/FAQ generation,
-    with the decision as its first reference document. A user action, never automatic."""
-    _require_ai_writing(project_id, 'prfaq')
+    with the decision as its first reference document. A user action, never automatic. In the request's scope (3h-S8,
+    part 4): its decision is read there, the job starts there and the seeded job is noted on that decision."""
+    workspace = _request_scope().workspace
+    _require_ai_writing(project_id, 'prfaq', workspace)
     table = get_projects_table()
-    decision = decision_records.stored_decision(table, project_id, document_id)
+    decision = decision_records.stored_decision(table, project_id, document_id, workspace=workspace)
     doc_config = {
         **decision_records.pursue_doc_config(decision, json_object_body(app)),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
     job_id, assessment = _start_document_generation(project_id, doc_config)
-    decision_records.record_seeded_prfaq(table, decision, job_id)
+    decision_records.record_seeded_prfaq(table, decision, job_id, workspace=workspace)
     return Response(
         status_code=202,
         content_type=content_types.APPLICATION_JSON,
@@ -1055,12 +1684,20 @@ def api_create_document(project_id: str):
     """A custom document, or a hand-written PR/FAQ / PRD (blank template, ``origin: human``).
 
     Writing one by hand is allowed in every way of working; an autonomous caller that
-    files PR/FAQ / PRD text is AI writing and is gated like any other."""
+    files PR/FAQ / PRD text, or (8.00.00) a custom document (MCP ``documents_create``, an agent's
+    ``custom_llm`` step), is AI writing and is gated like any other. A body that names no type is a
+    custom document (``create_document``'s default), so the gate reads it as one."""
     body = json_object_body(app)
     caller = _request_caller()
+    workspace = _request_scope().workspace
     if ai_writing.writing_kind(app.current_event.raw_event) == ai_writing.KIND_AUTONOMOUS:
-        _require_ai_writing(project_id, body.get('document_type'))
-    return create_document(project_id, body, creator_sub=caller.subject)
+        _require_ai_writing(project_id, body.get('document_type', ai_writing.CUSTOM_DOC_TYPE), workspace)
+    # A saved focus group, and (8.00.00) a hand-written PR/FAQ / PRD, keep only the cited reviews their saver may see
+    # (shared/focus_group_documents.py, shared/human_documents.py): in a workspace, its categories and its reviews.
+    categories = _caller_category_scope() if body.get('document_type') in CITING_DOC_TYPES else None
+    # Every created text's citations stay in its lineage, an autonomous PR/FAQ's or PRD's quotations checked (Q4).
+    return create_document(project_id, body, creator_sub=caller.subject, category_scope=categories,
+                           workspace=workspace, saver=_document_saver(workspace))
 
 
 @app.post("/projects/<project_id>/documents/merge")
@@ -1074,9 +1711,16 @@ def api_merge_documents(project_id: str):
             f'output_type must be one of: {", ".join(MERGE_OUTPUT_TYPES)} '
             f'(got {type(output_type).__name__})'
         )
-    _require_ai_writing(project_id, output_type)
-    # Always a copy carrying the starter's scope (never the request body itself).
-    merge_config = {**body, category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
+    _require_ai_writing(project_id, output_type, _request_scope().workspace)
+    # Always a copy carrying the starter's scope (never the request body itself), and the feedback lists it names,
+    # each a list of strings within the caps, else a 400 before any job (7.620.00); its window bounded and stored, a
+    # bool, a negative or no whole number a 400, as a document's generation (7.621.00).
+    merge_config = {**body, 'days': validate_requested_days(body.get('days'), default=DOCUMENT_FEEDBACK_DAYS),
+                    **validated_feedback_lists(body), category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
+                    # (8.00.00) The board requests: as named (validated), else inherited from the documents it merges
+                    # (the merger decides, jobs/document_merger/handler.py).
+                    **{key: value for key, value in feature_request_context.evidence_options(body, inherit=True).items()
+                       if value is not None}}
     if output_type in MERGE_VERSIONED_DOCUMENT_TYPES:
         title, _ = split_versioned_title(
             body.get('title', 'Merged Document'),
@@ -1090,11 +1734,11 @@ def api_merge_documents(project_id: str):
         merge_config,
         status='pending',
     )
-    invoke_lambda_async(DOCUMENT_MERGER_FUNCTION, {
+    invoke_lambda_async(DOCUMENT_MERGER_FUNCTION, _job_event({
         'project_id': project_id,
         'job_id': job_id,
         'merge_config': merge_config,
-    })
+    }))
     return {
         'success': True,
         'job_id': job_id,
@@ -1106,30 +1750,68 @@ def api_merge_documents(project_id: str):
 @app.put("/projects/<project_id>/documents/<document_id>")
 @tracer.capture_method
 def api_update_document(project_id: str, document_id: str):
+    """``{title?, content?, edit_id?, expected_revision?, revise_job_id?}``: one new version.
+
+    ``revise_job_id`` = the "Revise from comments" pass whose proposal the person accepted on the
+    canvas: the server checks the pass (docs/document-review.md) and records ``edit_kind`` ``revise``,
+    ``edited_by`` them and the job id (D4), or answers 400. ``edit_kind`` is the server's to record:
+    one in the body is ignored, like any other key the route does not read.
+    """
     body = json_object_body(app)
-    _require_autonomous_edit_allowed(project_id, document_id)
-    return update_document(project_id, document_id, body)
+    revise_job_id = document_history.validated_revise_job_id(body.get('revise_job_id'))
+    workspace = _request_scope().workspace
+    _require_autonomous_edit_allowed(project_id, document_id, workspace)
+    proposal = None if revise_job_id is None else document_revision.ProposalSave(
+        job_id=revise_job_id, job=_project_job_row(project_id, revise_job_id, workspace=workspace),
+        caller_sub=_request_caller().subject, actor=actor_from_event(app.current_event.raw_event))
+    return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace,
+                           saver=_document_saver(workspace))
+
+
+@app.post("/projects/<project_id>/documents/<document_id>/quote-check")
+@tracer.capture_method
+def api_check_document_text(project_id: str, document_id: str):
+    """``{content}`` → ``{content, quotes}``: the text a save over the document would store, its quotations checked
+    as a model's are (8.00.00, Q5; ``check_document_text``). A read that carries a body: it writes nothing. The
+    assistant's ``update_document`` card shows its answer, so the person approves the exact text their save stores."""
+    workspace = _request_scope().workspace
+    saver = document_saver(_caller_category_scope, workspace=workspace, autonomous=True)
+    return check_document_text(project_id, document_id, json_object_body(app), workspace=workspace, saver=saver)
+
+
+@app.post("/projects/<project_id>/documents/quote-check")
+@tracer.capture_method
+def api_check_new_document_text(project_id: str):
+    """``{content}`` → ``{content, quotes}``: the text a new custom document would be created with, its quotations
+    checked as a model's are (REVIEW-3 documents-01; ``check_new_document_text``). A read that carries a body: it
+    writes nothing. The assistant's ``create_document`` card shows its answer. ``project_id``: gated by the access
+    middleware (edit, as the create), in the request's workspace."""
+    saver = document_saver(_caller_category_scope, workspace=_request_scope().workspace, autonomous=True)
+    return check_new_document_text(project_id, json_object_body(app), saver=saver)
 
 
 @app.get("/projects/<project_id>/documents/<document_id>/versions")
 @tracer.capture_method
 def api_document_versions(project_id: str, document_id: str):
     """Every version of a document, newest first, with content (open / compare)."""
-    return get_document_versions(project_id, document_id)
+    return get_document_versions(project_id, document_id, workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/documents/<document_id>/versions/<version_id>/restore")
 @tracer.capture_method
 def api_restore_document_version(project_id: str, document_id: str, version_id: str):
-    """Restore = a NEW version carrying that version's content; nothing is rewritten."""
-    _require_autonomous_edit_allowed(project_id, document_id)
-    return restore_document(project_id, document_id, version_id, json_object_body(app))
+    """Restore = a NEW version carrying that version's content; nothing is rewritten (a prototype: Back to vN)."""
+    workspace = _request_scope().workspace
+    _require_autonomous_edit_allowed(project_id, document_id, workspace)
+    return restore_document(project_id, document_id, version_id, json_object_body(app),
+                            actor=actor_from_event(app.current_event.raw_event), workspace=workspace,
+                            saver=_document_saver(workspace))
 
 
 @app.delete("/projects/<project_id>/documents/<document_id>")
 @tracer.capture_method
 def api_delete_document(project_id: str, document_id: str):
-    return delete_document(project_id, document_id, actor=_delete_actor())
+    return delete_document(project_id, document_id, workspace=_request_scope().workspace, actor=_delete_actor())
 
 
 _MAX_TARGET_PROJECT_ID_LENGTH = 128
@@ -1151,9 +1833,10 @@ def api_duplicate_document(project_id: str, document_id: str):
         or len(target) > _MAX_TARGET_PROJECT_ID_LENGTH
     ):
         raise ValidationError('target_project_id is required')
-    _project_access_for(target, _request_caller(), project_access.LEVEL_EDIT)
-    _require_project_exists(target)
-    return duplicate_document(project_id, document_id, target)
+    scope = _request_scope()
+    # The gate reads the target's META for every caller (an admin's since 7.198.00): a missing target is its 404.
+    _project_access_for(target, _request_caller(), project_access.LEVEL_EDIT, scope)
+    return duplicate_document(project_id, document_id, target, workspace=scope.workspace)
 
 
 # ============================================
@@ -1166,12 +1849,17 @@ def api_get_job_status(project_id: str, job_id: str):
     return _job_status(project_id, job_id)
 
 
-def _job_status(project_id: str, job_id: str) -> dict:
+def _project_job_row(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
+    """The project's job row in ``workspace`` (config included: never answered as is), or None."""
     # Consistent: an assist's first poll lands milliseconds after its start wrote the row.
-    response = get_jobs_table().get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'JOB#{job_id}'}, ConsistentRead=True,
-    )
-    item = response.get('Item')
+    item = get_scoped_item(get_jobs_table(), {'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'},
+                           workspace, ConsistentRead=True)
+    return item or None
+
+
+def _job_status(project_id: str, job_id: str) -> dict:
+    """A job's status in the request's scope (3h-S8)."""
+    item = _project_job_row(project_id, job_id, workspace=_request_scope().workspace)
     if not item:
         raise NotFoundError('Job not found')
     return {
@@ -1179,7 +1867,7 @@ def _job_status(project_id: str, job_id: str) -> dict:
         'progress': item.get('progress', 0), 'current_step': item.get('current_step'),
         'job_type': item.get('job_type'), 'created_at': item.get('created_at'),
         'updated_at': item.get('updated_at'), 'completed_at': item.get('completed_at'),
-        'error': item.get('error'), 'result': item.get('result'),
+        'error': item.get('error'), 'error_code': item.get('error_code'), 'result': item.get('result'),
         'initiated_by': item.get('initiated_by'),
     }
 
@@ -1190,27 +1878,19 @@ JOBS_LIST_LIMIT = 50
 JOBS_LIST_SCAN_CAP = 1000
 
 
-def _project_job_rows(project_id: str) -> list[dict]:
-    """The project's job rows, newest ``created_at`` first, at most JOBS_LIST_LIMIT.
+def _project_job_rows(project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The project's job rows in ``workspace``, newest ``created_at`` first, at most JOBS_LIST_LIMIT.
 
     The sort key orders by a random job id, so a key-ordered page of 50 was neither
     the newest 50 nor in time order. Every row is read (bounded by the scan cap) and
     sorted by its creation time; a row without one sorts last. Assist rows
     (``assist_*``) are request plumbing, not work a user started, so they are left
-    out before the limit.
+    out before the limit. In a workspace (3h-S8) every page is read through its view of voc-jobs
+    (shared/scoped_query.py ``iter_partition``; without one the Query sent before).
     """
-    query: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}')}
-    rows: list[dict] = []
-    scanned = 0
-    while scanned < JOBS_LIST_SCAN_CAP:
-        response = get_jobs_table().query(**query)
-        items = response.get('Items', [])
-        scanned += len(items)
-        rows.extend(row for row in items if not assist_jobs.is_assist_job_type(row.get('job_type')))
-        cursor = response.get('LastEvaluatedKey')
-        if not cursor:
-            break
-        query['ExclusiveStartKey'] = cursor
+    items = iter_partition(workspace, get_jobs_table(), 'pk', project_pk(project_id, workspace=workspace),
+                           max_items=JOBS_LIST_SCAN_CAP)
+    rows = [row for row in items if not assist_jobs.is_assist_job_type(row.get('job_type'))]
     rows.sort(key=lambda row: str(row.get('created_at') or ''), reverse=True)
     return rows[:JOBS_LIST_LIMIT]
 
@@ -1227,16 +1907,36 @@ def _job_list(project_id: str) -> dict:
         'job_type': i.get('job_type'), 'status': i.get('status'),
         'progress': i.get('progress', 0), 'current_step': i.get('current_step'),
         'created_at': i.get('created_at'), 'updated_at': i.get('updated_at'),
-        'completed_at': i.get('completed_at'), 'error': i.get('error'), 'result': i.get('result'),
-        'initiated_by': i.get('initiated_by'),
-    } for i in _project_job_rows(project_id)]
+        'completed_at': i.get('completed_at'), 'error': i.get('error'), 'error_code': i.get('error_code'),
+        'result': i.get('result'), 'initiated_by': i.get('initiated_by'),
+    } for i in _project_job_rows(project_id, workspace=_request_scope().workspace)]
     return {'success': True, 'jobs': jobs}
 
 
 @app.delete("/projects/<project_id>/jobs/<job_id>")
 @tracer.capture_method
 def api_delete_job(project_id: str, job_id: str):
-    get_jobs_table().delete_item(Key={'pk': f'PROJECT#{project_id}', 'sk': f'JOB#{job_id}'})
+    """Delete a job row; a prototype draft's job is a Discard (its record and its object first, 8.00.00)."""
+    workspace = _request_scope().workspace
+    if prototype_draft_discard.is_draft_job(_project_job_row(project_id, job_id, workspace=workspace)):
+        _discard_draft_objects(project_id, job_id, workspace)
+    return _delete_job_row(project_id, job_id, workspace=workspace)
+
+
+def _discard_draft_objects(project_id: str, job_id: str, workspace: WorkspaceScope | None) -> None:
+    """A draft's Discard before its job row goes: its delete recorded, every version of its object deleted, in
+    ``workspace``'s (shared/prototype_draft_discard.py)."""
+    store = projects.prototype_store(workspace=workspace)
+    prototype_draft_discard.discard_draft_objects(store.table, store.s3, store.bucket, project_id, job_id,
+                                                  actor=_delete_actor(), workspace=workspace)
+
+
+def _delete_job_row(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """Delete one job row of the project in ``workspace`` (a missing row is no error); the job DELETE (the request's
+    scope, 3h-S8 part 5) and a draft's Discard. In a workspace through its view of voc-jobs, which refuses a key
+    outside it; without one the request sent before."""
+    scoped_calls(get_jobs_table(), workspace).delete_item(
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'})
     return {'success': True}
 
 
@@ -1291,7 +1991,6 @@ def api_delete_job(project_id: str, job_id: str):
 # The pre-ballot item: one map of document_id -> score, written by every
 # reviewer. Read through (INVARIANT: nothing looks lost) and migrated away entry
 # by entry on first write, so there is no migration script to run.
-LEGACY_SCORES_SK = 'SCORES'
 
 REVIEWER_KIND_USER = 'user'
 
@@ -1357,8 +2056,9 @@ ROW_ID_BYTES = 16
 # `_ballot_transact_items` builds — the ballot's own write is first, the row's second.
 #
 # Named because the save READS THE CANCELLATION REASON AT THIS INDEX. A
-# `TransactionCanceledException` does not mean a condition failed (see
-# `_cancelled_by_condition`), and the only condition in that transaction is on the
+# `TransactionCanceledException` does not mean a condition failed (contention and
+# throttling cancel with it too, and botocore does not retry it: see
+# `shared.aws.cancelled_by_condition`), and the only condition in that transaction is on the
 # row, so "the row went away" is a claim about this position specifically rather
 # than about the exception.
 
@@ -1398,8 +2098,8 @@ MAX_ROW_DOCUMENT_IDS = 25
 # field name would leave the record claiming to be about a document it is not.
 BALLOT_STAMP_FIELDS = ('row_id', 'reviewer', 'updated_at')
 
-# The axes a reviewer scores are the workspace's scoring setup
-# (`shared/prioritization_axes.py`, `pk=PRIORITIZATION, sk=CONFIG`), read per
+# The axes a reviewer scores are the board's scoring setup (its scope's: the deployment's or a workspace's)
+# (`shared/prioritization_axes.py`, `pk=PRIORITIZATION, sk=CONFIG`, or a workspace's `WS#{ws}#PRIORITIZATION`), read per
 # request. DEFAULT_SCORE_AXES — the four built-ins — is only the default for
 # helpers called without a setup; every route passes the stored one.
 DEFAULT_SCORE_AXES = axes_mod.BUILTIN_AXIS_IDS
@@ -1597,7 +2297,7 @@ def _row_record(
     the ballots keyed to it."""
     now = now_iso()
     return {
-        'pk': PRIORITIZATION_PK,
+        'pk': _board_pk(),
         'sk': _row_sk(row_id),
         'row_id': row_id,
         'project_id': project_id,
@@ -1631,15 +2331,10 @@ def _parse_ballot_sk(sk: str) -> tuple[str, str] | None:
     partition (a row record, the legacy SCORES map, or a future sibling) is
     skipped rather than misread as a ballot. The `rpartition` is safe because
     neither half contains '#' — an invariant the write path ENFORCES on both
-    halves rather than assuming (see the module comment above).
+    halves rather than assuming (see the module comment above). One parser for the
+    partition's two readers (shared/prioritization_keys.py ``parse_ballot_sk``).
     """
-    if not sk.startswith(BALLOT_SK_PREFIX):
-        return None
-    remainder = sk[len(BALLOT_SK_PREFIX):]
-    row_id, _, reviewer = remainder.rpartition('#')
-    if not row_id or not reviewer:
-        return None
-    return row_id, reviewer
+    return parse_ballot_sk(sk)
 
 
 def _validated_ballot_entry(entry: Any, axes: Iterable[dict] = axes_mod.DEFAULT_AXES) -> dict:
@@ -1896,7 +2591,11 @@ def _score_payload(row_id: str, entry: Any, axis_ids: Iterable[str] = DEFAULT_SC
 
 
 def _read_prioritization_partition() -> list[dict]:
-    """Every item under `pk = 'PRIORITIZATION'`, in ONE logical paginated query.
+    """Every item of the board: its partition (`pk = 'PRIORITIZATION'`: rows, setup, legacy scores) and, since
+    8.00.00 (G164), its ballots' own (`PRIORITIZATION_BALLOTS`), each in ONE logical paginated query. A ballot written
+    before 8.00.00 and not moved yet is still in the board's partition: read there and merged with its copy, the
+    ballots' partition's fields over it (shared/prioritization_ballots.py ``board_ballots``), until the ballots'
+    partition holds its done marker; then only the ballots' partition's ballots count.
 
     Paginated because DynamoDB caps a query page at 1MB: without following
     LastEvaluatedKey a large-enough backlog would silently return only the
@@ -1913,9 +2612,18 @@ def _read_prioritization_partition() -> list[dict]:
     table = get_aggregates_table()
     if not table:
         raise ConfigurationError('Aggregates table not configured')
+    board = _read_whole_partition(table, _board_pk())
+    ballots = _read_whole_partition(table, _ballots_pk())
+    moved = any(is_moved_marker(item) for item in ballots)
+    return [item for item in board if not is_ballot(item)] + board_ballots(board, ballots, moved=moved)
+
+
+def _read_whole_partition(table, pk: str) -> list[dict]:
+    """Every item of one partition, paginated, bounded at MAX_PRIORITIZATION_PAGES and then RAISED (the reasons:
+    ``_read_prioritization_partition``)."""
     items: list[dict] = []
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(PRIORITIZATION_PK),
+        'KeyConditionExpression': Key('pk').eq(pk),
     }
     for _ in range(MAX_PRIORITIZATION_PAGES):
         response = table.query(**query_kwargs)
@@ -2247,7 +2955,7 @@ def _drop_legacy_score(table, document_id: str) -> None:
     """
     try:
         table.update_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': LEGACY_SCORES_SK},
+            Key={'pk': _board_pk(), 'sk': LEGACY_SCORES_SK},
             UpdateExpression='REMOVE #scores.#document',
             ConditionExpression='attribute_exists(#scores.#document)',
             ExpressionAttributeNames={'#scores': 'scores', '#document': document_id},
@@ -2352,7 +3060,7 @@ def _legacy_score_document_ids(table) -> set[str]:
     """
     try:
         item = table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': LEGACY_SCORES_SK}
+            Key={'pk': _board_pk(), 'sk': LEGACY_SCORES_SK}
         ).get('Item')
     except Exception as e:  # noqa: BLE001 - a landed ballot must never be failed
         logger.warning(f"Legacy prioritization score read failed: {e}")
@@ -2441,7 +3149,7 @@ def _consistent_row_read(table, row_id: str, log_message: str, failure_message: 
     """
     try:
         return table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)},
+            Key={'pk': _board_pk(), 'sk': _row_sk(row_id)},
             ConsistentRead=True,
         ).get('Item')
     except Exception as e:
@@ -2634,8 +3342,10 @@ def _project_documents(project_id: str) -> list[dict]:
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
+    # The board's own scope (3h-S3c): a workspace's row is composed from that workspace's project only.
+    workspace = _request_scope().workspace
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(f'PROJECT#{project_id}'),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         # `sk` identifies the type, `document_id` and `created_at` are what the
         # composition selects on. None is a DynamoDB reserved word.
         'ProjectionExpression': 'sk, document_id, created_at',
@@ -2698,7 +3408,6 @@ def _scorable_documents(documents: list[dict]) -> Iterable[tuple[str, str, dict]
         document_id = item.get('document_id')
         if isinstance(document_id, str) and document_id:
             yield prefix, document_id, item
-PROTOTYPE_SK_PREFIX = 'PROTOTYPE#'
 
 
 def _default_row_composition(documents: list[dict]) -> tuple[list[str], str]:
@@ -2905,13 +3614,12 @@ def api_compose_prioritization_row():
     rows takes the prioritization page down for everybody, not only for whoever
     composed them.
 
-    The count is read and then the put is made, which is a read-then-write: two
-    reviewers composing simultaneously against a project one row under the bound can
-    both pass it and leave the project one row over. Accepted deliberately. Making it
-    exact needs a counter item every compose contends on, and the bound is a
-    protection against unbounded growth rather than an exact quota — one row over it
-    is not a state the reads care about, while a hundred is. The bound still holds as
-    a bound: the next call reads the crossed count and refuses.
+    EXACT SINCE 8.00.00 (G232): the project's row count is a row of its own
+    (shared/prioritization_row_counts.py), and the row's put and the count's increment are
+    one transaction whose count half holds only below the bound. Two reviewers composing
+    against a project one row under it no longer both pass: the second is the same 409.
+    The count is read once first, for that 409 without a write; a project with no count yet
+    (prioritised before 8.00.00) has it computed once by the old walk of the board's rows.
     """
     body, project_id, documents = _row_request_project()
     document_ids = _validated_row_document_ids(body.get('document_ids'), documents)
@@ -2921,29 +3629,12 @@ def api_compose_prioritization_row():
     if not table:
         raise ConfigurationError('Aggregates table not configured')
 
-    # Read no further than the bound: what this asks is "are there already this
-    # many", and the keys past that answer nothing.
-    #
-    # THE `limit` DOES NOT BOUND THE READ, and that cost is accepted rather than
-    # accidental. `_project_row_sort_keys` walks the whole `ROW#` keyspace of the
-    # partition and filters on `project_id` in Python, so the early stop only fires
-    # once it has seen this many rows OF THIS PROJECT — a deployment with many
-    # projects holding few rows each pays a full keyspace walk on every compose, and
-    # this is the more frequent of that helper's two callers.
-    #
-    # Kept because the alternative today is worse than the cost: with no count, the
-    # partition the page reads WHOLE grows without limit under ordinary authorized
-    # requests, and that read raises past its page budget rather than truncating — so
-    # enough composed rows takes the page down for everybody. A GSI on `project_id` is
-    # the follow-up that makes this a bounded `Select='COUNT'` query; until it lands
-    # the walk is at least cheap per item, since the keys are projected
-    # (`sk, project_id`) rather than read whole.
-    existing = _project_row_sort_keys(table, project_id, limit=MAX_ROWS_PER_PROJECT)
-    if len(existing) >= MAX_ROWS_PER_PROJECT:
-        raise ConflictError(
-            f'This project already holds the {MAX_ROWS_PER_PROJECT} prioritization '
-            'rows one project may have; delete a row before composing another'
-        )
+    # The project's row count (8.00.00, G232; shared/prioritization_row_counts.py): a row of its own, moved in the
+    # same transaction as the row, so the bound is exact and no compose walks the board's whole `ROW#` keyspace.
+    # A project counted before 8.00.00 has none yet: the old walk computes it once.
+    count = _project_row_count(table, project_id)
+    if count >= MAX_ROWS_PER_PROJECT:
+        raise ConflictError(_ROW_BOUND_MESSAGE)
 
     # The project's latest prototype, as context, exactly as the default row
     # carries it. Not composable per row: a prototype is not scored, so a
@@ -2951,7 +3642,15 @@ def api_compose_prioritization_row():
     # something no ballot is about.
     item = _row_record(_minted_row_id(), project_id, document_ids, prototype_id, is_default=False)
     try:
-        table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
+        _transact_row_create(table, item, increment_entry(table, _board_pk(), project_id,
+                                                          bound=MAX_ROWS_PER_PROJECT))
+    except ClientError as e:
+        # The count's condition (its index 1): the bound was reached by a compose since the read.
+        codes = cancellation_codes(e)
+        if len(codes) > _ROW_COUNT_INDEX and codes[_ROW_COUNT_INDEX] == CONDITION_FAILED:
+            raise ConflictError(_ROW_BOUND_MESSAGE) from e
+        logger.exception(f'Failed to compose a prioritization row for {project_id}: {e}')
+        raise ServiceError('Failed to create the prioritization row') from e
     except Exception as e:
         logger.exception(f'Failed to compose a prioritization row for {project_id}: {e}')
         raise ServiceError('Failed to create the prioritization row') from e
@@ -3022,14 +3721,14 @@ def api_recompose_prioritization_row(row_id: str):
         raise ConfigurationError('Aggregates table not configured')
 
     caller = _request_caller()
-    if not caller.is_admin:
+    if not _board_admin(caller):
         # The row's STORED project is gated too, so naming a private project's row
         # id answers 404 rather than a 409 confirming it exists. When it matches the
         # body's project it was gated above; a missing row falls to the condition.
         stored = _fetched_row(table, path_row_id)
         stored_project = stored.get('project_id') if stored else None
         if isinstance(stored_project, str) and stored_project != project_id:
-            _project_access_for(stored_project, caller, project_access.LEVEL_EDIT)
+            _project_access_for(stored_project, caller, project_access.LEVEL_EDIT, _request_scope())
 
     # The LEGACY half of the freeze — see the docstring. A row balloted before the
     # mark existed satisfies the write's condition, so it has to be refused here,
@@ -3044,7 +3743,7 @@ def api_recompose_prioritization_row(row_id: str):
     now = now_iso()
     try:
         response = table.update_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(path_row_id)},
+            Key={'pk': _board_pk(), 'sk': _row_sk(path_row_id)},
             UpdateExpression=(
                 'SET #document_ids = :document_ids, #updated_at = :updated_at'
             ),
@@ -3133,17 +3832,22 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
     `test_a_row_holding_only_a_legacy_scores_value_is_not_frozen`.
 
     Strongly consistent and projected to the value fields, for the same reasons
-    `_row_ballot_sort_keys` states: this read GATES a write, and a ballot's note
+    `_row_ballot_keys` states: this read GATES a write, and a ballot's note
     is content this question has no use for beyond its presence. Short-circuits on
     the first value found; past the page budget it RAISES like every bounded read
     here, because "could not enumerate the ballots" must not be read as "there are
     none" by a route about to recompose the row.
     """
+    # (8.00.00, G164) A row's ballots are in the ballots' own partition, and in the board's while the move is not done:
+    # a value in either copy is a value of the ballot as read (shared/prioritization_ballots.py ``merged_ballot``).
+    return any(_partition_holds_a_value(table, pk, row_id) for pk in _ballot_partitions(table))
+
+
+def _partition_holds_a_value(table, pk: str, row_id: str) -> bool:
+    """Whether a ballot of the row in partition ``pk`` carries a reviewer value (``_row_holds_a_value_bearing_ballot``
+    states why, and why past the page budget it RAISES)."""
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': (
-            Key('pk').eq(PRIORITIZATION_PK)
-            & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
-        ),
+        'KeyConditionExpression': _row_ballots_condition(pk, row_id),
         # Aliased wholesale rather than checked one by one against the reserved-word
         # list: the axes are the built-ins (`_ballot_expressed_a_value` explains why
         # only those), and an id must never collide with a word DynamoDB reserves.
@@ -3173,7 +3877,7 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
         'recompose a row that may hold real votes.',
         MAX_PRIORITIZATION_PAGES,
     )
-    # Its own words, not `_row_ballot_sort_keys`' — that helper's docstring states
+    # Its own words, not `_row_ballot_keys`' — that helper's docstring states
     # the rule this follows: the messages differ because the remedies would. Its
     # 500 is about a delete that cannot enumerate; this one is about a composition
     # change refused on unreadable history.
@@ -3182,8 +3886,35 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
     )
 
 
+#: The compose's refusal once the project holds its bound.
+_ROW_BOUND_MESSAGE = (f'This project already holds the {MAX_ROWS_PER_PROJECT} prioritization '
+                      'rows one project may have; delete a row before composing another')
+#: Where the count's write sits in a row create's transaction (the row's put first).
+_ROW_COUNT_INDEX = 1
+
+
+def _project_row_count(table, project_id: str) -> int:
+    """The project's stored row count, computed once by the walk of the board's rows when it has none (8.00.00)."""
+    return ensure_row_count(table, _board_pk(), project_id, lambda: len(_project_row_sort_keys(table, project_id)))
+
+
+def _transact_row_create(table, item: dict, count_entry: dict) -> None:
+    """The row's create-only put and its project's count increment, in one transaction (through the resource's
+    client, which takes the resource's native values, as `_transact_delete_row` explains)."""
+    table.meta.client.transact_write_items(TransactItems=[
+        {'Put': {'TableName': table.name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}},
+        count_entry,
+    ])
+
+
 def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) -> list[str]:
     """The sort key of every ROW of one project, in ascending key order.
+
+    SINCE 8.00.00 (G232) ONLY A MISSING ROW COUNT IS COMPUTED WITH IT, once per project
+    (`_project_row_count`, shared/prioritization_row_counts.py): the compose's bound and the
+    delete's fence read the count row, so the keyspace walk below no longer gates every
+    compose and delete, and the page-budget paragraph at the end is the cost of that one
+    computation.
 
     A bounded, strongly-consistent query over the row keys only
     (`begins_with(sk, 'ROW#')`), so the ballots — which outnumber the rows — are not
@@ -3193,7 +3924,7 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     PROJECTED to `sk` and `project_id`, which is everything either caller reads.
     Without it every row of every project crossed the wire with its `document_ids`
     inline to answer a question about one project's row COUNT — the same cost
-    `_row_ballot_sort_keys` projects away one screen down.
+    `_row_ballot_keys` projects away one screen down.
 
     Filtered on the stored `project_id` field rather than by parsing the row id: a
     minted id says nothing about its project, which is exactly why the record carries
@@ -3210,7 +3941,7 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     is.
 
     WHERE THE PAGE BUDGET ACTUALLY BINDS, in the style of the 98/20 arithmetic on
-    `_row_ballot_sort_keys` — reachable there was ruled out; here it is NOT. The 1MB
+    `_row_ballot_keys` — reachable there was ruled out; here it is NOT. The 1MB
     page is spent on items as STORED, before the projection: a row record is its
     keys, flags and timestamps (~0.3KB) plus up to MAX_ROW_DOCUMENT_IDS document
     ids, so call it 0.5KB typically and ~4KB adversarially. That is ~2,000 rows per
@@ -3227,7 +3958,7 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     """
     query_kwargs: dict[str, Any] = {
         'KeyConditionExpression': (
-            Key('pk').eq(PRIORITIZATION_PK) & Key('sk').begins_with(ROW_SK_PREFIX)
+            Key('pk').eq(_board_pk()) & Key('sk').begins_with(ROW_SK_PREFIX)
         ),
         # `project_id` is not a DynamoDB reserved word; `sk` is the key itself.
         'ProjectionExpression': 'sk, project_id',
@@ -3256,37 +3987,37 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     raise ServiceError('Too many prioritization rows to read in one request')
 
 
-def _sibling_row_sk(table, row: dict, row_id: str) -> str | None:
-    """The sort key of one OTHER row of this row's project, if there is one.
+#: The delete's refusal of a default row that is its project's only row.
+_ONLY_ROW_MESSAGE = "A project's default row cannot be deleted while it is the project's only row"
 
-    Returned rather than a bare "has siblings" verdict, because the delete FENCES on
-    it: the sibling's key goes into the transaction as a `ConditionCheck`, so a
-    concurrent delete of the last sibling cancels this one instead of leaving the
-    project with no row at all. A read that merely counted would let two admins each
-    see two rows and each delete one.
 
-    Deterministic (the lowest sort key) so the same delete fences on the same
-    sibling on a retry. TWO keys are asked for, not one, because the row being
-    deleted is itself one of the project's rows and is dropped below — asking for
-    one could return only that row and report a project with a sibling as having
-    none.
+def _row_count_decrement(table, row: dict, *, is_default: bool) -> dict | None:
+    """The project's count decrement for the delete's transaction, or None when there is none to make.
+
+    A row whose project cannot be read has no count: None, which only ever makes the delete of a DEFAULT row stricter
+    (it refuses), and a non-default row is deleted as before. A default row of a project counted at one row or none is
+    None too (the 409 without a write); otherwise the decrement holds only while more than one row is left, so a
+    concurrent delete of the last sibling cancels this one (the 409 after the transaction). A non-default row's
+    decrement has no lower bound: a count an out-of-band writer left low (a hand-made row) never blocks a delete.
     """
     project_id = row.get('project_id')
     if not isinstance(project_id, str) or not project_id:
-        # A row whose project cannot be read has no siblings that can be found.
-        # Treated as "no sibling", which only ever makes the delete of a DEFAULT row
-        # stricter — it refuses. A non-default row is unaffected.
         return None
-    siblings = sorted(
-        sort_key
-        for sort_key in _project_row_sort_keys(table, project_id, limit=2)
-        if sort_key != _row_sk(row_id)
-    )
-    return siblings[0] if siblings else None
+    if not is_default:
+        # (8.00.00 review) A non-default row's delete reads the stored count only: with none stored (a project
+        # prioritised before 8.00.00) there is nothing to move, and the next compose computes it from the rows left.
+        # Never the board's walk here, which fails on a board too large to walk: deleting rows is its remedy.
+        stored = read_row_count(table, _board_pk(), project_id)
+        return None if stored is None else decrement_entry(table, _board_pk(), project_id, keep=None)
+    if _project_row_count(table, project_id) < 2:
+        return None
+    return decrement_entry(table, _board_pk(), project_id, keep=1)
 
 
-def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
-    """The sort key of every ballot keyed to one row.
+def _row_ballot_keys(table, row_id: str) -> list[dict[str, str]]:
+    """The key of every ballot keyed to one row, in each partition its ballots are in (8.00.00, G164: the ballots' own,
+    and the board's while the scope's move is not done, ``_ballot_partitions``; a ballot in both is two keys, both
+    deleted).
 
     `begins_with(sk, 'BALLOT#{row_id}#')` — the trailing '#' is what keeps the prefix
     from also matching a row id this one is a prefix of, which minted ids make
@@ -3318,22 +4049,27 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
     single message covering both would name the wrong cause for whichever case it was
     not written about.
     """
+    keys: list[dict[str, str]] = []
+    for pk in _ballot_partitions(table):
+        _append_row_ballot_keys(table, pk, row_id, keys)
+    return keys
+
+
+def _append_row_ballot_keys(table, pk: str, row_id: str, keys: list[dict[str, str]]) -> None:
+    """Append the key of every ballot of the row in partition ``pk`` to ``keys``, the bound counted over every
+    partition's (``_row_ballot_keys`` states both refusals)."""
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': (
-            Key('pk').eq(PRIORITIZATION_PK)
-            & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
-        ),
+        'KeyConditionExpression': _row_ballots_condition(pk, row_id),
         'ProjectionExpression': 'sk',
         'ConsistentRead': True,
     }
-    sort_keys: list[str] = []
     for _ in range(MAX_PRIORITIZATION_PAGES):
         response = table.query(**query_kwargs)
-        sort_keys.extend(
-            str(item['sk']) for item in response.get('Items', [])
+        keys.extend(
+            {'pk': pk, 'sk': str(item['sk'])} for item in response.get('Items', [])
             if isinstance(item, dict) and item.get('sk')
         )
-        if len(sort_keys) > MAX_ROW_BALLOTS_PER_DELETE:
+        if len(keys) > MAX_ROW_BALLOTS_PER_DELETE:
             logger.error(
                 'A prioritization row holds more than the %d ballots one atomic '
                 'delete can remove. Deleting it in several writes would leave '
@@ -3347,7 +4083,7 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
             )
         last_key = response.get('LastEvaluatedKey')
         if not last_key:
-            return sort_keys
+            return
         query_kwargs['ExclusiveStartKey'] = last_key
     logger.error(
         "A prioritization row's ballots exceed %d query pages, so the delete cannot "
@@ -3358,51 +4094,8 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
     raise ServiceError('Too many ballots on this row to read in one request')
 
 
-def _cancelled_by_condition(e: ClientError, index: int | None = None) -> bool:
-    """Did a CONDITION cancel this transaction, or did contention?
-
-    A `TransactionCanceledException` IS NOT ONLY A FAILED CONDITION. DynamoDB
-    cancels a transaction with the same exception for `TransactionConflict`
-    (another in-flight transaction touching one of the same items),
-    `ThrottlingError`, `ProvisionedThroughputExceeded`,
-    `ItemCollectionSizeLimitExceeded` and `ValidationError` — and botocore does not
-    auto-retry it, so every one of those arrives at the caller's `except`. Reading
-    the exception as "the condition failed" therefore reports a TRANSIENT failure
-    as a settled fact about the world, which is the worst direction to be wrong in:
-    the page treats a 4xx as a refusal retrying cannot fix, so the reviewer is told
-    to reload a row that is still there and their ballot is simply gone, where a
-    500 would have been released for a retry and saved.
-
-    `TransactionConflict` is not theoretical on these writes. Every ballot on a row
-    `ADD`s to the SAME row record, so two reviewers scoring one row at the same
-    moment — the ordinary case — contend on one item, and an admin's delete of that
-    row is a third contender.
-
-    `index`, when given, is the position in the `TransactItems` list whose condition
-    the caller is asking about, so a condition failure somewhere else in the same
-    transaction cannot be mistaken for this one. `None` asks "did any condition
-    fail", which is what a caller answers the same way whichever of its conditions
-    it was.
-
-    A MISSING or SHORT `CancellationReasons` answers False, so an unreadable
-    cancellation is handled as the transient failure it might be rather than as the
-    condition it might not be.
-    """
-    reasons = e.response.get('CancellationReasons')
-    if not isinstance(reasons, list):
-        return False
-    if index is not None:
-        if index >= len(reasons):
-            return False
-        reasons = [reasons[index]]
-    return any(
-        reason.get('Code') == 'ConditionalCheckFailed'
-        for reason in reasons
-    )
-
-
 def _transact_delete_row(
-    table, row: dict, row_id: str, ballot_sks: list[str], sibling_sk: str | None
+    table, row: dict, row_id: str, ballot_keys: list[dict[str, str]], count_entry: dict | None
 ) -> None:
     """Remove the row record and every listed ballot in ONE transaction.
 
@@ -3427,30 +4120,24 @@ def _transact_delete_row(
     implementation for exactly that reason — the suite's fake accepts whatever `dict`
     it is handed, so it cannot tell a legal request from an illegal one.
 
-    `sibling_sk`, when present, is a `ConditionCheck` asserting that another row of
-    the project still exists. It is what makes "the default row is not deleted while
-    it is the project's only row" survive two admins acting at once.
+    `count_entry`, when present, is the project's row count decrement
+    (`_row_count_decrement`, 8.00.00): for a default row it holds only while another row
+    is counted, which is what makes "the default row is not deleted while it is the
+    project's only row" survive two admins acting at once (it replaced a check of one
+    sibling row, found by walking the board's whole `ROW#` keyspace).
 
     A transaction cancelled BY A CONDITION is a 409 naming the state that moved, and
     nothing is written — a transaction either applies whole or not at all, which is
     the property this path is built on. A cancellation for any other reason
     (contention, throttling) is a 500, because "reload the page and try again" is
     advice about a state that did not actually change; see
-    `_cancelled_by_condition`.
+    `shared.aws.cancelled_by_condition`.
     """
-    items: list[dict] = []
-    if sibling_sk:
-        items.append({
-            'ConditionCheck': {
-                'TableName': table.name,
-                'Key': {'pk': PRIORITIZATION_PK, 'sk': sibling_sk},
-                'ConditionExpression': 'attribute_exists(sk)',
-            },
-        })
+    items: list[dict] = [] if count_entry is None else [count_entry]
     seen_writes = row.get(ROW_BALLOT_WRITES_FIELD)
     row_delete: dict[str, Any] = {
         'TableName': table.name,
-        'Key': {'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)},
+        'Key': {'pk': _board_pk(), 'sk': _row_sk(row_id)},
         'ExpressionAttributeNames': {'#ballot_writes': ROW_BALLOT_WRITES_FIELD},
     }
     if seen_writes is None:
@@ -3466,9 +4153,9 @@ def _transact_delete_row(
     items.extend(
         {'Delete': {
             'TableName': table.name,
-            'Key': {'pk': PRIORITIZATION_PK, 'sk': sort_key},
+            'Key': dict(key),
         }}
-        for sort_key in ballot_sks
+        for key in ballot_keys
     )
 
     try:
@@ -3481,7 +4168,7 @@ def _transact_delete_row(
             # was does not change the answer. What DOES change it is a cancellation
             # that no condition caused — that is contention, and it is a 500 the page
             # will retry rather than a 409 it will not.
-            or not _cancelled_by_condition(e)
+            or not cancelled_by_condition(e)
         ):
             logger.exception(f'Failed to delete a prioritization row: {e}')
             raise ServiceError('Failed to delete the prioritization row') from e
@@ -3564,7 +4251,7 @@ def api_set_prioritization_row_lineage_ack(row_id: str):
 
     try:
         response = table.update_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(path_row_id)},
+            Key={'pk': _board_pk(), 'sk': _row_sk(path_row_id)},
             UpdateExpression=update,
             ConditionExpression=condition,
             ExpressionAttributeNames=names,
@@ -3626,7 +4313,7 @@ def api_delete_prioritization_row(row_id: str):
     holds — and the create route is idempotent on a derived key, which makes the
     resulting state one nothing in the product can repair by asking again.
     """
-    require_admin(app.current_event.raw_event)
+    _require_board_admin()
     path_row_id = validated_row_id(row_id)
 
     table = get_aggregates_table()
@@ -3636,28 +4323,30 @@ def api_delete_prioritization_row(row_id: str):
     row = _fetched_row(table, path_row_id)
     if row is None:
         raise NotFoundError('That prioritization row does not exist')
-    # A no-op today (the route is admin-only and admins hold every project), kept so
-    # relaxing `require_admin` cannot silently open private projects' rows.
+    # The route is admin-only and admins hold every project; kept so relaxing `require_admin` cannot silently open
+    # private projects' rows. A deleted project's row is still the admin's to delete (for_cleanup, 7.198.00).
     row_project = row.get('project_id')
     if isinstance(row_project, str) and row_project:
-        _require_row_project_edit(row_project)
+        _require_row_project_edit(row_project, for_cleanup=True)
 
     # Only a DEFAULT row needs a sibling, and only a default row pays the query that
     # looks for one: a row somebody composed is never the reason a project has a row
     # at all, so deleting it can never leave the page inviting a PRD for a project
     # that has one.
     is_default = _is_default_row(row)
-    sibling_sk = _sibling_row_sk(table, row, path_row_id) if is_default else None
-    if is_default and sibling_sk is None:
-        raise ConflictError(
-            "A project's default row cannot be deleted while it is the project's "
-            'only row'
-        )
+    # The project's row count (8.00.00, G232) moves with the delete, and fences it: a default row goes only while
+    # another row is left, so two admins deleting the last two rows at once cannot both commit.
+    count_entry = _row_count_decrement(table, row, is_default=is_default)
+    if is_default and count_entry is None:
+        raise ConflictError(_ONLY_ROW_MESSAGE)
 
-    ballot_sks = _row_ballot_sort_keys(table, path_row_id)
-    _transact_delete_row(table, row, path_row_id, ballot_sks, sibling_sk)
-    # Its open room vote ends with it (best effort, `shared.voting_session_close`).
-    close_row_sessions(table, [path_row_id])
+    ballot_keys = _row_ballot_keys(table, path_row_id)
+    _transact_delete_row(table, row, path_row_id, ballot_keys, count_entry)
+    # A ballot found in both partitions while it moves (8.00.00, G164) is one ballot: counted once.
+    ballots_deleted = len({key['sk'] for key in ballot_keys})
+    # Its open room vote ends with it (best effort, `shared.voting_session_close`), on this row's own board: a
+    # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
+    close_row_sessions(table, [path_row_id], workspace=_request_scope().workspace)
     # THE ONLY TRACE A COMPLETED DELETE LEAVES. `ballots_deleted` is evidence only in
     # the caller's own response body, and every ballot removed here is a durable
     # decision record — so an operator asked "where did the team's score go?" has
@@ -3671,12 +4360,12 @@ def api_delete_prioritization_row(row_id: str):
     # is not.
     logger.info(
         'Deleted prioritization row %s (default: %s) with %d ballot(s)',
-        path_row_id, is_default, len(ballot_sks),
+        path_row_id, is_default, ballots_deleted,
     )
     return {
         'success': True,
         'row_id': path_row_id,
-        'ballots_deleted': len(ballot_sks),
+        'ballots_deleted': ballots_deleted,
     }
 
 
@@ -3737,15 +4426,16 @@ def _ensure_default_row(project_id: str) -> dict:
     # CONCRETE ids, never the selector that chose them. See `_default_row_composition`.
     item = _row_record(row_id, project_id, document_ids, prototype_id, is_default=True)
     try:
-        table.put_item(
-            Item=item,
-            # THE idempotence. Not a read-then-write: two simultaneous callers both
-            # read "no row" and both write, and one project ends up with two rows
-            # holding two disjoint sets of ballots.
-            ConditionExpression='attribute_not_exists(sk)',
-        )
+        # The project's row count moves with the row (8.00.00, G232): counted first (once, for a project with none).
+        _project_row_count(table, project_id)
+        # THE idempotence: the row's put is create-only. Not a read-then-write: two simultaneous
+        # callers both read "no row" and both write, and one project ends up with two rows
+        # holding two disjoint sets of ballots. The count's half has no bound: a default row is
+        # never refused for the compose's limit.
+        _transact_row_create(table, item, increment_entry(table, _board_pk(), project_id, bound=None))
     except ClientError as e:
-        if e.response.get('Error', {}).get('Code') != 'ConditionalCheckFailedException':
+        codes = cancellation_codes(e)
+        if not codes or codes[0] != CONDITION_FAILED:
             logger.exception(f'Failed to create prioritization row for {project_id}: {e}')
             raise ServiceError('Failed to create the prioritization row') from e
         # Already there — which is a success for a route whose contract is "this
@@ -3754,7 +4444,7 @@ def _ensure_default_row(project_id: str) -> dict:
         # is whatever it was created with, not what "latest of each type" would
         # pick today.
         existing = table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)}
+            Key={'pk': _board_pk(), 'sk': _row_sk(row_id)}
         ).get('Item')
         if not isinstance(existing, dict):
             # The condition said the item exists and the read says it does not,
@@ -3892,9 +4582,10 @@ def api_get_prioritization_scores():
             caller_ballots[row_id] = item
 
     if unresolved_ballots:
-        # EVERY read, not once per environment, and the message has to say so: nothing
-        # deletes an orphaned ballot, so a partition holding one logs this on every
-        # page load until somebody removes it. A line that implied "once" would leave
+        # EVERY read, not once per environment, and the message has to say so: nothing in the app
+        # deletes an orphaned ballot, so a partition holding one logs this on every page load until an
+        # operator removes it (scripts/projects/remove_orphan_ballots.py, its delete recorded first;
+        # docs/prioritization.md "Orphaned ballots"). A line that implied "once" would leave
         # an on-call reader hunting for a recurrence that is the normal state.
         #
         # The row ids are not logged: one of them is a document id from the old key
@@ -3971,6 +4662,8 @@ def api_get_prioritization_scores():
         # page can label every metric a stored score names.
         'axes': axes_mod.wire_axes(setup['axes']),
         'config_version': setup['config_version'],
+        # Whether this caller administers the board (``is_board_admin``, the setup save's and the row delete's gate).
+        'board_admin': is_board_admin(),
     }
 
 
@@ -4067,7 +4760,9 @@ def _ballot_update_kwargs(row_id: str, subject: str, entry: dict, now: str,
         values[':notes'] = notes
 
     return {
-        'Key': {'pk': PRIORITIZATION_PK, 'sk': _ballot_sk(row_id, subject)},
+        # (8.00.00, G164) The ballots' own partition, never the board's: a ballot written before stays readable there
+        # until it is moved, and the read lays this one's fields over it (shared/prioritization_ballots.py).
+        'Key': {'pk': _ballots_pk(), 'sk': _ballot_sk(row_id, subject)},
         'UpdateExpression': 'SET ' + ', '.join(assignments),
         'ExpressionAttributeNames': names,
         'ExpressionAttributeValues': values,
@@ -4136,7 +4831,7 @@ def _ballot_transact_items(table, update_kwargs: dict, row_id: str, now: str) ->
     """
     row_update: dict[str, Any] = {
         'TableName': table.name,
-        'Key': {'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)},
+        'Key': {'pk': _board_pk(), 'sk': _row_sk(row_id)},
         # `attribute_exists(sk)` is on the ROW's write rather than the ballot's,
         # because `update_item` is an upsert: without it this would CREATE a bare row
         # record for a row somebody deleted, resurrecting a deleted proposal as a
@@ -4199,6 +4894,10 @@ def _ballot_transact_items(table, update_kwargs: dict, row_id: str, now: str) ->
     ]
 
 
+#: The retired whole-map save's answer, the same in every place (the two-workspace suite expects exactly it).
+RETIRED_SCORES_PUT: Final = "PUT /projects/prioritization is no longer supported; PATCH the caller's own scores instead"
+
+
 @app.put("/projects/prioritization")
 @tracer.capture_method
 def api_put_prioritization_scores():
@@ -4234,11 +4933,7 @@ def api_put_prioritization_scores():
         # resolver answers it too when CORS is configured. A header that claims to
         # enumerate what works has to include it.
         headers={'Allow': 'GET, PATCH, OPTIONS'},
-        body=json.dumps({
-            'success': False,
-            'error': 'PUT /projects/prioritization is no longer supported; '
-                     "PATCH the caller's own scores instead",
-        }),
+        body=json.dumps({'success': False, 'error': RETIRED_SCORES_PUT}),
     )
 
 
@@ -4297,7 +4992,7 @@ def _write_ballot_transaction(table, update_kwargs: dict, row_id: str, now: str)
             # retry. Answering 404 there told a reviewer whose save merely
             # lost a race to reload a row that is still there, and dropped
             # their ballot on advice that could never work.
-            or not _cancelled_by_condition(e, BALLOT_TRANSACT_ROW_INDEX)
+            or not cancelled_by_condition(e, BALLOT_TRANSACT_ROW_INDEX)
         ):
             raise
         # The row's own condition failed, and the only thing it asserts is
@@ -4400,7 +5095,7 @@ def api_patch_prioritization_scores():
     # The setup decides which keys a save may score; a ballot validated against a
     # guessed one could store an archived metric, so a failed read is a 500.
     try:
-        setup_axes = axes_mod.read_config(table, consistent=True)['axes']
+        setup_axes = axes_mod.read_config(table, consistent=True, workspace=_request_scope().workspace)['axes']
     except Exception as e:
         logger.exception(f'Failed to read the prioritization scoring setup: {e}')
         raise ServiceError('Failed to save prioritization scores') from e
@@ -4501,6 +5196,15 @@ def _config_payload(config: dict) -> dict:
     }
 
 
+def _setup_editor_subject() -> str | None:
+    """Who saved the setup, as an erasure matches them: the subject a ballot of theirs is keyed by, or None when the
+    caller has none a ballot could carry (the setup still saves, as one an erasure only lists for review)."""
+    try:
+        return _caller_reviewer_subject()
+    except AuthorizationError:
+        return None
+
+
 def _setup_editor_label(event: dict) -> str:
     """Who saved the setup, as every signed-in reader may see it: the caller's
     name or username — never the email, which this API shows only to managers."""
@@ -4514,7 +5218,7 @@ def api_get_prioritization_config():
     """The workspace's scoring setup (any signed-in user): `{axes, config_version,
     updated_at, updated_by}`; the four built-ins at version 0 when none is stored."""
     try:
-        config = axes_mod.read_config(_required_aggregates_table())
+        config = axes_mod.read_config(_required_aggregates_table(), workspace=_request_scope().workspace)
     except ApiError:
         raise
     except Exception as e:
@@ -4536,12 +5240,13 @@ def api_put_prioritization_config():
     one starts unscored. Bumps the cache config version so memoised reads refresh.
     """
     event = app.current_event.raw_event
-    require_admin(event)
+    _require_board_admin()
     body = json_object_body(app)
     base_version = axes_mod.validated_base_version(body.get('base_version'))
     table = _required_aggregates_table()
+    workspace = _request_scope().workspace
     try:
-        current = axes_mod.read_config(table, consistent=True)
+        current = axes_mod.read_config(table, consistent=True, workspace=workspace)
     except Exception as e:
         logger.exception(f'Failed to read the prioritization scoring setup: {e}')
         raise ServiceError('Failed to save the scoring setup') from e
@@ -4550,15 +5255,15 @@ def api_put_prioritization_config():
         raise ConflictError('Someone else changed the scoring setup; reload it and try again')
     try:
         saved = axes_mod.write_config(
-            table, axes, base_version,
-            now=now_iso(), updated_by=_setup_editor_label(event),
+            table, axes, base_version, workspace=workspace,
+            now=now_iso(), updated_by=_setup_editor_label(event), updated_by_sub=_setup_editor_subject(),
         )
     except ApiError:
         raise
     except Exception as e:
         logger.exception(f'Failed to save the prioritization scoring setup: {e}')
         raise ServiceError('Failed to save the scoring setup') from e
-    bump_config_version(table)
+    bump_config_version(table, workspace)  # the board's own scope's counter (3h-S3c)
     logger.info('Saved the prioritization scoring setup',
                 extra={'config_version': saved['config_version'],
                        'active_axes': len(axes_mod.active_axis_ids(saved['axes']))})
@@ -4572,31 +5277,37 @@ def api_put_prioritization_config():
 @app.get("/projects/<project_id>/product-context")
 @tracer.capture_method
 def api_get_product_context(project_id: str):
-    return pc_get_context(project_id)
+    return pc_get_context(project_id, workspace=_request_scope().workspace)
 
 
 @app.put("/projects/<project_id>/product-context")
 @tracer.capture_method
 def api_update_product_context(project_id: str):
-    return pc_update_context(project_id, json_body_value(app))
+    # Who writes, and for an agent, a plan step or an MCP client whether its person's way of working lets the AI
+    # write the product description (shared/product_proposal_routes.py writer_of, tenet 3).
+    workspace = _request_scope().workspace
+    return pc_update_context(project_id, json_body_value(app), workspace=workspace,
+                             actor=product_proposal_routes.writer_of(app.current_event.raw_event, project_id,
+                                                                     workspace=workspace))
 
 
 @app.get("/projects/<project_id>/product-docs")
 @tracer.capture_method
 def api_list_product_docs(project_id: str):
-    return pc_list_docs(project_id)
+    return pc_list_docs(project_id, workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/product-docs/upload-url")
 @tracer.capture_method
 def api_create_product_doc_upload_url(project_id: str):
-    return pc_create_upload_url(project_id, json_object_body(app))
+    return pc_create_upload_url(project_id, json_object_body(app), actor=_delete_actor(),
+                                workspace=_request_scope().workspace)
 
 
 @app.delete("/projects/<project_id>/product-docs/<doc_id>")
 @tracer.capture_method
 def api_delete_product_doc(project_id: str, doc_id: str):
-    return pc_delete_doc(project_id, doc_id, actor=_delete_actor())
+    return pc_delete_doc(project_id, doc_id, actor=_delete_actor(), workspace=_request_scope().workspace)
 
 
 def _started_feedback_assist(
@@ -4609,6 +5320,8 @@ def _started_feedback_assist(
     body = json_object_body(app)
     if validate is not None:
         validate(body)
+    # The wizard's feedback selection, checked as a project's saved filters are (7.619.00): the work reads it.
+    projects.validated_project_filters(body.get('filters'))
     return _started_assist(project_id, job_type, {
         'project_id': project_id, 'body_json': json.dumps(body),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
@@ -4623,7 +5336,7 @@ def api_autofill_prfaq_questions(project_id: str):
     Body: ``{title?, feature_idea?, answers?: [≤5 texts], filters?, response_language?}``;
     typed text is kept as the author's intent (shared/draft_intent.py, caps → 400).
     """
-    _require_ai_writing(project_id, 'prfaq')
+    _require_ai_writing(project_id, 'prfaq', _request_scope().workspace)
     return _started_feedback_assist(project_id, ASSIST_PRFAQ_AUTOFILL, draft_intent.validate_autofill_body)
 
 
@@ -4643,11 +5356,13 @@ def api_suggest_document_brief(project_id: str):
     rewritten and expanded, never replaced (shared/draft_intent.py, caps → 400).
     """
     # The worker drafts a PRD unless asked for a PR/FAQ (projects.suggest_document_brief).
-    _require_ai_writing(project_id, 'prfaq' if json_object_body(app).get('doc_type') == 'prfaq' else 'prd')
+    _require_ai_writing(project_id, 'prfaq' if json_object_body(app).get('doc_type') == 'prfaq' else 'prd',
+                        _request_scope().workspace)
     return _started_feedback_assist(project_id, ASSIST_DOCUMENT_BRIEF, draft_intent.validate_brief_body)
 
 
-def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str) -> str | None:
+def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str, *,
+                         workspace: WorkspaceScope | None) -> str | None:
     """
     Check that a client-supplied source document id names a document of the
     expected type in THIS project, and return it. Absent, null or blank means
@@ -4674,8 +5389,10 @@ def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str) 
         return None
     if len(document_id) > MAX_KEY_SEGMENT_ID_LEN:
         raise ValidationError(f'{field} is not a valid document id')
+    # In the request's own project (3h-S7's build): an id of another workspace's project of the same id resolves
+    # nothing here, as an id of another project never did.
     item = get_projects_table().get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'{sk_prefix}{document_id}'},
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'{sk_prefix}{document_id}'},
     ).get('Item')
     if not item:
         raise NotFoundError(f'{field}: no such document in this project')
@@ -4690,7 +5407,8 @@ def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str) 
 MAX_SELECTED_RESEARCH_IDS = 10
 
 
-def _validated_research_ids(project_id: str, raw: Any, field: str) -> list[str]:
+def _validated_research_ids(project_id: str, raw: Any, field: str, *,
+                            workspace: WorkspaceScope | None) -> list[str]:
     """
     Check that every client-supplied research id names a research report in THIS
     project, and return them in the order they were sent. Absent or empty means
@@ -4717,10 +5435,11 @@ def _validated_research_ids(project_id: str, raw: Any, field: str) -> list[str]:
     one 400 rather than N reads and then a 400. Duplicates are collapsed: a
     repeated id would otherwise be read twice and injected into the prompt twice.
     """
-    return _validated_source_ids(project_id, raw, field, 'RESEARCH#', MAX_SELECTED_RESEARCH_IDS)
+    return _validated_source_ids(project_id, raw, field, 'RESEARCH#', MAX_SELECTED_RESEARCH_IDS, workspace=workspace)
 
 
-def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, cap: int) -> list[str]:
+def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, cap: int, *,
+                          workspace: WorkspaceScope | None) -> list[str]:
     """``raw`` as at most ``cap`` distinct ids of this project's ``prefix`` documents, in the order
     sent ([] when absent); the arity bound is checked before the first read."""
     if raw is None:
@@ -4731,7 +5450,7 @@ def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, ca
         raise ValidationError(f'{field} names more than {cap} documents')
     document_ids: list[str] = []
     for entry in raw:
-        document_id = _validated_source_id(project_id, prefix, entry, field)
+        document_id = _validated_source_id(project_id, prefix, entry, field, workspace=workspace)
         if document_id and document_id not in document_ids:
             document_ids.append(document_id)
     return document_ids
@@ -4743,7 +5462,8 @@ def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, ca
 # that is derived from it.
 
 
-def _validated_product_doc_ids(project_id: str, raw: Any, field: str) -> list[str]:
+def _validated_product_doc_ids(project_id: str, raw: Any, field: str, *,
+                               workspace: WorkspaceScope | None) -> list[str]:
     """
     Check that every client-supplied product-doc id names an uploaded visual in
     THIS project, and return them in the order they were sent. Absent, null or
@@ -4770,7 +5490,7 @@ def _validated_product_doc_ids(project_id: str, raw: Any, field: str) -> list[st
     palette repeated in the prompt.
     """
     return _validated_source_ids(
-        project_id, raw, field, PRODUCT_DOC_SK_PREFIX, MAX_SELECTED_PRODUCT_DOC_IDS,
+        project_id, raw, field, PRODUCT_DOC_SK_PREFIX, MAX_SELECTED_PRODUCT_DOC_IDS, workspace=workspace,
     )
 
 
@@ -4787,29 +5507,40 @@ def _validated_product_doc_ids(project_id: str, raw: Any, field: str) -> list[st
 _PIN_DOCUMENT_ID_RE = re.compile(r'^[A-Za-z0-9_\-]{1,128}\Z')
 
 
-def _pin_form_for(project_id: str, document_id: str) -> str:
-    """EDIT on the project, the prototype exists, and its pin form id — else 4xx."""
-    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT)
+def _pin_prototype_row(project_id: str, document_id: str, *, whole: bool = False) -> dict:
+    """EDIT on the project and the prototype's row in the request's scope (only its key and what names its pin form
+    unless ``whole``) — else 4xx."""
+    scope = _request_scope()
+    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, scope)
     if not _PIN_DOCUMENT_ID_RE.fullmatch(document_id):
         raise ValidationError('Invalid document id')
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
     item = table.get_item(
-        Key={'pk': f'PROJECT#{project_id}', 'sk': f'PROTOTYPE#{document_id}'},
-        ProjectionExpression='pk',
+        Key={'pk': project_pk(project_id, workspace=scope.workspace), 'sk': f'PROTOTYPE#{document_id}'},
+        **({} if whole else {'ProjectionExpression': 'pk, document_id, #form',
+                             'ExpressionAttributeNames': {'#form': prototype_pins.PIN_FORM_FIELD}}),
     ).get('Item')
     if not item:
         raise NotFoundError('Prototype not found')
-    return prototype_pins.pin_form_id(document_id)
+    return item
+
+
+def _pin_form_for(project_id: str, document_id: str) -> str:
+    """EDIT on the project, the prototype exists, and its pin form id (the one its row names, else the deployment's
+    of the document id the path names, the row's own key) — else 4xx."""
+    return prototype_pins.form_id_of({'document_id': document_id, **_pin_prototype_row(project_id, document_id)})
 
 
 def _pin_actor() -> tuple[str, str]:
-    """(stable actor id, display name) for the calling user or agent."""
+    """(stable actor id, display name) for the calling user or agent. The name is the username, else "Team member",
+    never the address (7.48.00: the rule a member's thread author follows since 7.43.00, so a pin reply holds no
+    address an erasure would have to reach; replies written before keep theirs, docs/multi-workspace.md 3g-pin)."""
     caller = _request_caller()
     if caller.agent_id:
         return f'agent:{caller.agent_id}', 'Autonomous agent'
-    return caller.subject, caller.username or caller.email or 'Reviewer'
+    return caller.subject, caller.username or TEAM_MEMBER_NAME
 
 
 def _checked_pin_id(pin_id: str) -> str:
@@ -4823,7 +5554,8 @@ def _pin_status_change(form_id: str, pin_id: str, status: str, only_from: tuple[
     actor, _ = _pin_actor()
     try:
         return prototype_pins.set_status(_required_aggregates_table(), form_id, _checked_pin_id(pin_id), status,
-                                         actor=actor, only_from=only_from, extra=extra)
+                                         actor=actor, only_from=only_from, extra=extra,
+                                         workspace=_request_scope().workspace)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConflictError('The pin does not exist or cannot move to that state') from e
@@ -4833,13 +5565,37 @@ def _pin_status_change(form_id: str, pin_id: str, status: str, only_from: tuple[
 @app.get("/projects/<project_id>/prototypes/<document_id>/pins")
 @tracer.capture_method
 def list_prototype_pins(project_id: str, document_id: str):
-    """The prototype's pins (``?status=open|addressed|resolved``), oldest first."""
+    """The prototype's pins (``?status=open|addressed|resolved``), oldest first, a page of at most
+    ``MAX_PINS_LISTED`` after ``?cursor=`` (the ``next_cursor`` of the page before); ``truncated`` and ``next_cursor``
+    say when more follow (G233)."""
     form_id = _pin_form_for(project_id, document_id)
-    status = (app.current_event.query_string_parameters or {}).get('status') or None
+    query = app.current_event.query_string_parameters or {}
+    status = query.get('status') or None
     if status is not None and status not in prototype_pins.STATUSES:
         raise ValidationError('status must be open, addressed or resolved')
-    pins = prototype_pins.list_pins(_required_aggregates_table(), form_id, status)
-    return {'form_id': form_id, 'document_id': document_id, 'count': len(pins), 'pins': pins}
+    cursor = query.get('cursor') or None
+    if cursor is not None and not prototype_pins.is_pin_id(cursor):
+        raise ValidationError('cursor is not valid')
+    pins, following = prototype_pins.list_pins_page(_required_aggregates_table(), form_id, status,
+                                                    workspace=_request_scope().workspace, after=cursor)
+    return {'form_id': form_id, 'document_id': document_id, 'count': len(pins), 'pins': pins,
+            'truncated': following is not None, 'next_cursor': following}
+
+
+@app.get("/projects/<project_id>/prototypes/<document_id>/feedback")
+@tracer.capture_method
+def list_prototype_feedback(project_id: str, document_id: str):
+    """The series' pins grouped and deduplicated (``?status=``, ``?version=``), with ``partial``.
+
+    EDIT (``_ROUTE_OVERRIDES`` and here), as reading pins is: an item may quote what a tester typed.
+    """
+    # The whole row: its type, title and version name its series (the HTML itself is in S3).
+    row = _pin_prototype_row(project_id, document_id, whole=True)
+    query = app.current_event.query_string_parameters or {}
+    status = prototype_feedback.checked_status(query.get('status'))
+    version = prototype_feedback.checked_version(query.get('version'))
+    return prototype_feedback.read_feedback(get_projects_table(), _required_aggregates_table(), project_id, row,
+                                            status=status, version=version, workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies")
@@ -4850,7 +5606,8 @@ def reply_to_prototype_pin(project_id: str, document_id: str, pin_id: str):
     actor, name = _pin_actor()
     reply = {'by': actor, 'name': name[:120], 'text': text, 'at': now_iso()}
     try:
-        pin = prototype_pins.append_reply(_required_aggregates_table(), form_id, _checked_pin_id(pin_id), reply)
+        pin = prototype_pins.append_reply(_required_aggregates_table(), form_id, _checked_pin_id(pin_id), reply,
+                                          workspace=_request_scope().workspace)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConflictError('The pin does not exist or its thread is full') from e
@@ -4916,6 +5673,222 @@ def resolve_addressed_prototype_pins(project_id: str, document_id: str):
                                 (prototype_pins.STATUS_ADDRESSED,))
 
 
+# ---- Prototype drafts (docs/prototype-builder.md, part 2) ----------------------
+#
+# A draft is a finished `draft_prototype` job plus its own object; Apply makes it
+# the next version, Discard records its delete, then deletes its object and its job row
+# (shared/prototype_draft_discard.py): its own DELETE below (a draft job of
+# this series only, what the MCP tool calls), or the job DELETE the page uses
+# (`DELETE /projects/{id}/jobs/{job_id}`). The gate requires EDIT for all four draft
+# routes: the two POSTs and the DELETE by default, the GET by its `_ROUTE_OVERRIDES`
+# entry (the summary is model text about an unapplied change, for editors). Every
+# check is in shared/prototype_drafts.py; the job row, never the request, names the
+# draft's object. The outline after them is a GET at VIEW.
+
+def _draft_job(project_id: str, document_id: str, draft_id: str) -> tuple[dict, dict, dict]:
+    """``(job row, its draft detail, the draft's base)``, the base a version of ``document_id``'s series; or a 404.
+    Read in the request's scope (3h-S7's drafts): its prototype, its job row and its series."""
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    job = _project_job_row(project_id, draft_id, workspace=workspace)
+    draft = prototype_drafts.usable_draft(job, now_epoch=int(time.time()))
+    if job is None or draft is None:
+        raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
+    base = prototype_drafts.drafted_base(get_projects_table(), project_id, document, draft, workspace=workspace)
+    return job, dict(draft), base
+
+
+@app.post("/projects/<project_id>/prototypes/<document_id>/drafts")
+@tracer.capture_method
+def api_start_prototype_draft(project_id: str, document_id: str):
+    """``{instruction | pin_ids, response_language?}``: a draft of the series' newest version, as a job.
+
+    Exactly one of ``instruction`` (an editor's words) and ``pin_ids`` (1 to 50 pins of this series:
+    Incorporate, Part 3; flagged pins withheld, the instruction the server's). The base is the head of
+    ``document_id``'s series when the request arrives, whichever version it names. Its HTML must be
+    readable (Back to vN's rule): an early JSON spec is a 400, a lost object a 404, both before any job.
+    The job's result is ``{draft_id}``.
+    """
+    body = json_object_body(app)
+    request = prototype_drafts.validated_request(body)
+    workspace = _request_scope().workspace  # 3h-S7's drafts part 2: the series, its pins and its HTML in the scope
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    config = prototype_drafts.draft_config(projects.prototype_store(workspace=workspace), project_id, document, request,
+                                           body.get('response_language'))
+    # The starter's category scope, as every generator job records it: the company memories
+    # the draft's grounding reads are those the editor may see.
+    config[category_access.SCOPE_CONFIG_KEY] = _caller_category_scope()
+    return _started_generator_job(project_id, prototype_drafts.DRAFT_JOB_TYPE, config, 'Prototype draft started.')
+
+
+@app.get("/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>")
+@tracer.capture_method
+def api_get_prototype_draft(project_id: str, document_id: str, draft_id: str):
+    """``{draft_id, base_document_id, base_version, instruction, summary, preview_url, completed_at}``."""
+    job, draft, _ = _draft_job(project_id, document_id, draft_id)
+    preview_url = prototype_draft_signed_url(project_id, str(job['job_id']), workspace=_request_scope().workspace)
+    return prototype_drafts.draft_view(job, draft, preview_url)
+
+
+@app.post("/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>/apply")
+@tracer.capture_method
+def api_apply_prototype_draft(project_id: str, document_id: str, draft_id: str):
+    """The draft as the next version: 201 ``{success, document}`` when this call wrote it, 200 on a replay.
+
+    409 when the series moved past the draft's base (ask again on the newest version). A feedback
+    draft's answer adds ``incorporation: {marked, replied, not_written}``: after the version, on every
+    call (a replay finishes the set), its Done pins marked addressed and its Not done reasons posted.
+    """
+    workspace = _request_scope().workspace  # 3h-S7's drafts: the version, its pin form and the pins in the scope
+    _require_autonomous_edit_allowed(project_id, document_id, workspace)
+    job, draft, base = _draft_job(project_id, document_id, draft_id)
+    store = projects.prototype_store(workspace=workspace)
+    actor = actor_from_event(app.current_event.raw_event)
+    item, created = prototype_drafts.apply_draft(store, project_id, job, draft, base, now=now_iso(), actor=actor)
+    answer: dict[str, Any] = {'success': True,
+                              'document': projects.signed_prototype_document(item, project_id, workspace=store.workspace)}
+    incorporation = prototype_drafts.incorporation_of(store, job, draft, item, actor=actor, now=now_iso())
+    if incorporation is not None:
+        answer['incorporation'] = incorporation
+    if not created:
+        return answer
+    return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
+                    body=json.dumps(answer, default=decimal_default))
+
+
+@app.delete("/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>")
+@tracer.capture_method
+def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str):
+    """Discard: the draft's delete recorded, its object's every version and its job row deleted, as the job
+    DELETE does (shared/prototype_draft_discard.py); ``{success: true}``.
+
+    Only a draft job of this prototype's series, in any state (a draft still being made can
+    be discarded too): any other job is a 404, so this route deletes nothing but drafts. The
+    SPA's job DELETE stays; this is the one the MCP tool calls.
+    """
+    workspace = _request_scope().workspace  # 3h-S7's drafts: the prototype, the job row and the series in the scope
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    job = _project_job_row(project_id, draft_id, workspace=workspace)
+    base_id = prototype_drafts.drafted_base_id(job)
+    if job is None or base_id is None:
+        raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
+    prototype_drafts.drafted_base(get_projects_table(), project_id, document, {'base_document_id': base_id},
+                                  workspace=workspace)
+    _discard_draft_objects(project_id, draft_id, workspace)
+    return _delete_job_row(project_id, draft_id, workspace=workspace)
+
+
+@app.get("/projects/<project_id>/prototypes/<document_id>/outline")
+@tracer.capture_method
+def api_prototype_outline(project_id: str, document_id: str):
+    """``{document_id, version, title, screens: [{route, headings, text}], truncated}`` of that version.
+
+    VIEW (the default for a GET): only what anyone who can open the prototype sees, never pins
+    (shared/prototype_outline.py). An early JSON spec is a 400, a version whose object is gone a 404. Read in the
+    request's scope (its row and its object).
+    """
+    document, outline = _prototype_version_outline(project_id, document_id, _request_scope().workspace)
+    version = document.get('version')
+    return {'document_id': document_id, 'version': int(version) if version is not None else None, **outline}
+
+
+def _prototype_version_outline(project_id: str, document_id: str,
+                               workspace: WorkspaceScope | None) -> tuple[dict, dict]:
+    """A prototype version's row and the outline of its HTML, both read in ``workspace``."""
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
+    outline = prototype_outline.outline_of(
+        version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace))
+    return document, outline
+
+
+# ---- The walkthrough (docs/prototype-builder.md, Part 1) ---------------------------
+#
+# The steps live only in the version's HTML (shared/prototype_walkthrough.py): the GET reads
+# them (VIEW), the PUT saves them as a new version (EDIT), the draft is an assist job that
+# writes nothing (EDIT: it spends a model call).
+
+ASSIST_WALKTHROUGH_DRAFT = 'assist_walkthrough_draft'
+
+
+@app.get("/projects/<project_id>/prototypes/<document_id>/walkthrough")
+@tracer.capture_method
+def api_get_prototype_walkthrough(project_id: str, document_id: str):
+    """``{steps}`` of that version in the request's scope: its block, re-validated (``[]`` for none, or one that
+    fails)."""
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
+    html = version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace)
+    return {'steps': prototype_walkthrough.extract_steps(html)}
+
+
+@app.put("/projects/<project_id>/prototypes/<document_id>/walkthrough")
+@tracer.capture_method
+def api_put_prototype_walkthrough(project_id: str, document_id: str):
+    """``{steps, edit_id?}`` → 201 ``{success, document}``: a new version with these steps (``[]``: none).
+
+    ``edit_kind: edit``; 409 when the series moved past ``document_id``'s version; the same ``edit_id``
+    answers the version it made (200). A step that fails validation is a 400 naming it and the field. The new
+    version, its object and its pin form are the request's scope's.
+    """
+    body = json_object_body(app)
+    steps = prototype_walkthrough.validate_steps(body.get('steps'))
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    item, created = save_walkthrough(projects.prototype_store(workspace=workspace), project_id, document, steps,
+                                     body.get('edit_id'), now=now_iso(),
+                                     actor=actor_from_event(app.current_event.raw_event))
+    answer = {'success': True, 'document': projects.signed_prototype_document(item, project_id, workspace=workspace)}
+    if not created:
+        return answer
+    return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
+                    body=json.dumps(answer, default=decimal_default))
+
+
+@app.post("/projects/<project_id>/prototypes/<document_id>/walkthrough/draft")
+@tracer.capture_method
+def api_draft_prototype_walkthrough(project_id: str, document_id: str):
+    """``{response_language?}``: 202 + an assist job whose ``result`` is ``{steps}``; nothing is written (the
+    editor saves, or not). The steps are written in ``response_language``, else in the prototype's language."""
+    body = json_object_body(app)
+    workspace = _request_scope().workspace  # 3h-S7: the version and its HTML in the request's scope, as its job's
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
+    # Refused now (400 early spec, 404 lost object) rather than minutes later in the job.
+    version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace)
+    return _started_assist(project_id, ASSIST_WALKTHROUGH_DRAFT,
+                           {'project_id': project_id, 'document_id': document_id,
+                            'response_language': body.get('response_language')})
+
+
+def _walkthrough_sources(project_id: str, document: dict, *, workspace: WorkspaceScope | None) -> list[tuple[str, str]]:
+    """The PRD and PR/FAQ the prototype was built from (``source_prd_id`` / ``source_prfaq_id``), as text, read in
+    ``workspace``'s project."""
+    table = get_projects_table()
+    sources: list[tuple[str, str]] = []
+    for label, prefix, key in (('PRD', 'PRD#', 'source_prd_id'), ('PR/FAQ', 'PRFAQ#', 'source_prfaq_id')):
+        source_id = document.get(key)
+        if not isinstance(source_id, str) or not source_id:
+            continue
+        source_key = {'pk': project_pk(project_id, workspace=workspace), 'sk': f'{prefix}{source_id}'}
+        row = table.get_item(Key=source_key).get('Item') or {}
+        content = row.get('content')
+        if isinstance(content, str) and content:
+            sources.append((label, content))
+    return sources
+
+
+def _walkthrough_draft_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """The walkthrough's draft in its job's workspace (3h-S7): the version, its HTML and its sources there."""
+    project_id = config['project_id']
+    document, outline = _prototype_version_outline(project_id, config['document_id'], workspace)
+    return prototype_walkthrough_draft.draft_steps(outline=outline,
+                                                   sources=_walkthrough_sources(project_id, document,
+                                                                                workspace=workspace),
+                                                   language=config.get('response_language'))
+
+
 @app.post("/projects/<project_id>/build-prototype")
 @tracer.capture_method
 def api_build_prototype(project_id: str):
@@ -4937,9 +5910,14 @@ def api_build_prototype(project_id: str):
     # Read once: it is both a stored field and the switch deciding whether the id
     # list is looked at at all — see `selected_research_ids` below.
     use_research = bool(body.get('use_research'))
+    # The request's scope (3h-S7's build): every id below is checked in its own project, and the job runs there.
+    workspace = _request_scope().workspace
     doc_config = {
         'doc_type': 'build_prototype',
         'title': title,
+        # Who asked (D4): the built version records it as `created_by` (and a revision as `edited_by`), since the job
+        # row that also names them expires (shared/actor_stamp.py).
+        REQUESTED_BY_CONFIG: _delete_actor(),
         'response_language': body.get('response_language'),
         # Optional brand targeting (e.g. "UNNI" / a domain). Blank → neutral defaults.
         'brand': body.get('brand'),
@@ -4953,16 +5931,16 @@ def api_build_prototype(project_id: str):
         # model built without ever seeing the prototype it supposedly revises,
         # after a billed multi-minute Bedrock call.
         'base_prototype_id': _validated_source_id(
-            project_id, 'PROTOTYPE#', body.get('base_prototype_id'), 'base_prototype_id',
+            project_id, 'PROTOTYPE#', body.get('base_prototype_id'), 'base_prototype_id', workspace=workspace,
         ),
         # Optional aiming: build from THESE documents instead of the newest of
         # each type. Validated before the job exists, so a bad id costs a 4xx
         # rather than a billable build that fails minutes later.
         'source_prd_id': _validated_source_id(
-            project_id, 'PRD#', body.get('source_prd_id'), 'source_prd_id',
+            project_id, 'PRD#', body.get('source_prd_id'), 'source_prd_id', workspace=workspace,
         ),
         'source_prfaq_id': _validated_source_id(
-            project_id, 'PRFAQ#', body.get('source_prfaq_id'), 'source_prfaq_id',
+            project_id, 'PRFAQ#', body.get('source_prfaq_id'), 'source_prfaq_id', workspace=workspace,
         ),
         # Optional extra grounding, chosen per build rather than remembered per
         # project (the same answer #320 took for the source ids). All three absent
@@ -4992,7 +5970,7 @@ def api_build_prototype(project_id: str):
         # `RESEARCH#` prefix, so a replay of the job cannot reach an unvalidated
         # id if the switch is ever read differently.
         'selected_research_ids': _validated_research_ids(
-            project_id, body.get('selected_research_ids'), 'selected_research_ids',
+            project_id, body.get('selected_research_ids'), 'selected_research_ids', workspace=workspace,
         ) if use_research else [],
         # Visual grounding: uploaded mockups/screenshots whose extracted design
         # description the generator injects. No `use_visuals` switch beside it, on
@@ -5002,14 +5980,14 @@ def api_build_prototype(project_id: str):
         # (there is no "off" for the check to skip), which is the `base_prototype_id`
         # rule rather than the `selected_research_ids` one.
         'selected_product_doc_ids': _validated_product_doc_ids(
-            project_id, body.get('selected_product_doc_ids'), 'selected_product_doc_ids',
+            project_id, body.get('selected_product_doc_ids'), 'selected_product_doc_ids', workspace=workspace,
         ),
     }
     # The no-source build used to fail only inside the job, after this 202: it is
     # refused here now (409), before any job row (tenet 2, shared/methodology.py).
-    assessment = methodology.for_prototype_request(_methodology_items(project_id))
+    assessment = methodology.for_prototype_request(_methodology_items(project_id, workspace=workspace))
     if methodology.is_blocked(assessment):
-        _require_project_exists(project_id)
+        _require_project_exists(project_id, workspace)
         raise ConflictError('No PRD or PR/FAQ found for this project. Generate at least one first.')
     doc_config['methodology'] = assessment
     return {**_started_generator_job(project_id, 'build_prototype', doc_config, 'Prototype build started.'),
@@ -5036,14 +6014,17 @@ def api_generate_product_report(project_id: str):
     )
 
 
-def _started_generator_job(project_id: str, job_type: str, doc_config: dict, message: str) -> dict:
-    """Record a pending job and hand it to the document-generator Lambda; the route's 202-style answer."""
-    job_id = _started_job(project_id, job_type, 'doc_config', doc_config, status='pending')
-    invoke_lambda_async(DOCUMENT_GENERATOR_FUNCTION, {
+def _started_generator_job(project_id: str, job_type: str, doc_config: dict, message: str, *,
+                           precheck: Callable[[], None] | None = None) -> dict:
+    """Record a pending job and hand it to the document-generator Lambda; the route's 202-style answer.
+    ``precheck`` (the product extract's, shared/product_proposal_routes.py) runs after the project's existence check
+    and before the job row (``_started_job``)."""
+    job_id = _started_job(project_id, job_type, 'doc_config', doc_config, status='pending', precheck=precheck)
+    invoke_lambda_async(DOCUMENT_GENERATOR_FUNCTION, _job_event({
         'project_id': project_id,
         'job_id': job_id,
         'doc_config': doc_config,
-    })
+    }))
     return {'success': True, 'job_id': job_id, 'status': 'pending', 'message': message}
 
 
@@ -5076,29 +6057,41 @@ def _assist_body(config: dict) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-FeedbackAssist = Callable[..., dict]
+def _starter_scope(config: dict) -> dict | None:
+    """The category scope its starter's request stored in an assist's config."""
+    return config.get(category_access.SCOPE_CONFIG_KEY)
 
 
-def _feedback_assist_work(resolve: Callable[[], FeedbackAssist]) -> Callable[[dict], dict]:
-    """Work for an assist that reads feedback under its starter's scope.
+# The three feedback assists' works: each reads under its starter's scope, in its job's own workspace (3h-S8: the
+# project, its feedback, labels and product context are that workspace's; None the deployment's). Each names its
+# ``projects`` function at call time, so a test that patches ``projects.<name>`` still takes effect.
 
-    ``resolve`` returns the ``projects`` function at call time, so a test that
-    patches ``projects.<name>`` still takes effect.
-    """
-    def work(config: dict) -> dict:
-        return resolve()(config['project_id'], _assist_body(config),
-                         category_scope=config.get(category_access.SCOPE_CONFIG_KEY))
-    return work
+def _autofill_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    return projects.autofill_prfaq_questions(config['project_id'], _assist_body(config),
+                                             category_scope=_starter_scope(config), workspace=workspace)
 
 
-def _avatar_assist_work(config: dict) -> dict:
-    return projects.regenerate_persona_avatar(config['project_id'], config['persona_id'])
+def _brief_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    return projects.suggest_document_brief(config['project_id'], _assist_body(config),
+                                           category_scope=_starter_scope(config), workspace=workspace)
+
+
+def _research_questions_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    return projects.suggest_research_questions(config['project_id'], _assist_body(config),
+                                               category_scope=_starter_scope(config), workspace=workspace)
+
+
+def _avatar_assist_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """A persona's avatar regenerate, in its job's own workspace (3h-S6; None the deployment's)."""
+    return projects.regenerate_persona_avatar(config['project_id'], config['persona_id'], workspace=workspace)
 
 
 # ---- Persona review of a PR/FAQ / PRD (shared/document_review.py, docs/document-review.md) ----
 #
 # Reviews, never writes: allowed in every way of working with AI (no _require_ai_writing).
 # EDIT on the project (the gate's default for a POST): it spends up to six model calls.
+# The project's own personas review; a project without any is reviewed by the company personas of its
+# own scope (document_review.reviewers; the request's scope, the deployment's while RESOLVE is off).
 
 ASSIST_PERSONA_REVIEW = 'assist_persona_review'
 
@@ -5106,44 +6099,128 @@ ASSIST_PERSONA_REVIEW = 'assist_persona_review'
 @app.post("/projects/<project_id>/documents/<document_id>/persona-review")
 @tracer.capture_method
 def start_persona_review(project_id: str, document_id: str):
-    """202 + an assist job: ``{persona_ids?: [≤6]}``; ``result`` = ``{personas, filed, …}``."""
+    """202 + an assist job: ``{persona_ids?: [≤6]}``; ``result`` = ``{personas, filed, persona_source, …}``; 400
+    ``no_personas`` when neither the project nor its company library has a persona."""
     persona_ids = document_review.validate_persona_ids(json_object_body(app))
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
-    document_series.series_of(project_id, document_series.find_document(table, project_id, document_id))
-    if not document_review.pick_personas(document_review.project_personas(table, project_id), persona_ids):
-        raise ValidationError('This project has no personas to ask yet')
+    workspace = _request_scope().workspace
+    document_series.series_of(project_id, document_series.find_document(table, project_id, document_id,
+                                                                        workspace=workspace))
+    document_review.require_reviewers(document_review.reviewers(table, project_id, persona_ids, workspace=workspace))
     return _started_assist(project_id, ASSIST_PERSONA_REVIEW, {
         'project_id': project_id, 'document_id': document_id, 'body_json': json.dumps({'persona_ids': persona_ids}),
     })
 
 
-def _persona_review_work(config: dict) -> dict:
+def _assist_document(config: dict, *, workspace: WorkspaceScope | None) -> tuple[Any, str, dict, dict]:
+    """A document assist job's projects table, project id, document and its series, from the job config, read in the
+    job's ``workspace`` (3h-S8, part 3)."""
     table = get_projects_table()
     project_id = config['project_id']
-    document = document_series.find_document(table, project_id, config['document_id'])
-    series = document_series.series_of(project_id, document)
-    personas = document_review.pick_personas(
-        document_review.project_personas(table, project_id), _assist_body(config).get('persona_ids'))
+    document = document_series.find_document(table, project_id, config['document_id'], workspace=workspace)
+    return table, project_id, document, document_series.series_of(project_id, document)
+
+
+def _persona_review_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """The persona review in its job's workspace: the project's own personas there (else that workspace's company
+    library) review the document, and their comments are filed in its series' partition there."""
+    table, project_id, document, series = _assist_document(config, workspace=workspace)
+    chosen = document_review.reviewers(table, project_id, _assist_body(config).get('persona_ids'), workspace=workspace)
     return document_review.run_review(
         table, project_id=project_id, series_id=series['series_id'], document=document,
-        document_type=series['document_type'], personas=personas)
+        document_type=series['document_type'], personas=chosen.personas, source=chosen.source, workspace=workspace)
+
+
+# ---- Revise a PR/FAQ / PRD from its comments (shared/document_revision.py, docs/document-review.md) ----
+#
+# EDIT on the project (a POST's default), like the persona review. The outcome follows the caller's way
+# of working (recommendations / proposal / applied), decided here from the request's claims and stored
+# in the job config: the worker never sees the request.
+
+ASSIST_REVISE_FROM_COMMENTS = document_revision.ASSIST_JOB_TYPE
+
+
+def _revise_outcome(project_id: str, doc_type: str) -> str:
+    """What the pass may do for this caller: the one AI-writing gate decides whether the AI may write
+    (a refusal recommends only); then the caller's mode, as the gate read it, decides. A mode that
+    could not be read fails the start, as it fails every other AI-writing route."""
+    try:
+        caller_mode = _require_ai_writing(project_id, doc_type, _request_scope().workspace)
+    except ai_writing.ModeUnreadableError:
+        raise
+    except AuthorizationError:
+        return document_revision.OUTCOME_RECOMMENDATIONS
+    return document_revision.writing_outcome(caller_mode)
+
+
+@app.post("/projects/<project_id>/documents/<document_id>/revise-from-comments")
+@tracer.capture_method
+def start_revise_from_comments(project_id: str, document_id: str):
+    """202 + an assist job: ``{thread_ids?: [≤50]}``; ``result`` = ``{outcome, recommendations, changes, …}``."""
+    wanted = document_revision.validate_body(json_object_body(app))
+    table = get_projects_table()
+    if not table:
+        raise ConfigurationError('Projects table not configured')
+    workspace = _request_scope().workspace
+    document = document_series.find_document(table, project_id, document_id, workspace=workspace)
+    series = document_series.series_of(project_id, document)
+    threads = document_revision.select_threads(
+        document_comments.list_threads(table, project_id, series['series_id'], workspace=workspace), document, wanted)
+    document_revision.require_revisable(document, threads)
+    return _started_assist(project_id, ASSIST_REVISE_FROM_COMMENTS, {
+        'project_id': project_id, 'document_id': document_id,
+        document_revision.SERIES_CONFIG_KEY: series['series_id'],
+        'body_json': json.dumps({'thread_ids': [t['comment_id'] for t in threads]}),
+        'outcome': _revise_outcome(project_id, series['document_type']),
+        'revise_id': document_revision.new_revise_id(),
+        'actor': actor_from_event(app.current_event.raw_event),
+        category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
+    })
+
+
+def _revise_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """The pass in its job's workspace: the document, its threads and its evidence there, and an applied version and
+    the threads' addressed marks written there."""
+    table, project_id, document, series = _assist_document(config, workspace=workspace)
+    evidence = document_revision.read_evidence(
+        projects.feedback_table, document, config.get(category_access.SCOPE_CONFIG_KEY), workspace=workspace)
+    return document_revision.run_revision(
+        table, project_id=project_id, series_id=series['series_id'], document=document,
+        document_type=series['document_type'], wanted=_assist_body(config).get('thread_ids'),
+        outcome=str(config.get('outcome')), revise_id=str(config['revise_id']),
+        actor=dict(config.get('actor') or {}), evidence=evidence, workspace=workspace,
+        requester_mode=config.get(artifact_ai_mode.FIELD))
 
 
 ASSIST_WORK = {
+    # The three feedback assists run in their job's workspace too (3h-S8): every store they read takes it.
     ASSIST_PRFAQ_AUTOFILL: assist_jobs.Work(
-        _feedback_assist_work(lambda: projects.autofill_prfaq_questions),
-        'Could not draft the answers. Please try again.'),
+        _autofill_work, 'Could not draft the answers. Please try again.', per_workspace=True, in_scope=True),
     ASSIST_DOCUMENT_BRIEF: assist_jobs.Work(
-        _feedback_assist_work(lambda: projects.suggest_document_brief),
-        'Could not suggest a brief. Please try again.'),
+        _brief_work, 'Could not suggest a brief. Please try again.', per_workspace=True, in_scope=True),
     ASSIST_RESEARCH_QUESTIONS: assist_jobs.Work(
-        _feedback_assist_work(lambda: projects.suggest_research_questions),
-        'Could not suggest research questions. Please try again.'),
-    # The message the route already answered when the model call failed.
-    ASSIST_PERSONA_AVATAR: assist_jobs.Work(_avatar_assist_work, 'Avatar generation failed'),
-    ASSIST_PERSONA_REVIEW: assist_jobs.Work(_persona_review_work, 'The persona review failed. Please try again.'),
+        _research_questions_work, 'Could not suggest research questions. Please try again.',
+        per_workspace=True, in_scope=True),
+    # The message the route already answered when the model call failed; in its job's workspace (3h-S6).
+    ASSIST_PERSONA_AVATAR: assist_jobs.Work(_avatar_assist_work, 'Avatar generation failed',
+                                            per_workspace=True, in_scope=True),
+    # A document's two assists run in their job's workspace too (3h-S8, part 3).
+    ASSIST_PERSONA_REVIEW: assist_jobs.Work(_persona_review_work, 'The persona review failed. Please try again.',
+                                            per_workspace=True, in_scope=True),
+    ASSIST_REVISE_FROM_COMMENTS: assist_jobs.Work(
+        _revise_work, 'Revising from comments failed. Please try again.', per_workspace=True, in_scope=True),
+    # A prototype's walkthrough draft in its job's workspace (3h-S7).
+    ASSIST_WALKTHROUGH_DRAFT: assist_jobs.Work(
+        _walkthrough_draft_work, 'Could not draft the walkthrough. Please try again.', per_workspace=True,
+        in_scope=True),
+    # The Validate step's criteria, plan, synthetic run and report (shared/project_validation_routes.py, 7.68.00).
+    **project_validation_routes.ASSIST_WORK,
+    # A voice session's transcript as a persona_interview document (shared/voice_session_routes.py, 7.69.00), or a
+    # product interview's as a source, in its job's workspace (3h-S3c, the voice).
+    voice_session_routes.ASSIST_VOICE_FINALIZE: assist_jobs.Work(
+        voice_session_routes.finalize_work, voice_session_routes.FINALIZE_FAILED, per_workspace=True, in_scope=True),
 }
 
 # Document comments and review links (shared/document_review_routes.py, docs/document-review.md). Included
@@ -5152,17 +6229,37 @@ app.include_router(document_review_routes.app)
 
 # The company persona library (shared/company_personas_routes.py) and copying personas into / out of
 # a project (shared/persona_copy_routes.py), docs/project-workspace.md → Company personas. The library
-# runs these same persona functions on its reserved container.
+# runs these same persona functions on its reserved container, in the request's scope (3h-S3c part 4: a workspace's
+# own library, its avatar regenerate included, 3h-S6).
 company_personas_routes.configure(company_personas_routes.PersonaOps(
     start_generation=_start_persona_generation, start_import=_start_persona_import,
     start_avatar=_start_avatar_assist, job_list=_job_list, job_status=_job_status,
-    update_persona=update_persona, delete_persona=_delete_persona_as_caller, add_note=add_persona_note,
-    require_persona=require_persona, sign_avatars=projects.with_signed_avatars,
+    update_persona=lambda project_id, persona_id, body: update_persona(project_id, persona_id, body,
+                                                                       workspace=_request_scope().workspace),
+    delete_persona=_delete_persona_as_caller,
+    add_note=lambda project_id, persona_id, body: add_persona_note(project_id, persona_id, body,
+                                                                   workspace=_request_scope().workspace),
+    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
+                                                                   workspace=_request_scope().workspace),
+    sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=_request_scope().workspace),
 ))
 app.include_router(company_personas_routes.app)
 app.include_router(persona_copy_routes.app)
-# The Documents Library (shared/library_routes.py, docs/documents-library.md): its own roles, not a project's.
+# The personas' evidence pack, freshness and refresh (shared/persona_grounding_routes.py, 7.64.00 focus groups).
+app.include_router(persona_grounding_routes.app)
+# A document's lineage: its cited sentences traced to the lake (shared/document_lineage_routes.py, 8.00.00).
+app.include_router(document_lineage_routes.app)
+# The Validate step: criteria, plan, synthetic run, the testers' card and the report (7.68.00).
+app.include_router(project_validation_routes.app)
+# Talk to the personas by voice (shared/voice_session_routes.py, 7.69.00; on by default in the voice Regions).
+app.include_router(voice_session_routes.app)
+# The Documents Library (shared/library_routes.py, docs/documents-library.md): its own scope's roles, not a project's.
 app.include_router(library_routes.app)
+# The Product tab's sources, its extract and the proposals it makes (shared/product_source_routes.py and
+# shared/product_proposal_routes.py, 7.104.00); an extract is a document-generator job, started like the report's.
+product_proposal_routes.configure(_started_generator_job)
+app.include_router(product_source_routes.app)
+app.include_router(product_proposal_routes.app)
 
 
 # ============================================
@@ -5221,6 +6318,13 @@ def lambda_handler(event: dict, context: Any) -> dict:
         return assist_jobs.run(event, ASSIST_WORK)
     if library_worker.is_extract_event(event):
         return library_worker.run(event)
+    if product_source_worker.is_extract_event(event):
+        return product_source_worker.run(event)
+    if project_object_retry.is_retry_event(event):
+        # (8.00.00, G100) a deleted project's objects S3 refused to delete, swept again on the twin.
+        return project_object_retry.run(
+            event, lambda project_id, persona_ids, workspace: projects.sweep_project_objects(
+                project_id, persona_ids, workspace=workspace), get_projects_table())
     try:
         # Never log the raw event or the resolved result here (issue #245).
         # The event carries the caller's Authorization header (Cognito bearer
@@ -5243,7 +6347,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
             'headers': {
                 'Content-Type': 'application/json',
                 'Access-Control-Allow-Origin': '*',
-                'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Requested-With,X-Amz-Date,X-Api-Key,X-Amz-Security-Token',
+                'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Requested-With,X-Amz-Date,X-Api-Key,X-Amz-Security-Token,X-Workspace-Id',
                 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS'
             },
             'body': json.dumps({'error': 'Internal server error', 'message': 'An unexpected error occurred.'})

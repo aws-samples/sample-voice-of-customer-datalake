@@ -35,14 +35,16 @@
     "queued": "Na fila",
     "sending": "Enviando",
     "sent": "Enviada",
-    "failed": "Falhou"
+    "failed": "Falhou",
+    "cancelled": "Cancelada"
   },
   "recipientStatus": {
     "queued": "Na fila",
     "sent": "Enviada",
     "failed": "Falhou",
     "skipped_unsubscribed": "Ignorada (descadastrada)",
-    "responded": "Respondeu"
+    "responded": "Respondeu",
+    "cancelled": "Cancelada"
   },
   "lists": {
     "intro": "Uma lista reúne as pessoas a quem você pede feedback. Uma pessoa pode estar em várias listas.",
@@ -50,7 +52,6 @@
     "createTitle": "Nova lista",
     "editTitle": "Editar lista",
     "editNamed": "Editar {{name}}",
-    "deleteNamed": "Excluir {{name}}",
     "name": "Nome",
     "kind": "Tipo",
     "description": "Descrição",
@@ -182,6 +183,7 @@
   "errors": {
     "generic": "Algo deu errado. Tente novamente.",
     "forbidden": "Você não tem permissão para fazer isso.",
+    "adminOnly": "Apenas um administrador pode ver pessoas, listas e pedidos (em um espaço de trabalho, seus administradores).",
     "notFound": "Isso não existe mais.",
     "conflict": "Já existe alguém com este e-mail.",
     "throttled": "Muitas solicitações. Aguarde um momento e tente novamente.",
@@ -207,6 +209,10 @@
     "allowExternal": "Permitir participantes de fora dos domínios da empresa",
     "dailyCap": "Limite diário de envios",
     "dailyCapHint": "E-mails por dia somando todas as solicitações, de 1 a {{max, number}}.",
+    "dailyCapWorkspaceHint": "E-mails por dia somando as solicitações deste espaço de trabalho, de 1 a {{max, number}}: o máximo que a implantação permite a um espaço de trabalho.",
+    "dailyCapRefused": "Aqui o limite diário de envios pode ser no máximo {{max, number}}, o máximo da implantação para um espaço de trabalho.",
+    "workspaceDailyMax": "Máximo diário por espaço de trabalho",
+    "workspaceDailyMaxHint": "O maior limite diário de envios de um espaço de trabalho, de 1 a {{max, number}}. Todos os espaços de trabalho e a implantação juntos continuam enviando no máximo {{max, number}} por dia.",
     "senderName": "Nome do remetente",
     "senderNameHint": "Aparece como remetente de cada solicitação. Se ficar vazio, é usado o nome da marca.",
     "emailSending": "Envio de e-mails:",
@@ -214,7 +220,6 @@
     "emailOff": "não configurado (implante com um endereço de remetente)",
     "boardLink": "Link dos quadros de feedback:",
     "boardOff": "não implantado",
-    "saved": "Salvo.",
     "loadFailed": "Não foi possível carregar as configurações de participantes."
   },
   "unsubscribe": {

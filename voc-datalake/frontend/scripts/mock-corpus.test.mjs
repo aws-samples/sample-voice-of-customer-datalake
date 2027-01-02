@@ -50,7 +50,10 @@ describe('dev mock: review corpus and dims lists', () => {
     const [, categories] = await get('/metrics/categories?days=7')
     const [, sources] = await get('/metrics/sources?days=7')
     assert.equal(items.length, summary.total_feedback)
-    assert.deepEqual(countBy(items, 'category'), categories.categories)
+    // (8.00.00) a review stored pending on a Bedrock outage counts in the total and its source, in no category
+    const enriched = items.filter((item) => item.enrichment !== 'pending')
+    assert.ok(enriched.length < items.length, 'the list holds a pending review')
+    assert.deepEqual(countBy(enriched, 'category'), categories.categories)
     assert.deepEqual(countBy(items, 'source_platform'), sources.sources)
     assert.equal(items.filter((item) => item.urgency === 'high').length, summary.urgent_count)
   })

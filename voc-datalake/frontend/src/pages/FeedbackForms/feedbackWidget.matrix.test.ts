@@ -1,5 +1,5 @@
 /**
- * The widget's matrix (docs/feedback-forms.md "Matrix"): several rows rated on one scale, one choice per row.
+ * The widget's matrix (7.61.00, docs/feedback-forms.md "Matrix"): several rows rated on one scale, one choice per row.
  * A grid where the form is wide enough and stacked rows on a phone, one radio group per row whose radios name the row
  * and the column, every row (required) or `min_rows` (optional), rows shuffled once per respondent (the preview's by
  * its seed), and the answer `{rows: {<row>: <column>}}`.

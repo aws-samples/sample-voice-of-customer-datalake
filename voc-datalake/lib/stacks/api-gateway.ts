@@ -6,18 +6,22 @@
 import * as cdk from 'aws-cdk-lib';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import { REST_API_BASE_NAME } from '../utils/function-names';
 import { LOG_RETENTION } from '../utils/log-retention';
 import { acknowledgeNag } from '../utils/nag-ack';
 import type { PluginManifest } from '../plugin-loader';
 import { apiWafOffSuppressions } from '../utils/nag-suppressions';
 import { protectApiStage, wafEnabled } from '../utils/waf';
+import { wafLogGroupName } from '../utils/waf-logging';
 import { apiAccessLogFormat } from './api-access-log';
 import { applyApiTlsPolicy } from './api-tls';
 import { scopeApiGatewayLoggingRole } from './api-gateway-logging-role';
 import { addRequestValidationResponse } from './api-request-validation';
 import type { ApiStackContext } from './api-context';
+import { coreStackOf } from './api-core-policies';
 import { MCP_OAUTH_METHOD_THROTTLE, mcpResourceMetadataUrl } from './api-mcp-oauth';
 import { GLOBAL_MCP_METHOD_THROTTLE } from './global-mcp';
+import { API_STAGE_NAME } from '../utils/api-names';
 
 /**
  * The MCP transport headers a browser-based client may send.
@@ -39,8 +43,12 @@ import { GLOBAL_MCP_METHOD_THROTTLE } from './global-mcp';
  */
 const MCP_TRANSPORT_HEADERS = ['MCP-Protocol-Version', 'Mcp-Method', 'Mcp-Name'];
 
-/** The REST API's name and its access-log group's, before `uniqueName`. */
-const API_NAME_BASE = 'voc-analytics-api';
+/** The request header naming the workspace (lambda/shared/workspace.py `WORKSPACE_HEADER`, case-insensitive). */
+export const WORKSPACE_HEADER = 'X-Workspace-Id';
+
+/** The header a workspace's public board page names its workspace in, by slug (lambda/shared/request_workspace.py
+ *  `BOARD_WORKSPACE_HEADER`, case-insensitive; 7.514.00). */
+export const BOARD_WORKSPACE_HEADER = 'X-Board-Workspace';
 
 /**
  * Every header this API accepts on a cross-origin request, declared ONCE.
@@ -50,12 +58,18 @@ const API_NAME_BASE = 'voc-analytics-api';
  * preflight and refused on the error path, or vice versa. The string form below is
  * derived from this array rather than typed again.
  */
-const CORS_ALLOW_HEADERS = [
+export const CORS_ALLOW_HEADERS = [
   'Content-Type',
   'Authorization',
   'X-Requested-With',
   'X-Amz-Date',
   'X-Amz-Security-Token',
+  // The current workspace (docs/multi-workspace.md, Request flow): the web app sends it with every call in one. Also
+  // in the Lambdas' own CORS answer (lambda/shared/api.py create_cors_config), pinned to this list by
+  // api-stack-cors-preflight.test.ts.
+  WORKSPACE_HEADER,
+  // A workspace's public board page (7.514.00), in the Lambdas' own CORS answer too, pinned the same way.
+  BOARD_WORKSPACE_HEADER,
   ...MCP_TRANSPORT_HEADERS,
 ];
 
@@ -99,7 +113,16 @@ const CORS_EXPOSE_HEADERS = ['Content-Type', 'WWW-Authenticate', 'Vary', 'Allow'
 export const CORS_EXPOSE_HEADERS_VALUE = `'${CORS_EXPOSE_HEADERS.join(',')}'`;
 
 /**
- * The CORS preflight (a MOCK `OPTIONS`, no compute) of every resource that serves a browser method.
+ * The origin the feedback widget's four public routes answer (`/feedback-forms/{form_id}/config`, `/submit`, `/events`,
+ * `/iframe`): `*`, DELIBERATELY. lambda/api/static/feedback-widget.js fetches them from the CUSTOMER's own site, a
+ * domain this stack cannot enumerate, and a prototype's pin widget posts to `/submit` from an opaque origin
+ * (`Origin: null`, shared/null_origin_cors.py). The form Lambda's `PUBLIC_ALLOWED_ORIGIN` (api-engagement-lambdas.ts)
+ * is this value, so the preflight and the answer agree. It moves for no context.
+ */
+export const PUBLIC_WIDGET_ORIGIN = '*';
+
+/**
+ * The CORS preflight (a MOCK `OPTIONS`, no compute) of a resource that serves a browser method, answering `origin`.
  *
  * Since 5.47.00 the RestApi has no `defaultCorsPreflightOptions`: that default put an `OPTIONS` on
  * EVERY resource, including the path-only parents (`/`, `/chat`, `/metrics`, `/settings`, …) that serve
@@ -107,18 +130,28 @@ export const CORS_EXPOSE_HEADERS_VALUE = `'${CORS_EXPOSE_HEADERS.join(',')}'`;
  * calls `addBrowserPreflight` on the resource that carries its method (api-routes.ts, global-mcp.ts);
  * 'CORS preflight on exactly the method-bearing resources' in api-stack-cors-preflight.test.ts fails
  * on a resource that serves a browser method without one, or on a preflight with no method beside it.
- * The webhook receivers get none: a provider's server-to-server POST never preflights.
+ * The webhook receivers and the MCP OAuth facade get none: a provider's server-to-server POST and a native
+ * MCP client never preflight, and a browser reaches `/oauth/authorize` and `/oauth/callback` by navigation.
+ *
+ * Since 8.00.00 a preflight answers the origin its route's Lambda answers (api-stack-cors-origins.test.ts): the
+ * signed-in routes the site's (`allowedOrigin`: `https://<frontend>`, `*` only under `-c environment=dev`, the value
+ * every API Lambda gets as `ALLOWED_ORIGIN`), with `Vary: Origin`; only the widget's public routes
+ * {@link PUBLIC_WIDGET_ORIGIN}. A bearer token is no cookie, so `*` was not exploitable; the site's origin says no
+ * more than the answers already do (AWS: "Enabling CORS for a REST API resource",
+ * https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-cors.html).
  */
-export const BROWSER_PREFLIGHT: apigateway.CorsOptions = {
-  allowOrigins: apigateway.Cors.ALL_ORIGINS,
-  allowMethods: apigateway.Cors.ALL_METHODS,
-  allowHeaders: CORS_ALLOW_HEADERS,
-  exposeHeaders: CORS_EXPOSE_HEADERS,
-};
+function browserPreflight(origin: string): apigateway.CorsOptions {
+  return {
+    allowOrigins: [origin],
+    allowMethods: apigateway.Cors.ALL_METHODS,
+    allowHeaders: CORS_ALLOW_HEADERS,
+    exposeHeaders: CORS_EXPOSE_HEADERS,
+  };
+}
 
-/** `resource` with its CORS preflight added (see BROWSER_PREFLIGHT). Returns the resource for chaining. */
-export function addBrowserPreflight<T extends apigateway.IResource>(resource: T): T {
-  resource.addCorsPreflight(BROWSER_PREFLIGHT);
+/** `resource` with its CORS preflight (`preflight`, see browserPreflight) added. Returns the resource for chaining. */
+export function addBrowserPreflight<T extends apigateway.IResource>(resource: T, preflight: apigateway.CorsOptions): T {
+  resource.addCorsPreflight(preflight);
   return resource;
 }
 
@@ -181,10 +214,6 @@ const REVIEW_THROTTLE: apigateway.MethodDeploymentOptions = {
   throttlingBurstLimit: 20,
 };
 
-/** The one deployment stage, named once so a URL can be built from the RestApi id
- *  alone (a Lambda env var naming the Stage would depend on every Method). */
-const API_STAGE_NAME = 'v1';
-
 /** `https://<restApiId>.execute-api.<region>.<urlSuffix>/<stage>` — the API's base URL
  *  without a dependency on its Deployment/Stage (so a Lambda behind it may hold it). */
 export function restApiBaseUrl(stack: cdk.Stack, api: apigateway.IRestApi): string {
@@ -199,6 +228,10 @@ export interface ApiGateway {
   boardAuthMethodOptions: apigateway.MethodOptions;
   /** The one-shot `skipFeedbackFormItemRoutes` upgrade flag (see api-routes.ts). */
   skipFeedbackFormItemRoutes: boolean;
+  /** The preflight of every browser route but the widget's public ones: the site's origin (browserPreflight). */
+  sitePreflight: apigateway.CorsOptions;
+  /** The preflight of the widget's four public routes: {@link PUBLIC_WIDGET_ORIGIN}. */
+  widgetPreflight: apigateway.CorsOptions;
 }
 
 export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginManifest[]): ApiGateway {
@@ -210,7 +243,7 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
   // two things that are declared far apart: whether the `{form_id}` item
   // resources are created at all (see /feedback-forms/* below, which is where
   // the flag is explained in full) and whether this stage carries method
-  // settings for the three public routes under them.
+  // settings for the four public routes under them.
   // Read ONCE into a const — the value is compared twice, not fetched twice.
   // `true` and `'true'` are the accepted spellings ('TRUE', '1', 'yes' are
   // "off"); "off" means "deploy the routes", so a typo fails loudly on the
@@ -238,22 +271,18 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *  Deliberately NOT shared with the two widget READS either, whose demand is
    *  a third party's page-view rate — see publicWidgetReadThrottle.
    *
-   *  NOTHING OBSERVES THIS CEILING — see the note on `methodOptions` below,
-   *  where both pairs are applied.
+   *  WHAT OBSERVES THIS CEILING: with alerting on, the API's 4XX share alarm —
+   *  see the note on `methodOptions` below, where both pairs are applied.
    *
    *  WHAT THIS PAIR DOES NOT CLOSE, for the widget's `submit`: it is a RATE
    *  ceiling, not a bound on lifetime volume, and the two members of this pair
    *  are not alike in that respect. A ballot submission has two stopping
    *  conditions beyond the rate — a room is capped at MAX_BALLOT_CAP ballots,
    *  and the session itself can be closed — so 20 rps is a backstop on a
-   *  quantity already bounded elsewhere. A feedback form has NEITHER: no cap on
-   *  submissions and no closable window, so 20 rps sustained is ~1.7M
-   *  submissions/day, indefinitely, from an anonymous caller. Closing that
-   *  needs a PER-FORM SUBMISSION CAP, which is durable per-form state rather
-   *  than a gateway setting (where the counter lives, what resets it, what the
-   *  widget shows when it trips) and so is a separate design, not a number to
-   *  tune here. Recorded because it is the one follow-up that addresses the
-   *  asymmetry this ceiling only narrows. */
+   *  quantity already bounded elsewhere. A feedback form's volume is bounded in
+   *  the handler instead (8.00.00): each form takes at most 10,000 responses a
+   *  UTC day, counted once each in voc-aggregates, its 429 named to the widget
+   *  (lambda/shared/form_submission_cap.py; docs/feedback-forms.md). */
   const publicRouteThrottle: apigateway.MethodDeploymentOptions = {
     throttlingRateLimit: 20,
     throttlingBurstLimit: 40,
@@ -302,30 +331,24 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
    *  form_id into a static HTML shell around a module-cached widget script.
    *
    *  CACHING, not a throttle, is the right primary control for `iframe`: the
-   *  response is a pure function of form_id and host. It is not adopted here
-   *  because both available forms are out of a CDK-only change — an API Gateway
-   *  cache is a priced cluster on the stage, and a Cache-Control header is a
-   *  feedback_form_handler.py change. Recorded so nobody reads the throttle as
-   *  evidence that the route is uncacheable.
+   *  response is a pure function of form_id and host. Since G235 its 200 page
+   *  answers `Cache-Control: private, max-age=300` (feedback_form_handler.py
+   *  `IFRAME_CACHE_CONTROL`, kept by shared/http_cache.py `OWN_CACHE_PATTERNS`):
+   *  the visitor's browser keeps it, never a shared cache, since a link's URL
+   *  carries a token. An API Gateway cache stays out: a priced cluster on the
+   *  stage (tenet 7). #379's precondition holds: every reflected value is
+   *  escaped (`_js_value`) and an unknown or malformed id is a 404.
    *
-   *  DO NOT CACHE `iframe` BEFORE ESCAPING ITS INPUT — issue #379. That route
-   *  reflects caller-supplied input into its response unescaped, so caching
-   *  would turn a reflected flaw into a stored one served to every subsequent
-   *  visitor. The escaping is therefore a PRECONDITION of the caching follow-up,
-   *  not a parallel cleanup. Pre-existing and out of scope for a CDK-only
-   *  change; the constraint is recorded HERE because this is where the next
-   *  reader decides to implement the caching, and the mechanism and fix are in
-   *  #379 rather than restated here — one description to keep correct, and it
-   *  stops this comment asserting a live vulnerability after #379 is closed.
-   *
-   *  NOTHING OBSERVES THIS CEILING EITHER — see the note on `methodOptions`
-   *  below, where both pairs are applied. */
+   *  The widget asks for `config` again after a failed or throttled read
+   *  (static/feedback-widget.js `fetchConfig`), and the opt-in runtime alerts
+   *  watch the API's 4XX share — see the note on `methodOptions` below, where
+   *  both pairs are applied. */
   const publicWidgetReadThrottle: apigateway.MethodDeploymentOptions = {
     throttlingRateLimit: 100,
     throttlingBurstLimit: 200,
   };
 
-  /** 100 rps / burst 200 for the widget's funnel beacons, `POST …/events` (7.04.00).
+  /** 100 rps / burst 200 for the widget's funnel beacons, `POST …/events` (7.55.00).
    *
    *  Their own route and pair so a beacon never spends the submit route's 20 rps,
    *  which is for real responses only (the AI review's round 2: an `opened` per page
@@ -361,14 +384,20 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
     };
 
   /** 10 rps / burst 20 for each enabled plugin's webhook receiver
-   *  (`/webhooks/<plugin_id>/<METHOD>`).
+   *  (`/webhooks/<plugin_id>/<METHOD>`), and the same again, its own bucket, for
+   *  the workspaces' endpoints of that plugin (`/webhooks/<plugin_id>/{ws}/<METHOD>`:
+   *  one method key shared by every workspace, so one workspace's provider can
+   *  slow another's deliveries but never the deployment's).
    *
    *  Unauthenticated at the gateway by necessity — a provider such as GitHub
    *  cannot present a Cognito token — and authenticated in the handler instead,
    *  by the provider's signature (`X-Hub-Signature-256` for github_issues),
    *  which is checked before anything is parsed or enqueued. Every request, even
-   *  a forged one, still costs a Lambda invocation and a Secrets Manager read, so
-   *  the ceiling is held well below the stage default. LEGITIMATE demand is one
+   *  a forged one, still costs a Lambda invocation (on the deployment's route a
+   *  Secrets Manager read too; a workspace's secret is kept by a warm container and
+   *  read again within 60 s, so a forged delivery to `{ws}` costs no extra read and
+   *  a rotated secret takes effect within 60 s), so the ceiling is held well below
+   *  the stage default. LEGITIMATE demand is one
    *  provider's event rate for the configured repos, which is low; a repo busy
    *  enough to exceed it loses nothing, because the scheduled ingestor polls the
    *  same issues and the processor de-duplicates by id.
@@ -382,18 +411,21 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
   };
   const publicWebhookMethodOptions: Record<string, apigateway.MethodDeploymentOptions> = Object.fromEntries(
     webhookPlugins.flatMap((plugin) => (plugin.infrastructure.webhook?.methods ?? [])
-      .map((method) => [`/webhooks/${plugin.id}/${method}`, publicWebhookThrottle] as const)),
+      .flatMap((method) => [
+        [`/webhooks/${plugin.id}/${method}`, publicWebhookThrottle] as const,
+        [`/webhooks/${plugin.id}/{ws}/${method}`, publicWebhookThrottle] as const,
+      ])),
   );
 
   // API Gateway CloudWatch Logs
   const apiLogGroup = new logs.LogGroup(stack, 'ApiGatewayLogs', {
-    logGroupName: `/aws/apigateway/${ctx.uniqueName(API_NAME_BASE)}`,
+    logGroupName: `/aws/apigateway/${ctx.uniqueName(REST_API_BASE_NAME)}`,
     retention: LOG_RETENTION,
     removalPolicy: cdk.RemovalPolicy.DESTROY,
   });
 
   const api = new apigateway.RestApi(stack, 'VocAnalyticsApi', {
-    restApiName: ctx.uniqueName(API_NAME_BASE),
+    restApiName: ctx.uniqueName(REST_API_BASE_NAME),
     description: 'Voice of the Customer Analytics API v2',
     deployOptions: {
       stageName: API_STAGE_NAME,
@@ -441,9 +473,11 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // table absorbs. That argument is about a bounded room and does NOT
       // generalise to the widget reads below.
       //
-      // NOTHING OBSERVES ANY OF THESE CEILINGS. There is no CloudWatch alarm
-      // and no metric filter anywhere in this stack, so a wrongly-sized limit
-      // produces no signal on the operator's side: each budget is shared
+      // WHAT OBSERVES THESE CEILINGS (G235): with alerting on (Administration →
+      // System → Logs → Alerts), one runtime alarm on the API's 4XX share
+      // (lambda/shared/ops_alerts.py `_api_4xx_alarm`; a throttle is a 429,
+      // and REST APIs publish no ThrottledRequests metric). Without it a
+      // wrongly-sized limit produces no signal on the operator's side: each budget is shared
       // deployment-wide and can be spent by traffic this account does not own or
       // see, and a breach reaches the customer as one of three symptoms that
       // name neither the limit nor each other (per route — see
@@ -452,13 +486,12 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // broken frame on `iframe`), so support looks for the wrong cause in all
       // three. Not a regression — these routes had no alarm at the stage default
       // either — and out of scope for a throttle change, but it is what would
-      // make these numbers tunable in practice rather than only in principle. A
-      // single alarm on the stage's 4XXError, or better a ThrottledRequests one,
-      // is the smallest useful follow-up: smaller than the per-form submission
-      // cap (see publicRouteThrottle) or the iframe caching (see
-      // publicWidgetReadThrottle). It is not added here because an alarm needs a
-      // destination to be worth anything and this stack has no SNS topic or
-      // notification path to attach one to.
+      // make these numbers tunable in practice rather than only in principle. The
+      // alarm lives with the other runtime alerts (created when an admin turns
+      // alerting on, deleted when it is turned off: no fixed cost by default),
+      // since that is where the SNS topic and its recipients are; the widget
+      // asks for its config again after a throttled read, and the iframe page is
+      // kept 5 minutes by the visitor's browser (see publicWidgetReadThrottle).
       methodOptions: {
         '/voting-sessions/{session_id}/config/GET': publicRouteThrottle,
         '/voting-sessions/{session_id}/submit/POST': publicRouteThrottle,
@@ -477,7 +510,8 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
         // request costs three operations: a get_item for the form, an optional
         // conditional update_item to anchor its brand (_anchor_form_brand), and
         // an SQS send_message. It never writes the feedback table — and cannot:
-        // this role holds feedbackTable.grantReadData only (see above).
+        // this role reads voc-feedback with one Query per form partition only
+        // (grantExactReads in api-engagement-lambdas.ts) and holds no write on it.
         //
         // The write happens in lambda/processor/handler.py, off the queue, and
         // it does not arrive alone: each enqueued record drives Comprehend
@@ -534,12 +568,15 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
       // The standard JSON fields + path, userAgent, integrationStatus, errorMessage (api-access-log.ts).
       accessLogFormat: apiAccessLogFormat(),
     },
-    // No defaultCorsPreflightOptions: each method-bearing resource adds its own (BROWSER_PREFLIGHT).
+    // No defaultCorsPreflightOptions: each method-bearing resource adds its own (browserPreflight).
     cloudWatchRoleRemovalPolicy: cdk.RemovalPolicy.DESTROY
   });
 
-  // Opt-in AWS WAF on the stage (`-c enableWaf=true` / performanceTier, lib/utils/waf.ts); off = acknowledged.
-  if (wafEnabled(stack)) protectApiStage(stack, api, API_STAGE_NAME);
+  // Opt-in AWS WAF on the stage (`-c enableWaf=true` / performanceTier, lib/utils/waf.ts); off = acknowledged. Its log
+  // group is VocCoreStack's (the stack's resource budget, api-engagement-budget.test.ts).
+  if (wafEnabled(stack)) {
+    protectApiStage(stack, api, API_STAGE_NAME, wafLogGroupName(ctx.uniqueName('voc-api-waf')), coreStackOf(ctx));
+  }
   else acknowledgeNag(api, apiWafOffSuppressions);
   // The account's API Gateway logging role: a write-only inline grant on "*" in place of the managed policy (IAM4);
   // API Gateway refuses the account setting with log-group-scoped grants (api-gateway-logging-role.ts).
@@ -614,5 +651,8 @@ export function createApiGateway(ctx: ApiStackContext, webhookPlugins: PluginMan
     authorizationType: apigateway.AuthorizationType.COGNITO,
   };
 
-  return { api, authMethodOptions, boardAuthMethodOptions, skipFeedbackFormItemRoutes };
+  return {
+    api, authMethodOptions, boardAuthMethodOptions, skipFeedbackFormItemRoutes,
+    sitePreflight: browserPreflight(allowedOrigin), widgetPreflight: browserPreflight(PUBLIC_WIDGET_ORIGIN),
+  };
 }

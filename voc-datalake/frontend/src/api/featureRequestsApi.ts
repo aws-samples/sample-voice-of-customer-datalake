@@ -18,6 +18,7 @@ import { del, post, put } from './requestKit'
 import { z } from 'zod'
 import { AuthError } from '../lib/errors'
 import { isTrustedOrigin } from '../lib/trustedOrigins'
+import { workspaceHeader } from '../workspace/currentWorkspace'
 import { getBaseUrl } from './baseUrl'
 import { apiErrorFor, fetchApi as appFetchApi } from './client'
 import { lenientText, optionalText, parsedList } from './schemaList'
@@ -105,6 +106,8 @@ const listResponseSchema = z.object({
 const boardsResponseSchema = z.object({
   boards: parsedList(boardSchema),
   viewer: viewerSchema,
+  /** The boards' own scope's brand (8.00.00): the standalone page's title; '' when unset or from an older API. */
+  brand_name: z.string().catch(''),
 })
 
 const boardResponseSchema = z.object({ board: boardSchema })
@@ -150,7 +153,7 @@ export function normalizeRequestList(raw: unknown): z.infer<typeof listResponseS
 
 function normalizeBoardList(raw: unknown): z.infer<typeof boardsResponseSchema> {
   const parsed = boardsResponseSchema.safeParse(raw)
-  return parsed.success ? parsed.data : { boards: [], viewer: viewerSchema.parse(undefined) }
+  return parsed.success ? parsed.data : { boards: [], viewer: viewerSchema.parse(undefined), brand_name: '' }
 }
 
 export function normalizeRequestDetail(raw: unknown): z.infer<typeof detailResponseSchema> {
@@ -159,12 +162,19 @@ export function normalizeRequestDetail(raw: unknown): z.infer<typeof detailRespo
 
 /**
  * The board transport for a board-pool session. `getToken(true)` must return a refreshed token
- * (or null when the session is gone); the token is only ever sent to a trusted API origin.
+ * (or null when the session is gone); the token is only ever sent to a trusted API origin, and so is the
+ * current workspace's `X-Workspace-Id` (workspace/currentWorkspace.ts), the rule `getAuthHeaders` follows.
+ * `extraHeaders` go on every call to a trusted origin too (a workspace's public board page names its workspace by
+ * `X-Board-Workspace`, pages/Board/boardHost.ts).
  */
-export function boardTransport(getToken: (forceRefresh: boolean) => Promise<string | null>): FetchApi {
+export function boardTransport(
+  getToken: (forceRefresh: boolean) => Promise<string | null>,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): FetchApi {
   const send = async (url: string, options: RequestInit | undefined, forceRefresh: boolean): Promise<Response> => {
-    const token = isTrustedOrigin(url) ? await getToken(forceRefresh) : null
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    const trusted = isTrustedOrigin(url)
+    const token = trusted ? await getToken(forceRefresh) : null
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...workspaceHeader(url), ...(trusted ? extraHeaders : {}) }
     if (token !== null && token !== '') headers['Authorization'] = token
     return fetch(url, { ...options, headers })
   }

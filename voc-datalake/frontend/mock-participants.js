@@ -5,7 +5,10 @@
 
 import { askRoute } from './mock-participants-asks.js';
 import { legalBasisError } from './mock-legal-basis.js';
-import { newId, now, personView, state, syncMemberCounts } from './mock-participants-data.js';
+import {
+  deploymentSettings, enterScope, inWorkspaceScope, newId, now, personView, state, syncMemberCounts,
+} from './mock-participants-data.js';
+import { named, resolve } from './mock-workspaces.js';
 
 const KINDS = ['employees', 'paid', 'beta', 'sales', 'customers', 'requesters', 'custom'];
 const MAX_PEOPLE_PER_ADD = 200;
@@ -13,13 +16,26 @@ const MAX_DAILY_CAP = 5000;
 const EMAIL = /^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/iu;
 
 const fail = (status, error) => [status, { success: false, error }];
-const SETTINGS_FIELDS = ['company_domains', 'allow_external_people', 'daily_send_cap', 'sender_name'];
+// (`workspace_daily_max`, 8.00.00: the deployment's row only, the most a workspace's cap counts)
+const SETTINGS_FIELDS = ['company_domains', 'allow_external_people', 'daily_send_cap', 'sender_name', 'workspace_daily_max'];
 const MAX_PEOPLE_LISTED = 500;
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
+/** The most a workspace's daily cap may be: the deployment's `workspace_daily_max` (1000 by default). */
+const workspaceDailyMax = () => deploymentSettings().workspace_daily_max ?? 1000;
+
+/** The scope's settings as the API answers them: in a workspace its cap held to the deployment's maximum, that
+ *  maximum as `daily_send_max`, and no deployment-only field (participants_settings.in_workspace). */
+function scopedSettings(settings) {
+  if (!inWorkspaceScope()) return settings;
+  const own = Object.fromEntries(Object.entries(settings).filter(([name]) => name !== 'workspace_daily_max'));
+  const max = workspaceDailyMax();
+  return { ...own, daily_send_cap: Math.min(settings.daily_send_cap, max), daily_send_max: max };
+}
+
 function settingsView() {
   return {
-    settings: state.settings, email_enabled: state.emailEnabled, board_enabled: true,
+    settings: scopedSettings(state.settings), email_enabled: state.emailEnabled, board_enabled: true,
     board_url: 'https://voc.example.com/board',
   };
 }
@@ -35,6 +51,19 @@ function settingsProblem(body) {
   const cap = body.daily_send_cap;
   if ('daily_send_cap' in body && (!Number.isInteger(cap) || cap < 1 || cap > MAX_DAILY_CAP)) return 'daily_send_cap must be a whole number from 1 to 5000';
   if ('sender_name' in body && (text(body.sender_name) === '' || text(body.sender_name).length > 80)) return 'sender_name must be 1-80 characters';
+  return inWorkspaceScope() ? workspaceProblem(body) : deploymentProblem(body);
+}
+
+function deploymentProblem(body) {
+  const max = body.workspace_daily_max;
+  if ('workspace_daily_max' in body && (!Number.isInteger(max) || max < 1 || max > MAX_DAILY_CAP)) return 'workspace_daily_max must be a whole number from 1 to 5000';
+  return null;
+}
+
+function workspaceProblem(body) {
+  if ('workspace_daily_max' in body) return "workspace_daily_max is the deployment's setting: its administrators set it outside a workspace";
+  const max = workspaceDailyMax();
+  if ('daily_send_cap' in body && body.daily_send_cap > max) return `daily_send_cap must be a whole number from 1 to ${max} in a workspace`;
   return null;
 }
 
@@ -45,7 +74,7 @@ function putSettings(body) {
   if (Array.isArray(body.company_domains)) changes.company_domains = [...new Set(body.company_domains.map((d) => text(d).toLowerCase().replace(/^@/u, '')).filter(Boolean))];
   if ('sender_name' in body) changes.sender_name = text(body.sender_name);
   state.settings = { ...state.settings, ...changes, updated_at: now(), updated_by: 'mock-admin' };
-  return [200, { settings: state.settings }];
+  return [200, { settings: scopedSettings(state.settings) }];
 }
 
 /** Why a new address cannot become a person, or null. */
@@ -259,7 +288,20 @@ const EXACT = {
 };
 const EXACT_PATHS = new Set(Object.keys(EXACT).map((key) => key.split(' ')[1]));
 
+// The deployment's participants are its administrators' to read (the owner's privacy fix, 12-02:
+// lambda/shared/participants_access.py). The mock's caller is its admin, so no other spec changes; `x-mock-board-viewer:
+// user` (the non-admin app user, as the boards' mock reads it) is refused each read, with the API's own sentence.
+const ADMIN_ONLY = 'Participants are shared across the deployment, so only an administrator can see people, lists and asks.';
+const READS = [/^\/participants\/lists(?:\/[^/]+)?$/u, /^\/participants\/people(?:\/[^/]+)?$/u,
+  /^\/participants\/projects\/[^/]+$/u, /^\/participants\/asks(?:\/[^/]+)?$/u];
+
+function refusedRead(req, url) {
+  return req.method === 'GET' && req.headers['x-mock-board-viewer'] === 'user'
+    && READS.some((pattern) => pattern.test(url.pathname));
+}
+
 function route(req, url, body) {
+  if (refusedRead(req, url)) return fail(403, ADMIN_ONLY);
   const handler = EXACT[`${req.method} ${url.pathname}`];
   if (handler) return handler(url, body);
   if (EXACT_PATHS.has(url.pathname)) return fail(405, 'Method not allowed');
@@ -278,11 +320,32 @@ function subRoute(req, url, body) {
   return askRoute(req, url, body) ?? [404, { error: 'Not found' }];
 }
 
+/** lambda/shared/participants_access.py WORKSPACE_PARTICIPANTS_ADMIN_ONLY, word for word. */
+const WORKSPACE_ADMIN_ONLY = "A workspace's participants are its admins' to see and change: ask an admin of this workspace.";
+
+/**
+ * The scope a participants request acts in, entered (participants_access.py participants_scope): the workspace its
+ * `X-Workspace-Id` names, for its admins only (a platform admin who entered it included; a 403 for its editors and
+ * viewers, the one 404 for anyone else), or the deployment's with no header. The public unsubscribe is the
+ * deployment's (its emailed token). Returns the refusal, or null once the scope is entered.
+ */
+function enterRequestScope(req, url, shared) {
+  if (url.pathname === '/unsubscribe' || !named(req)) {
+    enterScope(null);
+    return null;
+  }
+  const entry = resolve(req, shared);
+  if (entry.refusal !== undefined) return fail(entry.refusal[0], entry.refusal[1]);
+  if (entry.role !== 'admin') return fail(403, WORKSPACE_ADMIN_ONLY);
+  enterScope(entry.workspace.id);
+  return null;
+}
+
 /** Returns true when it handled the request. */
 export function handleParticipantsRoutes(req, res, url, send, shared) {
   if (url.pathname !== '/unsubscribe' && !url.pathname.startsWith('/participants/')) return false;
   shared.collectJson(req, res, (body) => {
-    const [status, payload] = route(req, url, body ?? {});
+    const [status, payload] = enterRequestScope(req, url, shared) ?? route(req, url, body ?? {});
     send(status, payload);
   });
   return true;

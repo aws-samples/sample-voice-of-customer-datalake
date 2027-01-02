@@ -3,22 +3,22 @@
  *
  * Tabs:
  * - **Company**: shared knowledge (product, customers, strategy…), visible to
- *   everyone. Anyone may +1; curators (admins and memory reviewers) edit,
- *   forget, restore and merge.
+ *   everyone. Anyone may +1; curators edit, forget, restore and merge.
  * - **Personal**: the caller's own memories — private to them.
  * - **Needs review** (curators): proposed items and conflicts, side by side,
  *   with supporter counts and a suggested resolution.
- * - **Imports** (curators): paste a page to learn from.
+ * - **Imports** (curators): paste a page to learn from (inside a workspace, into that workspace's memory).
  *
- * Curator status is not a client claim: an admin is one, and anyone else is one
- * exactly when `GET /memory/review` answers (the server's own gate).
+ * Curators: outside a workspace, the admins and the memory reviewers (an admin is one, and anyone else is one
+ * exactly when `GET /memory/review` answers, the server's own gate); inside a workspace, its admins only (the role
+ * the server applies there; the deployment's admins and the reviewer flag grant nothing).
  *
- * `?tab=personal|review|imports` deep-links a tab; a curator tab asked for by a
- * non-curator shows Company.
+ * Each tab is a path (`/memory/company` (`/memory` too), `/memory/personal`, `/memory/review`,
+ * `/memory/imports`; utils/tabPaths.ts), and Back walks them; a curator tab asked for by a
+ * non-curator shows Company. No `?tab=` link of before is read (a pre-release change).
  *
  * @module pages/Memory
  */
-import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
@@ -31,33 +31,15 @@ import { memoryApi, memoryKeys } from '../../api/memoryApi'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
 import Notice from '../../components/Notice/Notice'
 import { formatCount } from '../../utils/numberFormat'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useServerRole } from '../../workspace/useMyWorkspaces'
+import { useTabPath } from '../../utils/tabPaths'
+import { MEMORY_PAGE } from './memoryPaths'
+import type { MemoryTab } from './memoryPaths'
 import MemoryList from './MemoryList'
 import MemoryReview from './MemoryReview'
 import MemoryImports from './MemoryImports'
-
-const MEMORY_TABS = ['company', 'personal', 'review', 'imports'] as const
-type MemoryTab = typeof MEMORY_TABS[number]
-
-function isMemoryTab(value: string | null): value is MemoryTab {
-  return MEMORY_TABS.some((tab) => tab === value)
-}
-
-/**
- * The open tab lives in `?tab=` (deep-linkable; `company`, the default, is no
- * param). Switching REPLACES the history entry, so Back leaves the page rather
- * than walking back through tab clicks.
- */
-function useMemoryTab(): [MemoryTab, (tab: MemoryTab) => void] {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const requested = searchParams.get('tab')
-  const select = (tab: MemoryTab) => setSearchParams((current) => {
-    const next = new URLSearchParams(current)
-    if (tab === 'company') next.delete('tab')
-    else next.set('tab', tab)
-    return next
-  }, { replace: true })
-  return [isMemoryTab(requested) ? requested : 'company', select]
-}
 
 interface TabDef {
   readonly id: MemoryTab
@@ -70,14 +52,23 @@ const NOT_A_CURATOR = 403
 
 /** Admins curate; anyone else does when the review route lets them in.
  *
+ * Inside a workspace only its admins curate (lambda/api/memory_handler.py): the role the server applies there
+ * (`useServerRole`: a member admin, or a platform admin who entered), never the deployment's `admins` group, and the
+ * review queue is not even asked for anyone else.
+ *
  * A 403 is the server's gate saying "not a curator" — expected, and silent. Any
  * other failure (a 5xx, a network fault) is NOT an answer: it is surfaced, or the
  * page reads as an empty memory while the queue is in fact unreadable. */
-function useCanCurate(enabled: boolean) {
+function useCanCurate(enabled: boolean, workspace: CurrentWorkspace | null) {
   const isAdmin = useIsAdmin()
-  const review = useQuery({ queryKey: memoryKeys.review(), queryFn: memoryApi.review, enabled, retry: false })
+  const role = useServerRole(workspace)
+  const workspaceAdmin = role === 'admin'
+  const review = useQuery({
+    queryKey: memoryKeys.review(), queryFn: memoryApi.review, retry: false,
+    enabled: enabled && (workspace === null || workspaceAdmin),
+  })
   return {
-    canCurate: isAdmin || review.isSuccess,
+    canCurate: workspace === null ? isAdmin || review.isSuccess : workspaceAdmin,
     reviewCount: review.data?.length,
     reviewFailed: review.isError && apiErrorStatus(review.error) !== NOT_A_CURATOR,
     retryReview: () => void review.refetch(),
@@ -96,9 +87,11 @@ export default function Memory() {
   const { t, i18n } = useTranslation('memory')
   const { config } = useConfigStore()
   const configured = Boolean(config.apiEndpoint)
-  const { canCurate, reviewCount, reviewFailed, retryReview } = useCanCurate(configured)
-  const [tab, setTab] = useMemoryTab()
+  const workspace = useCurrentWorkspace()
+  const { canCurate, reviewCount, reviewFailed, retryReview } = useCanCurate(configured, workspace)
+  const [tab, setTab] = useTabPath(MEMORY_PAGE)
 
+  // Imports are a curator's, inside a workspace too (since 7.16.00: its page under ws/{ws}/memory-imports/).
   const tabs: TabDef[] = [
     { id: 'company', icon: Building2 },
     { id: 'personal', icon: User },

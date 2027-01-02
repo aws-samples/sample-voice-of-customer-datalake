@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeFromLabel, codeSlug, duplicateId, foldAccents, isReservedCode, newQuestionId, uniqueSlug } from './codes'
+import { codeFromLabel, duplicateId, foldAccents, isReservedCode, newQuestionId, slugOf, uniqueSlug } from './codes'
 import { defaultOp, joinOtherwise, opsFor, scaleValues, splitOtherwise, withLogic } from './rules'
 import { formPaths, minutesToAnswer, outcomesOf } from './paths'
 import { choiceRows, isFormAddress, validateForm } from './validateForm'
@@ -22,9 +22,9 @@ const codesOf = (form: FormV2) => validateForm(form).map((problem) => problem.co
 
 describe('codes and ids', () => {
   it('folds Polish and other accents and makes a slug: "Żółć łąka" is zolc_laka', () => {
-    expect(codeSlug('Żółć łąka')).toBe('zolc_laka')
+    expect(slugOf('Żółć łąka')).toBe('zolc_laka')
     expect(foldAccents('Straße é ø')).toBe('Strasse e o')
-    expect(codeSlug('  --It\'s too   expensive!! ')).toBe('it_s_too_expensive')
+    expect(slugOf('  --It\'s too   expensive!! ')).toBe('it_s_too_expensive')
   })
 
   it('gives a clash _2, _3 and never the reserved other / none', () => {
@@ -34,7 +34,7 @@ describe('codes and ids', () => {
   })
 
   it('trims a code to 40 characters and makes ids with their prefixes', () => {
-    expect(codeSlug('a'.repeat(50))).toHaveLength(40)
+    expect(slugOf('a'.repeat(50))).toHaveLength(40)
     expect(newQuestionId('single_select', new Set(['q_single_select']))).toBe('q_single_select_2')
     expect(duplicateId('q_reason', new Set(['q_reason']))).toBe('q_reason_2')
   })
@@ -58,7 +58,7 @@ describe('rules', () => {
     expect(joinOtherwise(choice(), rules, null)).toStrictEqual(rules)
   })
 
-  it("gives a consent accepted and not accepted as submitted and skipped, and writes a legacy `equals` so", () => {
+  it("gives a consent accepted and not accepted as submitted and skipped, and writes a legacy `equals` so (7.58.02)", () => {
     const consent: Question = { id: 'q_ok', type: 'consent', headline: { en: 'May we contact you?' }, required: false, label: { en: 'Yes' } }
     expect([opsFor(consent), opsFor({ ...consent, required: true })]).toStrictEqual([['submitted', 'skipped'], ['submitted']])
     expect(defaultOp(consent)).toBe('submitted')
@@ -108,7 +108,7 @@ describe('validation (UX §3.6, §5.5)', () => {
   })
 
   it('reads a form stored with a reserved hidden field id as it is, and refuses the id before it is saved', () => {
-    // (the names the widget never fills; a name that only contains one is any other id)
+    // (the names the widget never fills, 7.58.00; a name that only contains one is any other id)
     const ids = ['__proto__', 'constructor', 'prototype', 'constructor_id']
     const stored = parseFormV2(toWireForm(sampleForm({ hidden_fields: ids.map((id) => ({ id })) })))
     expect(stored?.hidden_fields.map((field) => field.id)).toStrictEqual(ids)

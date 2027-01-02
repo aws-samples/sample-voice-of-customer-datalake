@@ -34,7 +34,6 @@
   },
   "forget": "Vergessen",
   "edit": "Bearbeiten",
-  "editLabel": "Erinnerung bearbeiten: {{statement}}",
   "editField": "Text der Erinnerung",
   "save": "Speichern",
   "editFailed": "Die Erinnerung konnte nicht gespeichert werden. Bitte erneut versuchen.",

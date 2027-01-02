@@ -11,7 +11,9 @@
  * production files `i18n-check.mjs` reads. Every key it reports as "not directly referenced" is then
  * matched, like the 5.28 audit did by hand, against the production source (TypeScript AST):
  *   - a string literal equal to the key, to `ns:key`, or to a dot-suffix of it that has a dot itself
- *     (`labelKey: 'fields.name'` held in a table);
+ *     (`labelKey: 'fields.name'` held in a table); a one-word literal (no `.` or `:`) only where a key goes, as a
+ *     `t()` argument or the value of `i18nKey` or of a `…Key` property or attribute, so a key named like an
+ *     ordinary word is not reached by that word used elsewhere (`'issues'` in a stop-word list);
  *   - a template literal with substitutions as a wildcard (`\`aiModel.surfaces.${k}.label\``), against
  *     the key, `ns:key` and every dot-suffix (a template under a `keyPrefix` hook);
  *   - a quoted ancestor prefix: a literal ending in `.` (`'jobs.types.' + type`), a multi-segment
@@ -24,7 +26,7 @@
  * tsc do not read JSON.
  *
  * Known false-positive classes (allowlist `scripts/audit/allowlists/ts_locale_keys.json`, key `ns:key`,
- * `*` allowed, e.g. `projectDetail:importPersona.uploadPdf` kept for the PDF work):
+ * `*` allowed):
  *   - keys built from a variable holding the whole key (`t(keyFromServer)`);
  *   - copy staged for an upcoming feature (say which in the reason).
  *
@@ -49,7 +51,38 @@ export function productionSources(srcDir) {
   return walkFiles(srcDir, (name, full) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !/\/test\//.test(full.slice(srcDir.length)))
 }
 
-/** Literals, template wildcards and prefixes of the production source. */
+/**
+ * Whether a string literal stands where a translation key goes: the first argument of a `t()` call (`t`, `i18n.t`),
+ * or the value of `i18nKey` or of any property or JSX attribute named `…Key` (`labelKey: 'save'` held in a table) —
+ * through parentheses, `as` / `satisfies`, `??` / `||` and either branch of a conditional.
+ */
+export function inKeyPosition(ts, node) {
+  let at = node
+  for (;;) {
+    const up = at.parent
+    if (!up) return false
+    const passThrough = ts.isParenthesizedExpression(up) || ts.isAsExpression(up) || ts.isSatisfiesExpression(up)
+      || (ts.isConditionalExpression(up) && up.condition !== at) || (ts.isJsxExpression(up) && ts.isJsxAttribute(up.parent))
+      || (ts.isBinaryExpression(up) && [ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken].includes(up.operatorToken.kind))
+    if (!passThrough) break
+    at = up
+  }
+  const up = at.parent
+  if (ts.isCallExpression(up)) {
+    const callee = up.expression
+    const named = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : ''
+    return named === 't' && up.arguments[0] === at
+  }
+  const keyName = (name) => Boolean(name) && (ts.isIdentifier(name) || ts.isStringLiteral(name)) && /Key$/.test(name.text)
+  if (ts.isPropertyAssignment(up)) return up.initializer === at && keyName(up.name)
+  return ts.isJsxAttribute(up) && keyName(up.name)
+}
+
+/**
+ * Literals, template wildcards and prefixes of the production source. A literal that is a key path (it holds a `.` or
+ * a `:`) counts wherever it stands; a one-word literal only where a key goes ({@link inKeyPosition}), so a key whose
+ * name is also an ordinary word (`'issues'` in a stop-word list) is not reached by that word.
+ */
 export function sourceMatchers(ts, files) {
   const literals = new Set()
   const templates = []
@@ -61,7 +94,7 @@ export function sourceMatchers(ts, files) {
     const visit = (node) => {
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
         const v = node.text
-        literals.add(v)
+        if (/[.:]/.test(v) || inKeyPosition(ts, node)) literals.add(v)
         if (v.endsWith('.') && v.length > 1) prefixes.add(v.slice(0, -1))
         if (isReturnObjectsArg(ts, node)) prefixes.add(v)
       } else if (ts.isTemplateExpression(node)) {

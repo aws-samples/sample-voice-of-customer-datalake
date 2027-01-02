@@ -5,8 +5,8 @@ company domains), ``list`` (an allowed domain OR an exact address) or ``anyone``
 that verifies itself through the emailed sign-in code). ``domains`` / ``emails`` are kept for
 every mode (switching back to ``list`` keeps them) but only a ``list`` board reads them.
 
-The board pool's PreSignUp trigger cannot read the boards (its bundle and its one-item grant on
-the participants table stay as they are), so every board save, archive and delete rewrites ONE
+The board pool's PreSignUp trigger cannot read the boards (its bundle and its grant on the participants
+table's settings partitions stay as they are), so every board save, archive and delete rewrites ONE
 derived row in the PARTICIPANTS table, ``SETTINGS`` / ``board_audience`` (layout and reader:
 ``shared.participants_settings``): the union over the non-archived boards.
 """
@@ -17,8 +17,10 @@ from typing import Any, Final
 
 from shared.engagement_common import normalize_email
 from shared.exceptions import ValidationError
-from shared.participants_settings import BOARD_AUDIENCE_KEY, validated_domains
+from shared.ingest_tables import scoped_calls
+from shared.participants_settings import board_audience_key, validated_domains
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 MODES: Final = ('company', 'list', 'anyone')
 MAX_AUDIENCE_DOMAINS: Final = 50
@@ -102,5 +104,8 @@ def derived_row(boards: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return {'company': company, 'anyone': anyone, 'domains': list(domains), 'emails': list(emails)}
 
 
-def write_derived_row(participants: Any, row: Mapping[str, Any]) -> None:
-    participants.put_item(Item={**BOARD_AUDIENCE_KEY, **row, 'updated_at': now_iso()})
+def write_derived_row(participants: Any, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+    """The sign-up row of the deployment's boards, or of ``workspace``'s (its own ``WS#{ws}#SETTINGS`` /
+    ``board_audience``, 7.511.00, D2), through the participants' layer's view of it, which refuses a key outside it."""
+    scoped_calls(participants, workspace).put_item(
+        Item={**board_audience_key(workspace=workspace), **row, 'updated_at': now_iso()})

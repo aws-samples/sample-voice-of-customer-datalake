@@ -26,6 +26,9 @@ const MethodologyWarningSchema = z.looseObject({
   step: z.string().optional().catch(undefined),
   document_ids: z.array(z.string()).optional().catch(undefined),
   cap: z.number().int().nonnegative().optional().catch(undefined),
+  /** `personas_without_evidence` (8.00.00): the personas read with no customer evidence behind them, and how many. */
+  persona_ids: z.array(z.string()).optional().catch(undefined),
+  count: z.number().int().nonnegative().optional().catch(undefined),
 })
 
 /** A list of which only the valid rows are kept (one bad row never drops the block). */
@@ -60,6 +63,8 @@ const OverviewStepSchema = z.object({
   missing: z.array(z.string()).catch(() => []),
   count: z.number().int().nonnegative().catch(0),
   blocked: z.boolean().optional().catch(undefined),
+  /** Validate's (7.68.00): a decision made on a prototype nobody validated (reported, never refused). */
+  skipped: z.boolean().optional().catch(undefined),
 })
 
 const ProjectMethodologySchema = z.object({

@@ -81,11 +81,9 @@ def _scenario_at_the_floor() -> tuple[list[dict], list[dict]]:
     return ITEMS[:6], _removes(ITEMS[:6] + ITEMS[:6] + ITEMS[6:8])
 
 
-def _scenario_absent_rows_and_pre_deploy_personas() -> tuple[list[dict], list[dict]]:
-    """No archetype rows at all: every decrement finds NO row, so the persona compatibility runs."""
-    pre_deploy = [_item(n, persona_name='Frequent Flyer') for n in range(4)]
-    colliding = [_item(n, persona_name='prospect') for n in range(4, 6)]
-    return [], _removes(pre_deploy + colliding)
+def _scenario_absent_rows() -> tuple[list[dict], list[dict]]:
+    """No counter rows at all: every decrement finds NO row, and is refused record by record."""
+    return [], _removes(ITEMS[:6])
 
 
 def _scenario_runs_broken_by_other_events() -> tuple[list[dict], list[dict]]:
@@ -119,7 +117,7 @@ def _scenario_a_record_that_cannot_be_reversed() -> tuple[list[dict], list[dict]
 SCENARIOS = {
     'every row above the floor': _scenario_above_the_floor,
     'rows below the floor': _scenario_at_the_floor,
-    'absent rows and pre-deploy personas': _scenario_absent_rows_and_pre_deploy_personas,
+    'absent rows': _scenario_absent_rows,
     'runs broken by other events': _scenario_runs_broken_by_other_events,
     'a record that cannot be reversed': _scenario_a_record_that_cannot_be_reversed,
 }
@@ -131,7 +129,8 @@ def _seed(table, inserts: list[dict]) -> None:
     with patch.object(handler, 'aggregates_table', table):
         for item in inserts:
             handler.record_handler(DynamoDBRecord(_raw('INSERT', 0, new=item)))
-    # The legacy persona rows a pre-deploy insert created (`_reverse_a_pre_deploy_persona_row`).
+    # Persona rows only the pre-6.x `persona_name` derivation wrote: no reversal touches them since 8.00.00, on
+    # either path (`scripts/retention/rebuild_aggregates.py` zeroes them).
     for day in DAYS:
         for name in ('Frequent Flyer', 'prospect'):
             table.put_item(Item={'pk': f'METRIC#persona#{name}', 'sk': day, 'count': Decimal(5)})
@@ -209,8 +208,8 @@ def test_a_coalesced_run_leaves_every_aggregate_row_as_one_at_a_time_did(twin_ta
 def test_a_record_whose_write_fails_stops_there_as_it_did_alone(twin_tables):
     """A throttle on one counter fails exactly the records that write it, at that counter.
 
-    One at a time, such a record never reaches its later (sorted) counters, its
-    persona compatibility or its average; the coalesced run must leave those alone too.
+    One at a time, such a record never reaches its later (sorted) counters or its
+    average; the coalesced run must leave those alone too.
     """
     from aggregator import handler
 

@@ -22,8 +22,9 @@ UpdateItem on the ``MCPGTOKEN`` partition only, plus GetItem on ``PROJECT#…`` 
 "My tokens" is a key-condition Query on the caller's creator-scoped pointer rows
 (``CREATOR#{sub}#TOKEN#{id}``, written with the token in one transaction) plus a
 consistent BatchGetItem of the token rows — never a read of other users' rows.
-Until the backfill marker exists (scripts/mcp_tokens/backfill_creator_index.py)
-the old filtered partition read is merged in, so pre-index tokens stay listed.
+Until the index's mark exists, the list completes the index itself (8.00.00, G113:
+shared/mcp_creator_index.py; scripts/mcp_tokens/backfill_creator_index.py stays a
+manual fallback) and keeps the caller's pre-index tokens listed meanwhile.
 """
 
 from __future__ import annotations
@@ -34,13 +35,22 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from boto3.dynamodb.conditions import Attr, Key
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from shared import (
+    mcp_creator_index,
+    mcp_oauth_consent_routes,
+    mcp_oauth_grants,
+    mcp_oauth_routes,
+    mcp_tokens,
+    project_gate,
+    write_audit,
+)
 from shared import mcp_global_tokens as gt
-from shared import mcp_oauth_consent_routes, mcp_oauth_routes, mcp_tokens, project_gate
 from shared.api import api_handler, create_api_resolver
 from shared.batch_get import batch_get_all
+from shared.deployment_freeze import names_a_workspace
 from shared.dynamo_paging import query_all
 from shared.exceptions import (
     AuthorizationError,
@@ -52,11 +62,13 @@ from shared.exceptions import (
 from shared.logging import logger, tracer
 from shared.mcp_oauth_config import token_minting_enabled
 from shared.mcp_oauth_consent_routes import oauth_summary
+from shared.mcp_workspace_pin import acts_as_scope_admin, pinned_context, require_pin
 from shared.project_access import Caller
 from shared.request_body import json_object_body
 from shared.snapstart import api_route_warmer, register_snapshot_hooks
 from shared.tables import configured_table, get_jobs_table, get_projects_table
 from shared.warm_init import warm_at_init
+from shared.workspace import WorkspaceContext
 
 TOKEN_NOT_FOUND = 'Token not found'
 MINTING_DISABLED = 'Minting MCP tokens is turned off on this deployment; sign in with OAuth instead'
@@ -65,10 +77,19 @@ MINTING_DISABLED = 'Minting MCP tokens is turned off on this deployment; sign in
 GLOBAL_ENDPOINT_PATH = '/mcp/global'
 
 app = create_api_resolver()
+# Every accepted signed-in write (a mint, a revoke, a consent, a grant's removal) gets its write audit row, in the
+# request's workspace or the deployment's voc-projects (D4, G139, shared/write_audit.py), beside the token audit; never
+# a token or a secret. The OAuth client's own calls name no signed-in person and are not recorded.
+audit_writes = write_audit.middleware(tables={'/': 'PROJECTS_TABLE'})
+app.use(middlewares=[audit_writes])
 # MCP OAuth sign-in (docs/mcp.md → "OAuth sign-in"): the anonymous facade + discovery, and the
 # Cognito-authenticated consent API and "my sign-ins" under /connect/oauth.
 app.include_router(mcp_oauth_routes.app)
 app.include_router(mcp_oauth_consent_routes.app)
+
+
+#: A mint whose workspace could not be resolved (a DynamoDB fault).
+FAILED_MINT = 'Failed to create the token'
 
 
 def _now() -> datetime:
@@ -113,28 +134,13 @@ def _token_rows(token_ids: list[str]) -> list[dict]:
     return batch_get_all(_projects_table(), keys, failure=ServiceError('Failed to read your MCP tokens'))
 
 
-def _legacy_rows_minted_by(subject: str) -> list[dict]:
-    """The pre-index read: the token rows of the whole partition, filtered by minter.
-
-    Only while the backfill marker is absent (see ``_creator_index_complete``).
-    """
-    return _paged_query(
-        KeyConditionExpression=Key('pk').eq(gt.GLOBAL_TOKEN_PK) & Key('sk').begins_with(gt.token_sk('')),
-        FilterExpression=Attr('created_by').eq(subject),
-    )
-
-
-# Once the marker has been seen it stays (the backfill never removes it), so a warm
-# container stops paying the extra GetItem.
+# Once the marker has been seen it stays (nothing removes it), so a warm container stops paying the extra GetItem.
 _index_state = {'complete': False}
 
 
 def _creator_index_complete() -> bool:
     if not _index_state['complete']:
-        marker = _projects_table().get_item(
-            Key={'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.CREATOR_INDEX_MARKER_SK}, ConsistentRead=True,
-        ).get('Item')
-        _index_state['complete'] = isinstance(marker, dict)
+        _index_state['complete'] = mcp_creator_index.marked(_projects_table())
     return _index_state['complete']
 
 
@@ -143,11 +149,18 @@ def _rows_minted_by(subject: str) -> list[dict]:
 
     The pointer rows say WHICH tokens; the token rows themselves are still checked
     for ``created_by``, so a stray pointer can never surface someone else's token.
+    (8.00.00, G113) Until the index's mark exists, this read completes the index itself
+    (shared/mcp_creator_index.py ``index_pass``, which also keeps the caller's own rows,
+    so a token minted before the index stays listed); once marked, the index alone.
     """
+    # (8.00.00 review) Never an OAuth grant, whose pointer an earlier index pass may have written: grants are listed,
+    # counted and revoked apart (shared/mcp_oauth_grants.py).
     rows = {str(row.get('token_id')): row for row in _token_rows(_indexed_token_ids(subject))
-            if row.get('created_by') == subject}
+            if row.get('created_by') == subject and not mcp_oauth_grants.is_grant(row)}
     if not _creator_index_complete():
-        for row in _legacy_rows_minted_by(subject):
+        found = mcp_creator_index.index_pass(_projects_table(), subject, _now())
+        _index_state['complete'] = found.complete
+        for row in found.rows:
             rows.setdefault(str(row.get('token_id')), row)
     return list(rows.values())
 
@@ -189,9 +202,10 @@ def _token_expiry(body: dict, now: datetime) -> str:
         raise ValidationError(str(exc)) from exc
 
 
-def _token_project(body: dict, caller: Caller) -> str | None:
-    """The optional project pin, which the minter must be able to view (shared with OAuth consent)."""
-    return project_gate.require_viewable_pin(_projects_table(), body.get('project_id'), caller)
+def _token_project(body: dict, caller: Caller, context: WorkspaceContext | None) -> str | None:
+    """The optional project pin, which the minter must be able to view in the workspace the token is minted in (shared
+    with OAuth consent: shared/mcp_workspace_pin.py ``require_pin``)."""
+    return require_pin(_projects_table(), body.get('project_id'), caller, context, public_error=FAILED_MINT)
 
 
 def _require_room_for_another(caller: Caller, now: datetime) -> None:
@@ -228,8 +242,10 @@ def list_tokens():
     return {
         'tokens': tokens,
         'endpoint_path': GLOBAL_ENDPOINT_PATH,
-        # Only an admin's write token is offered run_agent (agent runs are admin-only).
-        'can_mint_agent_runner': caller.is_admin,
+        # Only a deployment admin's write token made outside any workspace is offered agents_run (agent runs are
+        # admin-only; mcp_global_handler.py NOT_OFFERED_TO_A_WORKSPACE_TOKEN keeps it from every token made in one,
+        # whoever mints it, and the mint pins the workspace the request names).
+        'can_mint_agent_runner': caller.is_admin and not names_a_workspace(app.current_event.raw_event),
         'limits': {
             'default_expiry_days': gt.DEFAULT_EXPIRY_DAYS,
             'max_expiry_days': gt.MAX_EXPIRY_DAYS,
@@ -247,12 +263,16 @@ def mint_token():
     caller = _caller()
     if not token_minting_enabled():
         raise AuthorizationError(MINTING_DISABLED)
+    # A token minted inside a workspace acts there, as its minter (shared/mcp_workspace_pin.py); one minted with no
+    # workspace stays the deployment's, as before.
+    context = pinned_context(app.current_event.raw_event, FAILED_MINT)
+    workspace = None if context is None else context.ws
     body = json_object_body(app)
     now = _now()
     name = _token_name(body)
     scope = _token_scope(body)
     expires_at = _token_expiry(body, now)
-    project_id = _token_project(body, caller)
+    project_id = _token_project(body, caller, context)
     _require_room_for_another(caller, now)
 
     minted = mcp_tokens.mint_token()
@@ -266,17 +286,19 @@ def mint_token():
         'scope': scope,
         'created_by': caller.subject,
         # Cognito usernames are immutable, so the MCP Lambda can re-check the
-        # minter's admin membership per run_agent call with one AdminListGroupsForUser.
+        # minter's admin membership per agents_run call with one AdminListGroupsForUser.
         'created_by_username': caller.username,
-        'minted_by_admin': caller.is_admin,
+        'minted_by_admin': acts_as_scope_admin(caller, context),
         'created_at': now.isoformat(),
         'expires_at': expires_at,
     }
     if project_id:
         item['project_id'] = project_id
+    if workspace is not None:
+        item[gt.WORKSPACE_ATTRIBUTE] = workspace
     _put_with_creator_index(item)
     logger.info('Minted global MCP token', extra={'token_id': minted.token_id, 'scope': scope,
-                                                  'pinned': bool(project_id)})
+                                                  'pinned': bool(project_id), 'in_workspace': workspace is not None})
     # The one and only time the raw credential leaves this service.
     return {'token': minted.raw, **gt.token_view(item, now)}
 

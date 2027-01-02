@@ -44,7 +44,7 @@ def world(monkeypatch):
 
 def _ground(world, scope, policy=POLICY_SHARED):
     return build_grounding(query='top support problem', policy=policy, aggregates_table=world.aggregates,
-                           memory_table=world.memory, caller_sub='sub-user', scope=scope)
+                           memory_table=world.memory, caller_sub='sub-user', scope=scope, workspace=None)
 
 
 @pytest.mark.parametrize('policy', [POLICY_SHARED, POLICY_PRIVATE])

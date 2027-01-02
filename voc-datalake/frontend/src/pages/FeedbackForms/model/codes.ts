@@ -5,8 +5,8 @@
  * A code is made from its option's primary-language label when the option is created (UX §4.1): lower case, accents
  * folded (ą→a, ł→l, ß→ss, é→e…), anything else `_`, repeats collapsed, trimmed to 40 characters; a clash gets `_2`,
  * `_3`. `other` and `none` are reserved for the Other and None rows (D3). The server makes the AI's codes the same way.
- * No hidden field is `__proto__`, `constructor` or `prototype` (shared/forms_v2.py `RESERVED_HIDDEN_IDS`):
- * the widget never fills those; nor is a matrix's row or column code (they key its answer).
+ * No hidden field is `__proto__`, `constructor` or `prototype` (7.58.00, shared/forms_v2.py `RESERVED_HIDDEN_IDS`):
+ * the widget never fills those; nor is a matrix's row or column code (7.61.00: they key its answer).
  *
  * @module pages/FeedbackForms/model/codes
  */
@@ -53,7 +53,7 @@ export function foldAccents(text: string): string {
 const joinedWords = (text: string): string => text.split(/[^a-z0-9]/).filter((word) => word !== '').join('_')
 
 /** The slug of `text` (`[a-z0-9_]`, at most `max` characters), '' when nothing is left. */
-export function codeSlug(text: string, max = MAX_CODE): string {
+export function slugOf(text: string, max = MAX_CODE): string {
   return joinedWords(joinedWords(foldAccents(text).toLowerCase()).slice(0, max))
 }
 
@@ -68,14 +68,14 @@ export function uniqueSlug(base: string, taken: ReadonlySet<string>, max = MAX_C
 
 /** A new option code from its label, unique among `taken`. An unlabelled option is `option`, `option_2`… */
 export function codeFromLabel(label: string, taken: ReadonlySet<string>): string {
-  const base = codeSlug(label)
+  const base = slugOf(label)
   return uniqueSlug(base === '' ? 'option' : base, taken)
 }
 
 /** A new id `<prefix><slug>` from `text` (or `fallback`), unique among `taken`. */
 function prefixedId(prefix: string, text: string, fallback: string, taken: ReadonlySet<string>): string {
   const room = MAX_CODE
-  const base = codeSlug(text, room)
+  const base = slugOf(text, room)
   const bare = new Set([...taken].filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length)))
   return `${prefix}${uniqueSlug(base === '' ? fallback : base, bare, room)}`
 }

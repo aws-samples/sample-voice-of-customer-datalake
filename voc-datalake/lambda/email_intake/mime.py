@@ -20,6 +20,7 @@ characters), so only an attachment that will be read is ever decoded. A message 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email import message_from_bytes, policy
@@ -28,6 +29,7 @@ from email.utils import getaddresses, parsedate_to_datetime
 from typing import Final
 
 from shared.image_limits import CONVERSE_IMAGE_FORMATS, MAX_IMAGE_BYTES
+from shared.text_clip import BLANK_RUNS_RE
 
 __all__ = [
     'Attachment',
@@ -78,7 +80,7 @@ MAX_READ_ATTACHMENTS: Final = 5
 #: ``message/rfc822`` levels an email may nest (a forward of a forward of a forward).
 MAX_NESTED_DEPTH: Final = 3
 _RFC822: Final = 'message/rfc822'
-_BLANK_RUNS_RE: Final = re.compile(r'\n{3,}')
+_BLANK_RUNS_RE: Final = BLANK_RUNS_RE
 #: A Date header more than a day in the future is not believed (the queue schema refuses it).
 _MAX_CLOCK_SKEW: Final = timedelta(days=1)
 
@@ -285,12 +287,22 @@ def thread_root_id(message: EmailMessage) -> str | None:
 
 def recipient_aliases(message: EmailMessage, inbox_domain: str) -> list[str]:
     """The local parts of every recipient at ``inbox_domain``, lower-cased, in header order."""
-    domain = inbox_domain.lower()
     values = [str(value) for header in ('To', 'Cc', 'Delivered-To', 'X-Original-To')
               for value in message.get_all(header, [])]
+    return _aliases_at((address for _name, address in getaddresses(values)), inbox_domain)
+
+
+def envelope_aliases(recipients: Sequence[str], inbox_domain: str) -> list[str]:
+    """The local parts of the envelope recipients (SES's ``receipt.recipients``, E3) at ``inbox_domain``, as
+    ``recipient_aliases`` reads a header's."""
+    return _aliases_at(recipients, inbox_domain)
+
+
+def _aliases_at(addresses: Iterable[str], inbox_domain: str) -> list[str]:
+    domain = inbox_domain.lower()
     aliases: list[str] = []
-    for _name, address in getaddresses(values):
-        local, _, at = address.lower().rpartition('@')
+    for address in addresses:
+        local, _, at = address.strip().lower().rpartition('@')
         alias = local.split('+', 1)[0]
         if at == domain and alias and alias not in aliases:
             aliases.append(alias)

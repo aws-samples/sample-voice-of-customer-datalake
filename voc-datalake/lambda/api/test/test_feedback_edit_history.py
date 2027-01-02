@@ -1,7 +1,8 @@
 """A person's category / dimensions edit keeps the review as it was and says who changed it (TENETS.md D1, D4).
 
 ``PUT /feedback/{id}/category`` and ``PUT /feedback/{id}/dimensions`` write the review as it was to
-``silver/{source}/{feedback_id}/`` in the raw bucket before the update (``shared/silver_provenance.py``),
+``silver/{source}/{feedback_id}/`` in the raw bucket before the update (``shared/silver_provenance.py``; 8.00.00:
+an edit whose version cannot be kept is not made),
 and stamp ``updated_by {sub, kind}``, ``updated_at`` and ``change_reason`` (the enrichment provenance stays).
 A client sees the stamp's ``kind`` only. Against moto (DynamoDB + S3).
 """
@@ -15,6 +16,7 @@ from feedback_edit_fixtures import ADMIN_CLAIMS, put_category, seeded_tables
 from moto_helpers import invoke, rest_event
 
 import feedback_edit_handler
+from shared import silver_provenance
 from shared.ai_writing import PLAN_PRINCIPAL_CLAIM
 from shared.test.silver_fixtures import kept_versions
 
@@ -85,6 +87,16 @@ def test_a_plan_step_is_told_apart_from_the_person(tables, lambda_context):
     assert _kept()[0]['actor']['kind'] == 'plan'
 
 
+def test_a_plan_steps_edit_names_the_plan(tables, lambda_context):
+    """D4 (8.00.00): a plan step's edit records the plan beside its approver, on the item and its kept version."""
+    claims = {**ADMIN_CLAIMS, PLAN_PRINCIPAL_CLAIM: 'plan:pl_0123456789ab'}
+    put_category(tables, lambda_context, {'category': 'billing'}, claims=claims)
+
+    expected = {'sub': 'sub-admin', 'kind': 'plan', 'plan_id': 'pl_0123456789ab'}
+    assert tables[0].get_item(Key=KEY)['Item']['updated_by'] == expected
+    assert _kept()[0]['actor'] == expected
+
+
 def _assert_moved_to_billing(tables, lambda_context) -> None:
     """The category edit to `billing` answers 200 and lands on the review."""
     status, _ = put_category(tables, lambda_context, {'category': 'billing'})
@@ -92,16 +104,40 @@ def _assert_moved_to_billing(tables, lambda_context) -> None:
     assert tables[0].get_item(Key=KEY)['Item']['category'] == 'billing'
 
 
+def _assert_refused_and_unchanged(tables, lambda_context) -> None:
+    """The edit answers its 500 and the review is as it was: no change lands without its version (TENETS.md D1)."""
+    status, body = put_category(tables, lambda_context, {'category': 'billing'})
+    assert status == 500
+    assert 'history' in body['error']
+    item = tables[0].get_item(Key=KEY)['Item']
+    assert item['category'] == 'delivery'
+    assert 'updated_by' not in item
+
+
 @pytest.mark.parametrize('failure', [RuntimeError('client could not be built'), ValueError('bad')])
-def test_a_failed_version_write_never_fails_the_edit(tables, lambda_context, failure):
+def test_a_failed_version_write_fails_the_edit_and_changes_nothing(tables, lambda_context, failure):
     with patch('shared.silver_provenance._s3', side_effect=failure):
-        _assert_moved_to_billing(tables, lambda_context)
+        _assert_refused_and_unchanged(tables, lambda_context)
     assert _kept() == []
 
 
-def test_a_refused_s3_put_never_fails_the_edit(tables, lambda_context, monkeypatch):
+def test_a_refused_s3_put_fails_the_edit_and_changes_nothing(tables, lambda_context, monkeypatch):
     monkeypatch.setenv('RAW_DATA_BUCKET', 'no-such-bucket')
-    _assert_moved_to_billing(tables, lambda_context)
+    _assert_refused_and_unchanged(tables, lambda_context)
+
+
+def test_the_version_is_written_before_the_edit(tables, lambda_context):
+    """What the review held when its version was written is the review as it was: the edit had not run yet."""
+    real_put = silver_provenance._s3().put_object
+    seen: list[str] = []
+
+    def put_then_look(**kwargs):
+        seen.append(tables[0].get_item(Key=KEY)['Item']['category'])
+        return real_put(**kwargs)
+
+    with patch.object(silver_provenance._s3(), 'put_object', side_effect=put_then_look):
+        _assert_moved_to_billing(tables, lambda_context)
+    assert seen == ['delivery']
 
 
 def test_a_refused_edit_keeps_no_version(tables, lambda_context):
@@ -116,4 +152,7 @@ def test_a_refused_edit_keeps_no_version(tables, lambda_context):
     with patch.object(feedback, 'update_item', side_effect=concurrent_edit_first):
         status, _ = put_category(tables, lambda_context, {'category': 'billing'})
     assert status == 409
-    assert _kept() == []
+    # Kept first (8.00.00): the copy is the review as it was read, and the review holds the concurrent edit only.
+    (kept,) = _kept()
+    assert kept['item']['category'] == 'delivery'
+    assert tables[0].get_item(Key=KEY)['Item']['category'] == 'returns'

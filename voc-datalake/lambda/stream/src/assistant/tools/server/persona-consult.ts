@@ -11,10 +11,11 @@
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { EventType, type StepFinishedEvent, type StepStartedEvent } from '@ag-ui/core';
 import { answerText } from '../../../bedrock/answer-text.js';
-import { invocationModelId, usesAdaptiveThinking } from '../../../bedrock/model-override.js';
+import { invocationModelId, takesThinkingBudget } from '../../../bedrock/model-override.js';
 import { isSupportedLanguage, type SupportedLanguage } from '../../../context/language.js';
 import { buildSinglePersonaPrompt } from '../../../context/persona-prompt.js';
-import { MENTION_LIMITS } from '../../contract.js';
+import { rethrowWorkspaceTokenCap } from '../../../lib/workspace-token-cap.js';
+import { MENTION_LIMITS, PERSONA_READING_CHARS } from '../../contract.js';
 import { documentLabel } from '../../document-label.js';
 import type { AssistantRunContext } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
@@ -24,18 +25,18 @@ import { renderDocument } from './project-shape.js';
 
 export const MAX_CONSULTED_PERSONAS = MENTION_LIMITS.maxPersonas;
 /** Personas answered concurrently (bounded to stay clear of Bedrock throttling). */
-const PERSONA_CONCURRENCY = 3;
+export const PERSONA_CONCURRENCY = 3;
 const PERSONA_MAX_TOKENS = 1200;
 /** Non-adaptive models get a small explicit thinking budget (Bedrock minimum 1024). */
 const PERSONA_THINKING_BUDGET = 1024;
 const MAX_ANSWER_CHARS = 4000;
 /** Text of the tagged documents in each persona's prompt, all of them together (≤ 3 documents). */
-const REFERENCED_DOCUMENTS_BUDGET = 30_000;
+const REFERENCED_DOCUMENTS_BUDGET = PERSONA_READING_CHARS.documents;
 /** Untagged documents named (title only) in the prompt. */
 const MAX_OTHER_DOCUMENTS = 5;
-const FAILED_ANSWER = '(No answer — this persona could not be consulted right now.)';
+export const FAILED_ANSWER = '(No answer — this persona could not be consulted right now.)';
 /** Appended to the question: a persona reviews, it never writes. */
-const REVIEW_ONLY_NOTE = '\n\n(Answer as yourself with your honest feedback. You only review and comment: do not '
+export const REVIEW_ONLY_NOTE = '\n\n(Answer as yourself with your honest feedback. You only review and comment: do not '
   + 'rewrite or draft documents for the team.)';
 
 export interface PersonaResponse {
@@ -70,21 +71,23 @@ export function briefingFor(tagged: readonly ChatContextDocument[], all: readonl
   };
 }
 
-function personaConverseCommand(modelId: string, systemPrompt: string, question: string): ConverseCommand {
-  const adaptive = usesAdaptiveThinking(modelId);
+/** One persona's non-streaming call: the run's model, no tools, bounded tokens (the focus groups' too). */
+export function personaConverseCommand(modelId: string, systemPrompt: string, question: string): ConverseCommand {
+  const budget = takesThinkingBudget(modelId);
   return new ConverseCommand({
     modelId: invocationModelId(modelId),
     system: [{ text: systemPrompt }],
     messages: [{ role: 'user', content: [{ text: question }] }],
     // Temperature is never sent (adaptive models reject it; it is not needed here).
-    inferenceConfig: { maxTokens: adaptive ? PERSONA_MAX_TOKENS : PERSONA_MAX_TOKENS + PERSONA_THINKING_BUDGET },
-    ...(adaptive
-      ? {}
-      : { additionalModelRequestFields: { thinking: { type: 'enabled', budget_tokens: PERSONA_THINKING_BUDGET } } }),
+    inferenceConfig: { maxTokens: budget ? PERSONA_MAX_TOKENS + PERSONA_THINKING_BUDGET : PERSONA_MAX_TOKENS },
+    ...(budget
+      ? { additionalModelRequestFields: { thinking: { type: 'enabled', budget_tokens: PERSONA_THINKING_BUDGET } } }
+      : {}),
   });
 }
 
-function step(type: EventType.STEP_STARTED | EventType.STEP_FINISHED, name: string): StepStartedEvent | StepFinishedEvent {
+/** The AG-UI step around one persona's answer (`persona:<name>`). */
+export function personaStep(type: EventType.STEP_STARTED | EventType.STEP_FINISHED, name: string): StepStartedEvent | StepFinishedEvent {
   return type === EventType.STEP_STARTED
     ? { type: EventType.STEP_STARTED, stepName: `persona:${name}` }
     : { type: EventType.STEP_FINISHED, stepName: `persona:${name}` };
@@ -100,30 +103,61 @@ export interface Consultation {
   briefing: PersonaBriefing;
 }
 
-async function consultOne(job: Consultation, persona: ChatContextPersona): Promise<PersonaResponse> {
+/**
+ * Runs every item of `batch` at once, each with one signal that the first failure aborts, and waits for every one to
+ * settle before it answers: the results in order, or the first failure (in time) thrown on. So nothing it started
+ * still runs, or emits, once it returns or throws (REVIEW-3 stream-01: a persona's workspace token cap rejected the
+ * batch while its siblings ran on and emitted after the stream had ended).
+ */
+export async function settledBatch<T, R>(batch: readonly T[], run: (item: T, signal: AbortSignal) => Promise<R>): Promise<R[]> {
+  const controller = new AbortController();
+  const failures: unknown[] = [];
+  const settled = await Promise.allSettled(batch.map((item) => run(item, controller.signal).catch((err: unknown) => {
+    failures.push(err);
+    controller.abort();
+    throw err;
+  })));
+  if (failures.length > 0) throw failures[0];
+  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+}
+
+/** A persona's answer: its model call's text, or FAILED_ANSWER; the workspace's token cap, and a call its batch
+ *  aborted, thrown on (the first ends the run, the second is its sibling's). Persona id and error name only logged. */
+async function personaAnswer(job: Consultation, persona: ChatContextPersona, systemPrompt: string,
+  signal: AbortSignal | undefined): Promise<string> {
+  try {
+    const output = await job.deps.converse(personaConverseCommand(job.modelId, systemPrompt, `${job.question}${REVIEW_ONLY_NOTE}`),
+      signal);
+    return clip(answerText(output), MAX_ANSWER_CHARS) || FAILED_ANSWER;
+  } catch (err: unknown) {
+    rethrowWorkspaceTokenCap(err);
+    if (signal?.aborted === true) throw err;
+    console.warn(`consult_personas: persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
+    return FAILED_ANSWER;
+  }
+}
+
+async function consultOne(job: Consultation, persona: ChatContextPersona, signal?: AbortSignal): Promise<PersonaResponse> {
   const { deps, ctx, briefing } = job;
   const name = persona.name ?? 'Persona';
-  ctx.emit(step(EventType.STEP_STARTED, name));
+  ctx.emit(personaStep(EventType.STEP_STARTED, name));
   const systemPrompt = buildSinglePersonaPrompt(
     job.projectName, persona, briefing.referenced, briefing.others, '', [], [], [],
     normalizeLanguage(ctx.props.responseLanguage),
   );
-  const [answer, avatarUrl] = await Promise.all([
-    deps.converse(personaConverseCommand(job.modelId, systemPrompt, `${job.question}${REVIEW_ONLY_NOTE}`))
-      .then((output) => clip(answerText(output), MAX_ANSWER_CHARS) || FAILED_ANSWER)
-      .catch((err: unknown) => {
-        // Persona id and error name only — never the prompt or the question.
-        console.warn(`consult_personas: persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
-        return FAILED_ANSWER;
-      }),
-    deps.resolveAvatar(persona.avatar_url).catch((err: unknown) => {
-      // A card without an avatar still carries the answer; persona id and error name only.
-      console.warn(`consult_personas: avatar for persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
-      return null;
-    }),
-  ]);
-  ctx.emit(step(EventType.STEP_FINISHED, name));
-  return { persona_id: persona.persona_id, name, ...(avatarUrl ? { avatar_url: avatarUrl } : {}), answer };
+  const avatar = deps.resolveAvatar(persona.avatar_url).catch((err: unknown) => {
+    // A card without an avatar still carries the answer; persona id and error name only.
+    console.warn(`consult_personas: avatar for persona ${persona.persona_id} failed (${err instanceof Error ? err.name : 'unknown'})`);
+    return null;
+  });
+  try {
+    const answer = await personaAnswer(job, persona, systemPrompt, signal);
+    const avatarUrl = await avatar;
+    return { persona_id: persona.persona_id, name, ...(avatarUrl ? { avatar_url: avatarUrl } : {}), answer };
+  } finally {
+    // Its step ends whatever happened (a cap or an abort too), before its batch answers.
+    ctx.emit(personaStep(EventType.STEP_FINISHED, name));
+  }
 }
 
 export interface ConsultOptions {
@@ -143,14 +177,14 @@ export async function consultPersonas(
     { length: Math.ceil(personas.length / PERSONA_CONCURRENCY) },
     (_, index) => personas.slice(index * PERSONA_CONCURRENCY, (index + 1) * PERSONA_CONCURRENCY),
   );
-  const answer = async (persona: ChatContextPersona) => {
-    const response = await consultOne(job, persona);
+  const answer = async (persona: ChatContextPersona, signal: AbortSignal) => {
+    const response = await consultOne(job, persona, signal);
     options.onAnswer?.(response);
     return response;
   };
   return batches.reduce<Promise<PersonaResponse[]>>(async (previous, batch) => {
     const done = await previous;
     if (options.signal?.aborted === true) return done;
-    return [...done, ...await Promise.all(batch.map(answer))];
+    return [...done, ...await settledBatch(batch, answer)];
   }, Promise.resolve([]));
 }

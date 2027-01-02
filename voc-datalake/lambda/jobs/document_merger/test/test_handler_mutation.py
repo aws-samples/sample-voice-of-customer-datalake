@@ -182,6 +182,17 @@ class TestEveryRefusalNamesItsCause:
         world.converse.assert_not_called()
 
 
+class TestTheProjectRead:
+    def test_a_source_past_the_first_page_is_merged(self, world):
+        # review 8.00.00 documents-04: one Query stops at 1 MB; a selected document on the next page was dropped.
+        last_key = {'pk': f'PROJECT#{PROJECT_ID}', 'sk': 'DOC#1'}
+        world.projects.query.return_value = None
+        world.projects.query.side_effect = [{'Items': [DOC_A], 'LastEvaluatedKey': last_key}, {'Items': [DOC_B]}]
+        _run()
+        assert world.converse.called
+        assert world.projects.query.call_args_list[1].kwargs['ExclusiveStartKey'] == last_key
+
+
 class TestTheModelRequest:
     def test_defaults_make_a_custom_document_with_no_instructions(self, world):
         result = _run()
@@ -216,20 +227,34 @@ class TestTheModelRequest:
             'step_name': 'document_merge',
         }
 
-    def test_a_document_block_falls_back_and_caps_its_content(self, world):
+    def test_a_document_block_falls_back_and_keeps_its_whole_content(self, world):
+        # (8.00.00) no 8,000-character cut: the documents a merge is written from come whole within the budget
         world.projects.query.return_value = {'Items': [
             {'sk': 'PRFAQ#doc_a', 'document_id': 'doc_a', 'document_type': 'prfaq',
-             'title': 'Alpha', 'content': 'a' * 8000 + 'b'},
+             'title': 'Alpha', 'content': 'a' * 23_000 + 'b'},
             {'sk': 'DOC#doc_b', 'document_id': 'doc_b'},
         ]}
         _run()
 
         assert (
             '## SOURCE DOCUMENTS TO MERGE\n\n'
-            f'### Document 1: Alpha (PRFAQ)\n\n{"a" * 8000}\n\n---\n\n'
+            f'### Document 1: Alpha (PRFAQ)\n\n{"a" * 23_000}b\n\n---\n\n'
             '### Document 2: Untitled (UNKNOWN)\n\n\n\n---\n\n'
         ) in _prompt(world)
-        assert 'b\n' not in _prompt(world)
+        assert 'clipped for this prompt' not in _prompt(world)
+
+    def test_documents_past_the_budget_share_it_and_say_so(self, world, pinned_prompt_window):
+        pinned_prompt_window.return_value = 64_000  # a custom model: 64,000 characters, 40,000 for the other parts
+        world.projects.query.return_value = {'Items': [
+            {'sk': 'PRFAQ#doc_a', 'document_id': 'doc_a', 'document_type': 'prfaq', 'title': 'A', 'content': 'a' * 50_000},
+            {'sk': 'PRD#doc_b', 'document_id': 'doc_b', 'document_type': 'prd', 'title': 'B', 'content': 'b' * 50_000},
+        ]}
+        _run()
+
+        prompt = _prompt(world)
+        assert '(The Document 1 above is clipped for this prompt: its first ' in prompt
+        assert '(The Document 2 above is clipped for this prompt: its first ' in prompt
+        assert prompt.count('a') + prompt.count('b') < 64_000 - handler.MERGE_OTHER_PARTS_CHARS
 
     def test_only_selected_rows_under_a_source_prefix_are_merged(self, world):
         world.projects.query.return_value = {'Items': [
@@ -278,7 +303,7 @@ class TestFeedback:
     def test_the_query_defaults(self, world):
         _run(use_feedback=True)
         world.query_feedback.assert_called_once_with(
-            world.feedback, days=30, sources=None, categories=None, limit=100, category_scope=None,
+            world.feedback, days=30, sources=None, categories=None, limit=100, category_scope=None, workspace=None,
         )
         assert _derivation(world)['feedback_count'] == 0
         assert f'{TWO_DOCS_BLOCK}\n\nCreate a new' in _prompt(world)
@@ -288,7 +313,7 @@ class TestFeedback:
              category_scope={'all': False, 'categories': ['billing']})
         world.query_feedback.assert_called_once_with(
             world.feedback, days=7, sources=['app'], categories=['billing'], limit=100,
-            category_scope=CategoryScope(all=False, categories=frozenset({'billing'})),
+            category_scope=CategoryScope(all=False, categories=frozenset({'billing'})), workspace=None,
         )
 
     def test_the_section_caps_reviews_and_text(self, world):
@@ -339,7 +364,7 @@ class TestTheSave:
             'title': 'T',
         }
         world.put_and_increment.assert_called_once_with(
-            world.projects, PROJECT_ID, expected_item, 'document_count',
+            world.projects, PROJECT_ID, expected_item, 'document_count', workspace=None,
         )
         world.persist.assert_not_called()
         world.lookup.assert_not_called()
@@ -348,7 +373,7 @@ class TestTheSave:
     def test_a_versioned_document_goes_through_the_allocator(self, world, output_type):
         result = _run(output_type=output_type, title='T')
 
-        world.lookup.assert_called_once_with(world.projects, PROJECT_ID, output_type, JOB_ID)
+        world.lookup.assert_called_once_with(world.projects, PROJECT_ID, output_type, JOB_ID, workspace=None)
         (table, project_id, document_type, title, allocation, fields), _ = world.persist.call_args
         assert (table, project_id, document_type, title, allocation) == (
             world.projects, PROJECT_ID, output_type, 'T', JOB_ID,

@@ -8,11 +8,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from jobs.test.project_tables_fixtures import project_and_feedback_tables
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
+
 
 # Use a recent date so items stay within the handler's rolling lookback window
 # (avoids date-drift failures from hardcoded fixtures aging out).
-
-
 def _recent_date() -> str:
     """Yesterday in UTC, read when the test runs (a run may cross 00:00 UTC)."""
     return (datetime.now(UTC) - timedelta(days=1)).strftime('%Y-%m-%d')
@@ -157,7 +159,8 @@ class TestDocumentGeneratorDocumentsGathering:
         """When all data sources are disabled, empty strings are passed to step builders."""
         mock_dynamodb['table'].query.return_value = {'Items': []}
 
-        prd_generation_event['doc_config']['data_sources'] = {}
+        # Feedback is ON when absent (M1): off here, as the test's name says.
+        prd_generation_event['doc_config']['data_sources'] = {'feedback': False}
 
         call_kwargs = _generate_prd(prd_generation_event, lambda_context, mock_prompt_steps)
         assert call_kwargs['feedback_context'] == ''

@@ -3,25 +3,32 @@
  * members with add / remove and the AI-assistant draft, the people table and person modal with
  * erasure, the asks list and its recipients.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
+import { ACME } from '@test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { asRecord } from '../../api/wireRecord'
 import { TestRouter } from '@test/TestRouter'
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { ANA, LIST_STAFF, participantRoutes } from './participants-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 const openAssistant = vi.fn()
 vi.mock('../../assistant/store/openAssistant', () => ({ openAssistant: (...args: unknown[]) => { openAssistant(...args) } }))
 
 const { default: Participants } = await import('./Participants')
 
+/** `GET /me/workspaces/current` in ACME, the caller its admin (not a platform admin). */
+const ACME_CURRENT = { workspace: { ...ACME, platform_admin: false, trial: null, playbook: null } }
+
 function SearchProbe() {
-  return <output data-testid="search">{useLocation().search}</output>
+  const { pathname, search } = useLocation()
+  return <output data-testid="search">{`${pathname}${search}`}</output>
 }
 
 function renderPage(entry = '/participants') {
@@ -59,7 +66,7 @@ function callsAfter(marker: string): string[] {
 async function openErasableAna() {
   const user = userEvent.setup()
   routeFetchApi(participantRoutes({ [ERASE_ANA]: () => ({ success: true }) }), { ignoreQuery: true })
-  renderPage('/participants?tab=people')
+  renderPage('/participants/people')
   await user.click(await screen.findByRole('button', { name: ANA.email }))
   return { user, dialog: await screen.findByRole('dialog') }
 }
@@ -80,17 +87,17 @@ beforeEach(() => {
 })
 
 describe('Participants page', () => {
-  it('opens on Lists and deep-links the other tabs', async () => {
+  it('opens on Lists, and each tab is a path', async () => {
     const user = userEvent.setup()
     renderPage()
     expect(screen.getByRole('tab', { name: /lists/i })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('Example Air employees')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: /people/i }))
-    expect(screen.getByTestId('search')).toHaveTextContent('?tab=people')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/participants\/people$/)
   })
 
-  it('shows the asks tab straight from ?tab=asks', async () => {
-    renderPage('/participants?tab=asks')
+  it('shows the asks tab straight from /participants/asks', async () => {
+    renderPage('/participants/asks')
     expect(await screen.findByText('Tell us about the booking flow')).toBeInTheDocument()
     expect(screen.getByText(/1 sent · 1 failed · 1 skipped · 1 responded, of 3/)).toBeInTheDocument()
   })
@@ -104,19 +111,61 @@ describe('Participants page', () => {
     expect(scope.getByText('2 members')).toBeInTheDocument()
   })
 
-  it('offers delete to admins only', async () => {
+  it('shows a non-admin why, and reads no participant (the privacy fix, 12-02)', async () => {
     adminFlag.isAdmin = false
     renderPage()
-    await screen.findByText('Example Air employees')
-    expect(screen.queryByRole('button', { name: /delete example air employees/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /edit example air employees/i })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/only an administrator can see people, lists and asks/i)
+    expect(screen.queryByText('Example Air employees')).not.toBeInTheDocument()
+    expect(bodiesOf('GET', '/participants/lists')).toHaveLength(0)
+  })
+
+  it('offers a non-admin no tab and no composer', async () => {
+    adminFlag.isAdmin = false
+    renderPage()
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /new ask/i })).not.toBeInTheDocument()
+  })
+
+  /** The page rendered and the list card's ⋯ menu opened: it offers Edit and Delete. */
+  async function expectTheListsMenuOffersEditAndDelete() {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'More actions for Example Air employees' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Delete'])
+    return user
+  }
+
+  it('offers a workspace\'s admin outside the deployment\'s admins the list\'s Delete, as the API lets them (frontend-22)', async () => {
+    adminFlag.isAdmin = false
+    setCurrentWorkspace(ACME)
+    onTestFinished(() => { setCurrentWorkspace(null) })
+    routeFetchApi(participantRoutes({
+      'GET /me/workspaces/current': () => ACME_CURRENT,
+    }), { ignoreQuery: true })
+    await expectTheListsMenuOffersEditAndDelete()
+  })
+
+  it('shows a workspace\'s admin no admins-only alert while their role is still being read (frontend-22)', async () => {
+    adminFlag.isAdmin = false
+    setCurrentWorkspace(ACME)
+    onTestFinished(() => { setCurrentWorkspace(null) })
+    const gate: { open: (answer: unknown) => void } = { open: () => {} }
+    const role = new Promise<unknown>((resolve) => { gate.open = resolve })
+    routeFetchApi(participantRoutes({ 'GET /me/workspaces/current': () => role }), { ignoreQuery: true })
+    renderPage()
+    expect(await screen.findByText('Loading page…')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    gate.open(ACME_CURRENT)
+    expect(await screen.findByText('Example Air employees')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('deletes a list after the confirmation that says its people stay', async () => {
-    const user = userEvent.setup()
     routeFetchApi(participantRoutes({ 'DELETE /participants/lists/lst_staff': () => ({ success: true }) }), { ignoreQuery: true })
-    renderPage()
-    await user.click(await screen.findByRole('button', { name: /delete example air employees/i }))
+    // Edit and Delete are in the card's ⋯ menu, beside Open (two buttons a row, design system rule 10).
+    const user = await expectTheListsMenuOffersEditAndDelete()
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     expect(screen.getByText(/the people on it are kept/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^delete$/i }))
     await waitFor(() => expect(bodiesOf('DELETE', '/participants/lists/lst_staff')).toHaveLength(1))
@@ -168,7 +217,7 @@ describe('Participants page', () => {
 
   it('lists people with their lists and status, and searches on the server', async () => {
     const user = userEvent.setup()
-    renderPage('/participants?tab=people')
+    renderPage('/participants/people')
     const row = (await screen.findByRole('button', { name: ANA.email })).closest('tr')
     expect(within(row ?? document.body).getByText('Example Air employees')).toBeInTheDocument()
     expect(screen.getByText('Unsubscribed')).toBeInTheDocument()
@@ -205,18 +254,16 @@ describe('Participants page', () => {
     expect(callsAfter(ERASE_ANA)).not.toContain('GET /participants/people/per_ana')
   })
 
-  it('hides erasure from non-admins', async () => {
+  it('shows a non-admin on a deep link to people why, and no person', async () => {
     adminFlag.isAdmin = false
-    const user = userEvent.setup()
-    renderPage('/participants?tab=people')
-    await user.click(await screen.findByRole('button', { name: ANA.email }))
-    await screen.findByText('Tell us about the booking flow')
-    expect(screen.queryByRole('button', { name: /delete person/i })).not.toBeInTheDocument()
+    renderPage('/participants/people')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/only an administrator/i)
+    expect(screen.queryByRole('button', { name: ANA.email })).not.toBeInTheDocument()
   })
 
   it('shows an ask with each recipient status, an erased person included', async () => {
     const user = userEvent.setup()
-    renderPage('/participants?tab=asks')
+    renderPage('/participants/asks')
     await user.click(await screen.findByRole('button', { name: 'Tell us about the booking flow' }))
     const dialog = await screen.findByRole('dialog')
     await within(dialog).findByText('Skipped (unsubscribed)')

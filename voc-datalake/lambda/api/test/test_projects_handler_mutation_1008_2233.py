@@ -32,6 +32,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from ballots_fixtures import conditional_check_failed
+from board_scope import deployment_board
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from test_projects_prioritization_ballots import AXES, _save_as
@@ -171,11 +172,15 @@ class TestThePartitionRead:
         assert raised.value.message == 'Aggregates table not configured'
 
     def test_the_query_names_the_partition_key(self):
+        """The board's partition, then (8.00.00, G164) its ballots' own."""
         table = MagicMock()
-        table.query.side_effect = [{'Items': [{'sk': 'ROW#row-1'}]}]
+        table.query.side_effect = [{'Items': [{'sk': 'ROW#row-1'}]}, {'Items': []}]
         with patch('projects_handler.get_aggregates_table', return_value=table):
             assert _read_prioritization_partition() == [{'sk': 'ROW#row-1'}]
-        table.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq('PRIORITIZATION'))
+        assert [call.kwargs for call in table.query.call_args_list] == [
+            {'KeyConditionExpression': Key('pk').eq('PRIORITIZATION')},
+            {'KeyConditionExpression': Key('pk').eq('PRIORITIZATION_BALLOTS')},
+        ]
 
     def test_a_partition_past_the_page_budget_is_refused_and_logged(self):
         table = MagicMock()
@@ -361,3 +366,7 @@ class TestTheRowPayload:
 
     def test_the_stored_instant_is_published(self):
         assert _row_payload({'created_at': '2026-01-01'})['created_at'] == '2026-01-01'
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

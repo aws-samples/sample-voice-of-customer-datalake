@@ -54,7 +54,7 @@ class TestDocumentHistory:
         table = MagicMock()
         document = {'document_id': 'doc1', 'revision': 1}
         with pytest.raises(NotFoundError):
-            document_history._restore_unmanaged(table, 'p1', document, 'r1' + NL, now='t')
+            document_history._restore_unmanaged(table, 'p1', document, 'r1' + NL, now='t', workspace=None)
         table.get_item.assert_not_called()
 
 
@@ -72,7 +72,7 @@ class TestCompanyContext:
 
     def test_a_reference_id_with_a_trailing_newline_reads_nothing(self):
         table = MagicMock()
-        assert company_context.get_reference(table, REF_ID + NL) is None
+        assert company_context.get_reference(table, REF_ID + NL, workspace=None) is None
         table.get_item.assert_not_called()
 
 
@@ -129,6 +129,7 @@ class TestPrototypePinDocumentIds:
     def test_a_document_id_with_a_trailing_newline_is_refused_before_any_read(self):
         with patch.object(projects_handler, '_project_access_for'), \
              patch.object(projects_handler, '_request_caller'), \
+             patch.object(projects_handler, '_request_scope'), \
              patch.object(projects_handler, 'get_projects_table') as get_table, \
              pytest.raises(ValidationError, match='Invalid document id'):
             projects_handler._pin_form_for('p1', 'doc1' + NL)

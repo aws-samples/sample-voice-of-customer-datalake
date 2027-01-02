@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { claudeRoleGrants, e2eProfileModels, IamPolicyResourceSchema, missingModelGrants } from './test-support/bedrock-grants';
+import { resolvedPolicySize } from './test-support/policy-size';
 import { cleanupAssemblyDirs, synthApp, SYNTH_TIMEOUT_MS } from './test-support/synth-app';
 import { LambdaEnvironmentSchema } from './test-support/template-resources';
 
@@ -33,7 +34,12 @@ const resourcesOf = (stack: string) => Object.entries(TemplateSchema.parse(eu.te
 
 /** Role logical ids (per stack) whose inline or managed policy may invoke a Bedrock model. */
 function bedrockRoles(stack: string): Set<string> {
-  return new Set(resourcesOf(stack).flatMap(([, resource]) => {
+  return bedrockRolesOf(eu.template(stack));
+}
+
+/** {@link bedrockRoles} of one synthesized template. */
+function bedrockRolesOf(template: unknown): Set<string> {
+  return new Set(Object.values(TemplateSchema.parse(template).Resources).flatMap((resource) => {
     const policy = IamPolicyResourceSchema.safeParse(resource);
     if (!policy.success) return [];
     const invokes = policy.data.Properties.PolicyDocument.Statement
@@ -101,4 +107,57 @@ describe('inferenceScope validation', () => {
   it('rejects eu in a region with no eu. inference profiles (every Claude call would fail)', () => {
     expect(() => synthApp({ inferenceScope: 'eu' })).toThrow(/needs the app deployed to an EU source Region/);
   }, SYNTH_TIMEOUT_MS);
+});
+
+/** An EU deployment with the engineering agents: every Bedrock grant names an allowlisted model by its exact ARNs. */
+describe('inferenceScope=eu with the engineering agents', () => {
+  const custom = synthApp({ inferenceScope: 'eu', engineeringAgents: true }, EU_REGION);
+  const customText = custom.stackNames.map((stack) => JSON.stringify(custom.template(stack))).join('\n');
+  const customResources = (stack: string) => Object.entries(TemplateSchema.parse(custom.template(stack)).Resources);
+  const ManagedPolicySchema = z.object({
+    Type: z.literal('AWS::IAM::ManagedPolicy'),
+    Properties: z.object({ Roles: z.array(z.object({ Ref: z.string() })).optional(), PolicyDocument: z.unknown() }),
+  });
+  /** `<stack>/<role>` of every role attaching a policy whose logical id starts with `prefix`, with those policies. */
+  const rolesAttaching = (prefix: string) => new Map<string, string>(custom.stackNames.flatMap((stack) => customResources(stack)
+    .flatMap(([id, resource]) => {
+      const policy = ManagedPolicySchema.safeParse(resource);
+      return policy.success && id.startsWith(prefix)
+        ? (policy.data.Properties.Roles ?? []).map((role) => [`${stack}/${role.Ref}`, JSON.stringify(policy.data.Properties.PolicyDocument)] as const)
+        : [];
+    })));
+
+  it('grants no imported model, custom model or Claude-only twin policy', () => {
+    expect(customText).not.toMatch(/imported-model|custom-model|application-inference-profile|"Sid":"Custom/);
+    expect(rolesAttaching('ClaudeOnly').size).toBe(0);
+  });
+
+  it('grants no wildcard model, no global. profile and no provisioned throughput anywhere', () => {
+    expect(customText).not.toContain('foundation-model/*');
+    expect(customText).not.toMatch(/inference-profile\/global\.|arn:aws:bedrock:\*|bedrock:::foundation-model/);
+    expect(customText).not.toMatch(/ProvisionedModelThroughput|provisioned-model/);
+  });
+
+  it('grants the agents\' own model (Fable 5.2, no eu. profile) to nobody (7.607.00)', () => {
+    expect(rolesAttaching('ClaudeAgentModels').size).toBe(0);
+    expect(customText).not.toContain('claude-fable');
+  });
+
+  it('leaves the avatar image model\'s grant as the default scope\'s', () => {
+    const imageStatements = (text: string) => text.match(/\{[^{}]*foundation-model\/stability\.[^{}]*\}/g) ?? [];
+    expect(imageStatements(customText)).toStrictEqual(imageStatements(allTemplatesText));
+  });
+
+  it('keeps each of voc-retention\'s managed policies under 6,144 characters with its eu. Silver pass grant (M3b)', () => {
+    // The Silver pass's Haiku line in every eu. destination Region sits in the listings policy (retention-silver-pii.ts).
+    const managedQuota = 6144;
+    const sizes = customResources('VocProcessingStack').flatMap(([id, resource]) => {
+      const policy = ManagedPolicySchema.safeParse(resource);
+      return policy.success && id.startsWith('RetentionWorker')
+        ? [[id, resolvedPolicySize(policy.data.Properties.PolicyDocument)] as const] : [];
+    });
+    expect(sizes.map(([id]) => id).filter((id) => id.startsWith('RetentionWorkerRetentionListingsPolicy'))).toHaveLength(1);
+    expect(sizes.filter(([, size]) => size >= managedQuota)).toStrictEqual([]);
+  });
+
 });

@@ -10,38 +10,21 @@
  * test send the edge changes React Flow would send on a click / Delete.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { act, render } from '@testing-library/react'
+import { act } from '@testing-library/react'
+import { renderWithQueryClient as render } from '@test/query-client'
 import { applyEdgeSelection, NO_EDGES } from './edgeSelection'
+import { drawnPosition } from './nodes/nodeKinds'
 import { WORKFLOW_SCHEMA_VERSION } from '@stream/assistant/tools/agent-limits'
 import { EdgeChangeset, NodeChangeset } from '@xyflow/react'
-import type { Edge, EdgeChange, Node, OnSelectionChangeParams } from '@xyflow/react'
+import { probedFlowProps as lastProps } from '@test/reactFlowProbe'
+import type { Edge, EdgeChange } from '@xyflow/react'
 import type { CanvasSelection } from './selection'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
 
-interface ProbeProps {
-  nodes: Node[]
-  edges: Edge[]
-  onNodesChange: (changes: NodeChangeset) => void
-  onEdgesChange: (changes: EdgeChangeset) => void
-  onSelectionChange: (params: OnSelectionChangeParams) => void
-}
-const probe: { last: ProbeProps | null } = { last: null }
-
-vi.mock('@xyflow/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@xyflow/react')>()
-  function ReactFlowProbe(props: ProbeProps) {
-    probe.last = props
-    return null
-  }
-  return { ...actual, ReactFlow: ReactFlowProbe }
-})
+vi.mock('@xyflow/react', async (importOriginal) =>
+  (await import('@test/reactFlowProbe')).reactFlowProbeModule(importOriginal))
 
 const { WorkflowCanvas } = await import('./WorkflowCanvas')
-
-function lastProps(): ProbeProps {
-  if (probe.last === null) throw new Error('ReactFlow was not rendered')
-  return probe.last
-}
 
 /** Report a (de)selection of arrow `id` from React Flow, as a click on it does. */
 function selectArrow(id: string, selected: boolean) {
@@ -121,15 +104,17 @@ describe('WorkflowCanvas — arrow selection', () => {
 })
 
 describe('WorkflowCanvas — node changesets', () => {
-  it('applies a select to its own nodes and a drag END to the definition', () => {
+  it('applies a select to its own nodes and a drag END to the definition, stored by its column\'s corner', () => {
     const onChange = vi.fn<(definition: WorkflowDefinition) => void>()
     render(<WorkflowCanvas definition={DEFINITION} onChange={onChange} />)
     act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'select', id: 'end', selected: true }])))
     expect(lastProps().nodes.find((n) => n.id === 'end')?.selected).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
-    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'position', id: 'end', position: { x: 40, y: 260 }, dragging: true }])))
+    // Where React Flow draws the step once it is stored at (40, 260): its column offset added.
+    const letGo = drawnPosition({ type: 'end', data: { title: 'Done' }, position: { x: 40, y: 260 } })
+    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'position', id: 'end', position: letGo, dragging: true }])))
     expect(onChange).not.toHaveBeenCalled()
-    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'position', id: 'end', position: { x: 40, y: 260 }, dragging: false }])))
+    act(() => lastProps().onNodesChange(new NodeChangeset([{ type: 'position', id: 'end', position: letGo, dragging: false }])))
     const moved = onChange.mock.lastCall?.[0].nodes.find((n) => n.id === 'end')
     expect(moved?.position).toStrictEqual({ x: 40, y: 260 })
   })

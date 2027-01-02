@@ -23,7 +23,7 @@ def _filters_read_by(function_name: str, body: dict) -> dict:
             patch('projects.get_project', return_value=project), \
             patch('projects.get_feedback_context', side_effect=_StopAfterRead) as fetch, \
             pytest.raises(_StopAfterRead):
-        getattr(projects, function_name)('p1', body, category_scope=None)
+        getattr(projects, function_name)('p1', body, category_scope=None, workspace=None)
     return fetch.call_args.args[0]
 
 

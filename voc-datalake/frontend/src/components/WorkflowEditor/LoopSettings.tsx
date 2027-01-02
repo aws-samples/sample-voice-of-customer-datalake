@@ -17,11 +17,12 @@ import { Plus, Repeat } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { workflowIssueText } from './workflowIssueText'
 import { WORKFLOW_LOOP_UNTIL } from '@stream/assistant/tools/agent-limits'
-import { API_WORKFLOW_LIMITS } from '../../api/workflowsApi'
+import { API_WORKFLOW_LIMITS, isEngineeringFlow } from '../../api/workflowsApi'
 import { addToLoop, loopIndexOf, removeFromLoop, removeLoop, updateLoop } from './model'
 import { clampRounds, loopIssues } from './loopFields'
 import { LabeledField } from '../LabeledField/LabeledField'
 import { EnumSelectField } from '../LabeledField/EnumSelectField'
+import { TruncatedText } from '../Tooltip/TruncatedText'
 import type { WorkflowDefinition, WorkflowLoop, WorkflowNode } from '../../api/workflowsApi'
 
 interface LoopProps {
@@ -59,7 +60,7 @@ function LoopMembers({ definition, index, loop, readOnly, onChange, onIndexChang
               <label className="flex items-center gap-2 text-[13px] text-text">
                 <input type="checkbox" className="accent-accent" checked={member} disabled={readOnly || lastMember}
                   onChange={() => toggle(node.id, member)} />
-                <span className="truncate" title={node.data.title}>{node.data.title}</span>
+                <TruncatedText className="truncate" text={node.data.title} />
               </label>
             </li>
           )
@@ -133,7 +134,8 @@ export function StepLoop({ definition, node, readOnly, onChange, issues }: Reado
       </div>
     )
   }
-  if (readOnly) return null
+  // An engineering flow repeats through its board: a step joins no loop (one already in one, imported, can leave).
+  if (readOnly || isEngineeringFlow(definition)) return null
   const join = () => onChange(addToLoop(definition, node.id, choice === NEW_LOOP ? 'new' : Number(choice)))
   return (
     <div className="space-y-2 border-t border-border pt-3">

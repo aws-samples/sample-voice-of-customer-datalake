@@ -10,7 +10,9 @@ import { selectToolset } from '../registry.js';
 import { fakeContext, fakeDeps, type FakeDeps } from '../test-fixtures.js';
 import { ServiceError } from '../../../lib/errors.js';
 import type { ClientToolDefinition } from '../../types.js';
-import { SCRAPER_LIMITS, publicUrlProblem } from './scraper-schemas.js';
+import {
+  RADAR_BRAND_KEY_PATTERN, SCRAPER_LIMITS, SORT_ORDERS_BY_KIND, createAppConnectorArgsSchema, publicUrlProblem,
+} from './scraper-schemas.js';
 
 const admin = fakeContext('scrapers', {}, { isAdmin: true });
 const user = fakeContext('scrapers');
@@ -49,6 +51,9 @@ describe('create_scraper argument bounds', () => {
     ['a negative frequency', { ...BASE, frequency_minutes: -1 }, false],
     ['a fractional frequency', { ...BASE, frequency_minutes: 1.5 }, false],
     ['"enabled" as a string', { ...BASE, enabled: 'true' }, false],
+    ["an admin's robots.txt opt-out", { ...BASE, ignore_robots_txt: true }, true],
+    ['robots.txt honoured explicitly', { ...BASE, ignore_robots_txt: false }, true],
+    ['"ignore_robots_txt" as a string', { ...BASE, ignore_robots_txt: 'true' }, false],
     ['pagination 50 pages from 10000', { ...BASE, pagination: { enabled: true, param: 'page', max_pages: 50, start: 10_000 } }, true],
     ['pagination 51 pages', { ...BASE, pagination: { enabled: true, max_pages: 51 } }, false],
     ['pagination start 10001', { ...BASE, pagination: { enabled: true, start: 10_001 } }, false],
@@ -134,6 +139,22 @@ describe('create_app_connector argument bounds', () => {
   });
 });
 
+describe('the sort orders and Radar brand keys the SPA cards read too', () => {
+  const app = { app_name: 'Acme', frequency_minutes: 0 };
+  it('a store takes only its own sort orders; a review page none', () => {
+    expect(SORT_ORDERS_BY_KIND).toStrictEqual({
+      app_store: ['most_recent'], google_play: ['newest', 'rating'], review_page: [],
+    });
+    expect(createAppConnectorArgsSchema.safeParse({ ...app, source: 'app_reviews_ios', app_id: '1', sort_by: 'newest' }).success).toBe(false);
+    expect(createAppConnectorArgsSchema.safeParse({ ...app, source: 'app_reviews_android', package_name: 'com.example.app', sort_by: 'rating' }).success).toBe(true);
+  });
+
+  it('a Radar brand key is an ASCII slug', () => {
+    expect(['acme-air', 'a_b', 'x1'].map((key) => RADAR_BRAND_KEY_PATTERN.test(key))).toStrictEqual([true, true, true]);
+    expect(['Acme', '-x', '', 'a'.repeat(65)].map((key) => RADAR_BRAND_KEY_PATTERN.test(key))).toStrictEqual([false, false, false, false]);
+  });
+});
+
 describe('admin gating', () => {
   it.each(['create_scraper', 'update_scraper', 'create_app_connector'])('%s is admin-only and refused for a non-admin', (name) => {
     expect(ADMIN_ONLY_CLIENT_TOOLS).toContain(name);
@@ -150,7 +171,10 @@ describe('admin gating', () => {
 
   it('keeps analyze_scraper_url out of a non-admin toolset even when the thread tail names it', () => {
     const toolset = selectToolset(buildCatalogue(fakeDeps()), { page: user.page, isAdmin: false, webSearch: false, alsoInclude: ['analyze_scraper_url'] });
-    expect(ADMIN_ONLY_SERVER_TOOLS).toStrictEqual(['analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run']);
+    expect(ADMIN_ONLY_SERVER_TOOLS).toStrictEqual([
+      'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run', 'list_import_runs',
+      'list_source_runs',
+    ]);
     expect(toolset.byName.has('analyze_scraper_url')).toBe(false);
   });
 });
@@ -178,5 +202,30 @@ describe('prechecks against GET /scrapers (before any card)', () => {
     const deps = fakeDeps(stored);
     await toolOf('create_scraper', {}, deps).precheck?.(BASE, admin);
     expect(deps.calls).toStrictEqual([{ call: { fn: 'scrapers', method: 'GET', path: '/scrapers', resource: '/scrapers' }, sub: 'user-sub' }]);
+  });
+});
+
+describe('categories first (guidance only, never a refusal)', () => {
+  const NOTE = 'Before proposing it, read list_categories: with none configured, set categories up with the user first '
+    + '(Categories first).';
+  const descriptionOf = (name: string) => toolOf(name).spec.toolSpec?.description ?? '';
+
+  it.each(['create_scraper', 'create_app_connector'])('%s tells the model to read list_categories before it proposes', (name) => {
+    expect(descriptionOf(name)).toContain(NOTE);
+    // plan_catalogue shows only the first sentence: the rule for plans lives in the core guidance.
+    expect(descriptionOf(name).split('. ')[0]).not.toContain('list_categories');
+  });
+
+  it('update_scraper (an existing source) carries no categories rule', () => {
+    expect(descriptionOf('update_scraper')).not.toContain('list_categories');
+  });
+
+  it.each([
+    ['create_scraper', BASE, { 'GET /scrapers': { scrapers: [] } }],
+    ['create_app_connector', WEB, {}],
+  ])('%s is not refused, and reads no categories, when none are configured', async (name, args, routes) => {
+    const deps = fakeDeps({ ...routes, 'GET /settings/categories': { categories: [], updated_at: null } });
+    expect(await toolOf(name, {}, deps).precheck?.(args, admin)).toBeUndefined();
+    expect(deps.calls.map(({ call }) => call.path)).not.toContain('/settings/categories');
   });
 });

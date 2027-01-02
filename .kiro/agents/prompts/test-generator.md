@@ -54,9 +54,9 @@ Do NOT write tests for:
 - Name tests: `test_[outcome]_when_[condition]`
 
 ### For TypeScript/React frontend code:
-- Use `*.test.ts` for unit tests (node environment)
-- Use `*.component.test.tsx` for component tests (jsdom environment)
-- Place tests next to the source file
+- Name specs `*.test.ts` or `*.test.tsx` and place them next to the source file; every frontend spec runs in the
+  same jsdom environment (`voc-datalake/frontend/vitest.config.ts`). A `*.component.test.tsx` file only holds a
+  component's larger rendering suites split out of its `*.test.tsx`.
 - Mock API calls and stores BEFORE importing the component
 - Use React Testing Library semantic queries (getByRole, getByText)
 - Name tests: `[outcome] when [condition]`
@@ -75,8 +75,8 @@ After writing tests, run them to make sure they pass:
 
 Your shell runs only these test runners (plus `npm test` / `npm run test…`), after an optional `cd` into
 `voc-datalake`, `voc-datalake/frontend` or `voc-datalake/lambda/stream`. Every other command is refused, and so are
-`;`, `$(…)`, `~`, absolute or `..` paths, and flags that load other code or another project (`--config`, `-c`,
-`--prefix`, `-C`, `--import`, `--require`, `-r`, `-p`, `-e`, `--env-file`, `--root`, `--rootdir`). Do not redirect
+`;`, `$`, `~`, absolute or `..` paths, and flags that load other code or another project (for example `--config`,
+`-c`, `--prefix`, `-C`, `--import`, `--require`, `-r`, `-p`, `-e`, `--env-file`, `--root`, `--rootdir`). Do not redirect
 output to a file: report the runner's output instead. Read files with the read tool, not the shell. Write only inside
 the repository; paths shaped like a secret (`.env`, keys, credentials files) are refused.
 

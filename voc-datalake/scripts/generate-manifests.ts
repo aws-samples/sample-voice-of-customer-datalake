@@ -5,12 +5,15 @@
  * This script scans the plugins/ directory, extracts UI-relevant fields,
  * and generates a manifests.json file for the frontend.
  * 
- * It also reads pluginStatus from cdk.context.json to set the enabled flag.
+ * It also reads pluginStatus from cdk.context.json to set the enabled flag, and writes every plugin's
+ * capabilities (lib/plugin-capabilities.ts) to the two copies the Lambdas, the assistant and the web app read
+ * (TENETS.md tenet 5: the platform learns a plugin's id from its capabilities, never by naming it).
  * 
  * Run: npx ts-node scripts/generate-manifests.ts
  */
 
 import * as path from 'path';
+import { CAPABILITY_TABLE_FILES, capabilitiesOf, pluginCapabilityTable, type PluginCapabilities } from '../lib/plugin-capabilities';
 import { loadPlugins } from '../lib/plugin-loader';
 import { loadContextFlags, writeJsonFile } from './frontend-config-files';
 
@@ -47,6 +50,8 @@ interface FrontendManifest {
   hasS3Trigger: boolean;
   version?: string;
   enabled: boolean;
+  /** What the platform does for the plugin (lib/plugin-capabilities.ts): the web app's reads of it, never its id. */
+  capabilities: PluginCapabilities;
 }
 
 function main() {
@@ -76,9 +81,12 @@ function main() {
     hasS3Trigger: !!plugin.infrastructure.s3Trigger?.enabled,
     version: plugin.version,
     enabled: pluginStatus[plugin.id] ?? false,
+    capabilities: capabilitiesOf(plugin),
   }));
 
   writeJsonFile(outputPath, frontendManifests);
+  const table = pluginCapabilityTable(plugins);
+  for (const file of CAPABILITY_TABLE_FILES) writeJsonFile(path.join(__dirname, '..', file), table);
 
   console.log(`✓ Generated ${frontendManifests.length} plugin manifests`);
   console.log(`  Plugins: ${frontendManifests.map(m => m.id).join(', ')}`);

@@ -27,6 +27,9 @@ import ReferenceDesignPreview from './ReferenceDesignPreview'
 import type { PreviewActions } from './ReferenceDesignPreview'
 import { httpHref } from '../../utils/httpHref'
 import { IconBadge } from '../../components/IconBadge/IconBadge'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { RowActionsMenu } from '../../components/RowActionsMenu/RowActionsMenu'
+import type { RowMenuEntry } from '../../components/RowActionsMenu/rowMenuEntries'
 
 // lucide's brand marks (Figma, Github) are deprecated; neutral glyphs instead.
 const KIND_ICONS: Record<ReferenceKind, LucideIcon> = { website: Globe, screenshot: Image, html: FileCode, figma: Frame, github: GitBranch }
@@ -57,7 +60,8 @@ export function ReferencesPanel({ references, canEdit, apply, onLogoDrafted }: R
   const queryClient = useQueryClient()
   const [archiving, setArchiving] = useState<DesignReference | null>(null)
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: designSystemKey() })
-  const refresh = useMutation({ mutationFn: designSystemApi.refreshReference, onSuccess: invalidate })
+  // Settled, not only on success: an upload's refresh refused (409, its file never arrived) marked the row failed.
+  const refresh = useMutation({ mutationFn: designSystemApi.refreshReference, onSettled: invalidate })
   const archive = useMutation({
     mutationFn: designSystemApi.archiveReference,
     onSuccess: () => { setArchiving(null); invalidate() },
@@ -148,6 +152,11 @@ function ReferenceRow({ reference, canEdit, refreshing, onRefresh, onArchive, pr
   )
 }
 
+/**
+ * Open link, and the edits (Fetch again, Archive) in the row's ⋯ menu: two controls a row (docs/kiro-design-system.md
+ * rule 10). Fetch again is left out while the reference is being read; an upload has it too once read or failed (it
+ * reads the uploaded file again: the retry of an upload that failed, 8.00.00).
+ */
 function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Readonly<{
   reference: DesignReference
   canEdit: boolean
@@ -157,23 +166,22 @@ function RowActions({ reference, canEdit, refreshing, onRefresh, onArchive }: Re
 }>) {
   const { t } = useTranslation('settings')
   const linkHref = httpHref(reference.url)
-  const isLink = !UPLOAD_KINDS.has(reference.kind)
+  const canRefresh = !refreshing && reference.status !== 'pending'
+  const entries: RowMenuEntry[] = [
+    ...(canRefresh ? [{ kind: 'action' as const, id: 'refresh', label: t('designSystem.refresh'), icon: RefreshCw, onSelect: onRefresh }] : []),
+    { kind: 'action', id: 'archive', label: t('designSystem.archive'), icon: Archive, onSelect: onArchive },
+  ]
   return (
     <>
       {linkHref ? (
-        <a href={linkHref} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={t('designSystem.openLink')} title={t('designSystem.openLink')}>
-          <ExternalLink size={16} />
-        </a>
-      ) : null}
-      {canEdit && isLink ? (
-        <button type="button" onClick={onRefresh} disabled={refreshing || reference.status === 'pending'} className="icon-btn" aria-label={t('designSystem.refresh')} title={t('designSystem.refresh')}>
-          <RefreshCw size={16} className={refreshing ? 'animate-spin' : undefined} />
-        </button>
+        <Tooltip kind="label" content={t('designSystem.openLink')}>
+          <a href={linkHref} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={t('designSystem.openLink')}>
+            <ExternalLink size={16} />
+          </a>
+        </Tooltip>
       ) : null}
       {canEdit ? (
-        <button type="button" onClick={onArchive} className="icon-btn" aria-label={t('designSystem.archive')} title={t('designSystem.archive')}>
-          <Archive size={16} />
-        </button>
+        <RowActionsMenu label={t('common:actions.moreFor', { name: reference.title || t(`designSystem.kinds.${reference.kind}`) })} entries={entries} />
       ) : null}
     </>
   )

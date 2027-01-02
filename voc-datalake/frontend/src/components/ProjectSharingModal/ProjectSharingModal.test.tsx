@@ -16,6 +16,8 @@ const mockAddMember = vi.fn<(id: string, sub: string, role: string) => Promise<u
 const mockUpdateRole = vi.fn<(id: string, sub: string, role: string) => Promise<unknown>>()
 const mockRemoveMember = vi.fn<(id: string, sub: string) => Promise<unknown>>()
 const mockTransfer = vi.fn<(id: string, sub: string) => Promise<unknown>>()
+/** The candidates route's answer: its users, and whether more people match. */
+const found = (users: unknown[], more = false) => ({ users, more })
 
 vi.mock('../../api/projectsApi', () => ({
   projectsApi: {
@@ -29,9 +31,9 @@ vi.mock('../../api/projectsApi', () => ({
   },
 }))
 
-const authState = { user: { username: 'me', email: 'me@example.com', groups: [], sub: 'sub-me' } }
-vi.mock('../../store/authStore', () => ({
-  useAuthStore: (selector: (state: typeof authState) => unknown) => selector(authState),
+const authState = vi.hoisted(() => ({ user: { username: 'me', email: 'me@example.com', groups: [], sub: 'sub-me' } }))
+vi.mock('../../store/authStore', async () => ({
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => authState),
 }))
 
 import ProjectSharingModal from './ProjectSharingModal'
@@ -69,7 +71,7 @@ describe('ProjectSharingModal', () => {
   beforeEach(() => {
     mockGetMembers.mockResolvedValue(membersResponse())
     mockSetVisibility.mockResolvedValue({ success: true, visibility: 'public' })
-    mockSearch.mockResolvedValue([])
+    mockSearch.mockResolvedValue(found([]))
     mockAddMember.mockResolvedValue({ member: null })
     mockUpdateRole.mockResolvedValue({ member: null })
     mockRemoveMember.mockResolvedValue({ success: true })
@@ -140,7 +142,7 @@ describe('ProjectSharingModal', () => {
     })
 
     it('searches once three characters are typed and invites the picked user with the chosen role', async () => {
-      mockSearch.mockResolvedValue([{ sub: 'sub-eddie', username: 'eddie', email: 'eddie@example.com' }])
+      mockSearch.mockResolvedValue(found([{ sub: 'sub-eddie', username: 'eddie', email: 'eddie@example.com' }]))
       const user = userEvent.setup()
       renderModal()
 
@@ -160,13 +162,32 @@ describe('ProjectSharingModal', () => {
 
     it('names a candidate whose Cognito username is a UUID by their email, never the UUID', async () => {
       const uuid = 'aff8498b-61ed-4c35-b5eb-300a1e9e2bdf'
-      mockSearch.mockResolvedValue([{ sub: uuid, username: uuid, email: 'pat@example.com' }])
+      mockSearch.mockResolvedValue(found([{ sub: uuid, username: uuid, email: 'pat@example.com' }]))
       const user = userEvent.setup()
       renderModal()
 
       await user.type(await screen.findByRole('searchbox', { name: 'Search users' }), 'pat')
       expect(await screen.findByRole('button', { name: 'Select pat@example.com' })).toBeInTheDocument()
       expect(screen.queryByText(uuid)).not.toBeInTheDocument()
+    })
+
+    it('says when more people match than the list shows', async () => {
+      mockSearch.mockResolvedValue(found([{ sub: 'sub-eddie', username: 'eddie', email: '' }], true))
+      const user = userEvent.setup()
+      renderModal()
+
+      await user.type(await screen.findByRole('searchbox', { name: 'Search users' }), 'edd')
+      expect(await screen.findByText(/More people match than are shown/)).toBeInTheDocument()
+    })
+
+    it('says nothing more when the list holds every match', async () => {
+      mockSearch.mockResolvedValue(found([{ sub: 'sub-eddie', username: 'eddie', email: '' }]))
+      const user = userEvent.setup()
+      renderModal()
+
+      await user.type(await screen.findByRole('searchbox', { name: 'Search users' }), 'edd')
+      await screen.findByRole('button', { name: 'Select eddie' })
+      expect(screen.queryByText(/More people match than are shown/)).not.toBeInTheDocument()
     })
 
     it('strips characters the candidates endpoint rejects before searching', async () => {
@@ -221,7 +242,7 @@ describe('ProjectSharingModal', () => {
     })
 
     it('explains a 409 from the invite call', async () => {
-      mockSearch.mockResolvedValue([{ sub: 'sub-eddie', username: 'eddie', email: '' }])
+      mockSearch.mockResolvedValue(found([{ sub: 'sub-eddie', username: 'eddie', email: '' }]))
       mockAddMember.mockRejectedValue(new Error('API Error: 409'))
       const user = userEvent.setup()
       renderModal()

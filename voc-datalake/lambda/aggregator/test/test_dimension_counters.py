@@ -2,14 +2,12 @@
 import pytest
 
 from aggregator.handler import (
-    channel_bucket,
     counter_dimensions,
     counter_keys,
     counter_transaction_items,
-    dimension_buckets,
     get_metric_type,
-    tag_buckets,
 )
+from shared.counter_dimensions import channel_bucket, dimension_buckets, tag_buckets
 
 ITEM = {
     'category': 'billing', 'sentiment_label': 'negative', 'urgency': 'high', 'subcategory': 'refund',

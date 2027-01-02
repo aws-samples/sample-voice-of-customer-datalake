@@ -58,7 +58,7 @@ def _table(*, categories: Any = None, fallback: Any = None) -> MagicMock:
 
 
 @contextmanager
-def _aggregates(table: Any) -> Generator[None]:
+def _aggregates(table: Any) -> Generator[None, None, None]:
     with patch.object(soc, 'get_aggregates_table', return_value=table):
         yield
 
@@ -142,7 +142,7 @@ class TestTheHandoffOwner:
 
 
 @contextmanager
-def _decided(decision: dict) -> Generator[MagicMock]:
+def _decided(decision: dict) -> Generator[MagicMock, None, None]:
     with patch.object(planning, 'decide_project', return_value=decision) as decide:
         yield decide
 
@@ -202,7 +202,7 @@ class TestACreatedProject:
         ):
             result = soc.start(ctx)
         assert projects.call_args_list == [call('GET', '/projects')]
-        claims.assert_called_once_with(ctx.agent, owner_sub=handoff[0], editor_subs=handoff[1])
+        claims.assert_called_once_with(ctx.agent, owner_sub=handoff[0], editor_subs=handoff[1], workspace=None)
         return result, resolve, post
 
     def test_the_dominant_category_owner_gets_the_new_project(self):

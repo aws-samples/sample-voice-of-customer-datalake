@@ -7,7 +7,10 @@ adds its own fixed parts (``updated_at = :now``, a condition, an ``ADD``) around
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Final
+
+#: A put that writes only an item that is not there yet.
+NEW_ITEM_CONDITION: Final = 'attribute_not_exists(pk)'
 
 
 def set_clause(

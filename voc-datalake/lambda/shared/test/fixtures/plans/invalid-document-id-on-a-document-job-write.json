@@ -1,0 +1,158 @@
+{
+  "description": "the 8.00.00 live plan: generate_document declares document_id (it answers a job id) and build_prototype uses it",
+  "ctx": {
+    "isAdmin": true,
+    "packsAllowed": [
+      "core",
+      "insights",
+      "project",
+      "forms",
+      "prioritization",
+      "scrapers",
+      "settings",
+      "memory",
+      "agents",
+      "company"
+    ]
+  },
+  "plan": {
+    "schema": "voc-plan/1",
+    "goal": "Just Eat-like: a PR/FAQ, a PRD and a prototype for late couriers",
+    "steps": [
+      {
+        "id": "s1",
+        "pack": "core",
+        "kind": "write",
+        "title": "Create the project",
+        "write": {
+          "tool": "create_project",
+          "args": {
+            "name": "Example Eats - late couriers"
+          }
+        },
+        "produces": [
+          "project_id"
+        ]
+      },
+      {
+        "id": "s5",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s1"
+        ],
+        "title": "Write the PR/FAQ",
+        "write": {
+          "tool": "generate_document",
+          "args": {
+            "project_id": "{{s1.project_id}}",
+            "doc_type": "prfaq",
+            "title": "Late couriers PR/FAQ",
+            "feature_idea": "Live courier tracking with honest arrival times for Example Eats customers"
+          }
+        },
+        "produces": [
+          "job_id",
+          "document_id"
+        ]
+      },
+      {
+        "id": "s6",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s5"
+        ],
+        "title": "Wait for the PR/FAQ",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s1.project_id}}",
+          "job_id": "{{s5.job_id}}"
+        }
+      },
+      {
+        "id": "s7",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s6"
+        ],
+        "title": "Write the PRD",
+        "write": {
+          "tool": "generate_document",
+          "args": {
+            "project_id": "{{s1.project_id}}",
+            "doc_type": "prd",
+            "title": "Late couriers PRD",
+            "feature_idea": "Live courier tracking with honest arrival times for Example Eats customers"
+          }
+        },
+        "produces": [
+          "job_id",
+          "document_id"
+        ]
+      },
+      {
+        "id": "s8",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s7"
+        ],
+        "title": "Wait for the PRD",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s1.project_id}}",
+          "job_id": "{{s7.job_id}}"
+        }
+      },
+      {
+        "id": "s9",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s8"
+        ],
+        "title": "Build the prototype",
+        "write": {
+          "tool": "build_prototype",
+          "args": {
+            "project_id": "{{s1.project_id}}",
+            "title": "Late couriers prototype",
+            "source_prfaq_id": "{{s5.document_id}}",
+            "source_prd_id": "{{s7.document_id}}"
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      },
+      {
+        "id": "s10",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s9"
+        ],
+        "title": "Wait for the prototype",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s1.project_id}}",
+          "job_id": "{{s9.job_id}}"
+        }
+      }
+    ]
+  },
+  "valid": false,
+  "errors": [
+    {
+      "step": "s5",
+      "field": "produces"
+    },
+    {
+      "step": "s7",
+      "field": "produces"
+    }
+  ],
+  "needs_args_schema": false
+}

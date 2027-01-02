@@ -10,6 +10,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import silver_provenance as sp
 from shared.test.fresh_module import fresh_module_copy
+from shared.ws_repo import WorkspaceScope
 
 ITEM = {
     'pk': 'SOURCE#webscraper', 'sk': 'FEEDBACK#fb1', 'feedback_id': 'fb1', 'source_platform': 'webscraper',
@@ -109,27 +110,62 @@ class TestKeepSilverVersion:
         assert uri.startswith('s3://raw-bucket/silver/webscraper/fb1/')
         failures.assert_not_called()
 
-    @pytest.mark.parametrize('error', [_client_error('AccessDenied'), BotoCoreError()])
-    def test_failure_never_raises_and_is_counted(self, s3, failures, error):
+    @pytest.mark.parametrize('error', [_client_error('AccessDenied'), BotoCoreError(), RuntimeError('no client')])
+    def test_a_failure_is_raised_and_counted_so_the_change_does_not_run(self, s3, failures, error):
+        """TENETS.md D1 (8.00.00): no in-place change without its version."""
         s3.put_object.side_effect = error
-        assert sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[]) is None
+        with pytest.raises(sp.SilverVersionNotKept):
+            sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[])
         failures.assert_called_once_with(name='SilverVersionFailures', unit='Count', value=1)
 
     def test_no_bucket(self, monkeypatch, failures):
         monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
-        assert sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[]) is None
+        with pytest.raises(sp.SilverVersionNotKept, match='no bucket'):
+            sp.keep_silver_version(ITEM, actor=ACTOR, reason='r', changed_fields=[])
         failures.assert_called_once()
 
     def test_no_feedback_id(self, s3, failures):
-        assert sp.keep_silver_version({'source_platform': 's'}, actor=ACTOR, reason='r', changed_fields=[]) is None
+        with pytest.raises(sp.SilverVersionNotKept):
+            sp.keep_silver_version({'source_platform': 's'}, actor=ACTOR, reason='r', changed_fields=[])
         s3.put_object.assert_not_called()
         failures.assert_called_once()
 
 
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+WS_ITEM = {**ITEM, 'pk': f'WS#{WS}#SOURCE#webscraper'}
+
+
+class TestAWorkspaceItem:
+    """An item of a workspace keeps its versions under that workspace's ``ws/{ws}/silver/`` (docs/multi-workspace.md),
+    and never anywhere else."""
+
+    def test_its_prefix_is_the_workspaces(self):
+        assert sp.silver_item_prefix(WS_ITEM, WorkspaceScope(WS)) == f'ws/{WS}/silver/webscraper/fb1/'
+
+    def test_its_version_is_kept_there(self, s3):
+        uri = sp.keep_silver_version(WS_ITEM, actor=ACTOR, reason='source_update', changed_fields=[],
+                                     scope=WorkspaceScope(WS))
+        key = s3.put_object.call_args.kwargs['Key']
+        assert key.startswith(f'ws/{WS}/silver/webscraper/fb1/')
+        assert uri == f's3://raw-bucket/{key}'
+
+    @pytest.mark.parametrize(('item', 'scope'), [
+        (WS_ITEM, None),  # a workspace's item kept deployment-wide: its folder could be a deployment item's
+        (ITEM, WorkspaceScope(WS)),  # a deployment item kept in a workspace
+        (WS_ITEM, WorkspaceScope('ws_7ZZZZZZZZZZZZZZZZZZZZZZZZZ')),  # another workspace's
+    ])
+    def test_an_item_outside_its_scope_keeps_nothing_and_is_counted(self, s3, failures, item, scope):
+        with pytest.raises(sp.SilverVersionNotKept, match='not in the scope'):
+            sp.keep_silver_version(item, actor=ACTOR, reason='r', changed_fields=[], scope=scope)
+        s3.put_object.assert_not_called()
+        failures.assert_called_once_with(name='SilverVersionFailures', unit='Count', value=1)
+
+
 class TestReasons:
     def test_every_declared_reason_is_known(self):
+        # enrichment_retry (8.00.00): the pending-enrichment retry (jobs/category_reprocess/pending.py).
         assert {'category_edit', 'dimensions_edit', 'data_explorer_edit', 'csv_correction',
-                                     'source_update', 'reprocess'} == sp.CHANGE_REASONS
+                'source_update', 'reprocess', 'pii_check', 'enrichment_retry'} == sp.CHANGE_REASONS
 
     @pytest.mark.usefixtures('s3')
     def test_an_undeclared_reason_is_logged_but_still_kept(self):
@@ -163,3 +199,51 @@ class TestSummaryOnlyVersions:
         item = {'feedback_id': 'f1', 'source_platform': 'web', **({'pii_policy': policy} if policy else {}),
                 **self.LEAKED}
         assert set(self.LEAKED) <= set(self._kept(s3, item))
+
+
+class TestRedactedVersions:
+    """(8.00.00, the owner's decision; tenet 6 over D1) The version a ``pii_check`` recheck keeps holds its stricter
+    texts, and says so."""
+
+    ITEM: ClassVar[dict] = {**ITEM, 'original_text': 'Jane Doe called', 'problem_summary': 'Jane Doe waits',
+                            'pii_check': 'pending', 'updated_at': '2026-12-01T00:00:00+00:00'}
+    STAMP: ClassVar[dict] = {'updated_by': {'sub': 'system', 'kind': 'system'},
+                             'updated_at': '2026-12-02T00:00:00+00:00', 'change_reason': 'pii_check'}
+
+    def _body(self, s3, redaction):
+        sp.keep_silver_version(self.ITEM, actor=sp.SYSTEM_ACTOR, reason=sp.REASON_PII_CHECK,
+                               changed_fields=['original_text', 'problem_summary', 'pii_check'], redaction=redaction)
+        return json.loads(s3.put_object.call_args.kwargs['Body'])
+
+    def test_the_stricter_texts_replace_the_items_in_the_version(self, s3):
+        redaction = sp.SilverRedaction({'original_text': '[NAME] called', 'problem_summary': '[NAME] waits'},
+                                       self.STAMP)
+        body = self._body(s3, redaction)
+        assert (body['item']['original_text'], body['item']['problem_summary']) == ('[NAME] called', '[NAME] waits')
+        assert 'Jane Doe' not in s3.put_object.call_args.kwargs['Body'].decode('utf-8')
+
+    def test_every_other_field_is_the_item_as_it_was(self, s3):
+        body = self._body(s3, sp.SilverRedaction({'original_text': '[NAME] called'}, self.STAMP))
+        assert body['item']['problem_summary'] == 'Jane Doe waits'
+        assert (body['item']['pii_check'], body['item']['updated_at'], body['item']['category']) == (
+            'pending', '2026-12-01T00:00:00+00:00', 'delivery')
+
+    def test_the_version_records_the_change_and_its_stamp(self, s3):
+        body = self._body(s3, sp.SilverRedaction({'problem_summary': '[NAME] waits', 'original_text': '[NAME] called'},
+                                                 self.STAMP))
+        assert (body['reason'], body['actor']) == ('pii_check', sp.SYSTEM_ACTOR)
+        assert body['changed_fields'] == ['original_text', 'pii_check', 'problem_summary']
+        assert body['redacted'] == {'fields': ['original_text', 'problem_summary'], 'stamp': self.STAMP}
+
+    @pytest.mark.parametrize('redaction', [None, sp.SilverRedaction({}, STAMP)])
+    def test_no_redaction_keeps_a_true_copy_with_no_redacted_entry(self, s3, redaction):
+        body = self._body(s3, redaction)
+        assert body['item']['original_text'] == 'Jane Doe called'
+        assert 'redacted' not in body
+
+    def test_a_summary_only_items_dropped_fields_stay_out_even_when_redacted(self, s3):
+        item = {**self.ITEM, 'pii_policy': 'summary_only', 'normalized_text': 'Jane Doe called'}
+        redaction = sp.SilverRedaction({'normalized_text': '[NAME] called'}, self.STAMP)
+        sp.keep_silver_version(item, actor=sp.SYSTEM_ACTOR, reason=sp.REASON_PII_CHECK,
+                               changed_fields=['normalized_text'], redaction=redaction)
+        assert 'normalized_text' not in json.loads(s3.put_object.call_args.kwargs['Body'])['item']

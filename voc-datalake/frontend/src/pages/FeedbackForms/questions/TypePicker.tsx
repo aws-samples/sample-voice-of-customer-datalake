@@ -4,9 +4,9 @@
  * letters moves to it) move between the types, Escape goes back to the trigger, Tab on to the control after it.
  * Contact info is offered once per form: a second is `aria-disabled` "Already in this form".
  *
- * The menu is fixed and in a portal (utils/fixedMenu.ts, as the builder's ⋯ menus), so the scrolling list pane never clips
- * it: it opens under the trigger, flipped above when there is no room, and closes when a scroll moves the trigger or
- * the window resizes. The `insert` trigger is the 24 px round "+" of the insertion line between two cards; `handle` lets the
+ * The menu is fixed and in a portal (utils/fixedMenu.ts, as `RowActionsMenu`), so the scrolling list pane never clips
+ * it: it opens under the trigger, flipped above when there is no room, and closes when a scroll moves the trigger or the
+ * window resizes. The `insert` trigger is the 24 px round "+" of the insertion line between two cards; `handle` lets the
  * card's ⋯ › Add question below open the picker without its trigger being pressed.
  *
  * @module pages/FeedbackForms/questions/TypePicker
@@ -17,9 +17,11 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { Plus } from 'lucide-react'
+import { useMenuButton } from '../../../components/ProfileMenu/useMenuButton'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
+import { usePortalMenu } from '../../../hooks/usePortalMenu'
 import type { QuestionType } from '../model/formsV2'
 import { TYPE_ICONS } from '../ui/typeIcons'
-import { useFixedMenu } from '../ui/useFixedMenu'
 
 const GROUPS: readonly { readonly key: 'ask' | 'measure' | 'other'; readonly types: readonly QuestionType[] }[] = [
   { key: 'ask', types: ['single_select', 'multi_select', 'open_text'] },
@@ -87,32 +89,31 @@ export default function TypePicker({ label, variant = 'secondary', hasContact, d
   handle?: Ref<TypePickerHandle>
 }>) {
   const { t } = useTranslation('feedbackForms')
-  const { open, buttonRef, menuRef, toggle, close, onButtonKeyDown, onMenuKeyDown, leaveOnTab } = useFixedMenu('start')
+  const menu = useMenuButton()
+  const { open, buttonRef, menuRef, toggle, close, onButtonKeyDown, onMenuKeyDown } = menu
   const menuId = useId()
   const typeAhead = useTypeAhead()
   useImperativeHandle(handle, () => ({ open: () => { if (!open && !disabled) toggle() } }), [open, disabled, toggle])
+  const onKeyDown = usePortalMenu(menu, 'start', (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!typeAhead(event, menuRef.current)) onMenuKeyDown(event)
+  })
   const pick = (type: QuestionType) => {
     if (type === 'contact_info' && hasContact) return
     close(true)
     onPick(type)
   }
-  // (the menu sits at the end of the page: Tab goes on from the trigger, as if the menu were still beside it)
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (leaveOnTab(event) || typeAhead(event, menuRef.current)) return
-    onMenuKeyDown(event)
-  }
   const iconOnly = variant === 'insert'
   const trigger = (
     <button ref={buttonRef} type="button" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? menuId : undefined} aria-disabled={disabled || undefined}
-      aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} className={triggerClass(variant, disabled)}
+      aria-label={iconOnly ? label : undefined} className={triggerClass(variant, disabled)}
       onClick={disabled ? undefined : toggle} onKeyDown={disabled ? undefined : onButtonKeyDown}>
       <Plus size={14} aria-hidden="true" />{!iconOnly && label}
     </button>
   )
   return (
     <div className={clsx('relative', className)}>
-      {trigger}
+      {iconOnly ? <Tooltip kind="label" content={label}>{trigger}</Tooltip> : trigger}
       {open && createPortal(
         <div ref={menuRef} id={menuId} role="menu" aria-label={t('questionList.typeMenu')} aria-orientation="vertical"
           onKeyDown={onKeyDown} className="menu fixed z-[75] w-72 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-1rem)]">

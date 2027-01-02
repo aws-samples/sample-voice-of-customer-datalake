@@ -31,7 +31,8 @@
     "descriptionPlaceholder": "这个项目是关于什么的？",
     "nameLabel": "项目名称",
     "namePlaceholder": "例如：Q1产品改进",
-    "title": "创建新项目"
+    "title": "创建新项目",
+    "workspaceCheckFailed": "无法确认此工作区是否仍共享整个部署的数据，因此现在无法在此创建项目。请稍后重试。"
   },
   "deleteModal": {
     "confirm": "删除",
@@ -81,6 +82,7 @@
     "noMembers": "尚未邀请任何人。",
     "noOwner": "无所有者",
     "noResults": "没有匹配的用户",
+    "moreResults": "匹配的人比显示的更多。请输入更多姓名或邮箱内容以缩小列表。",
     "owner": "所有者",
     "readOnlyNotice": "只有项目所有者或管理员可以更改共享设置。",
     "remove": "移除 {{name}}",
@@ -107,6 +109,7 @@
     "private": "私有",
     "privateHint": "只有所有者、受邀成员和管理员可以查看。",
     "public": "公开",
-    "publicHint": "此工作区中的所有人都可以查看和编辑。"
+    "publicHint": "此工作区中的所有人都可以查看和编辑。",
+    "publicHintDeployment": "部署中的所有人都可以查看和编辑：在启用工作区之前，项目在整个部署中共享。"
   }
 }

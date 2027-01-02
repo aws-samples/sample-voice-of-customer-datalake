@@ -58,7 +58,6 @@ DISTRIBUTION_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="Distri
 COGNITO_USER_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="UserPoolId") | .OutputValue')
 COGNITO_CLIENT_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="UserPoolClientId") | .OutputValue')
 COGNITO_REGION=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="CognitoRegion") | .OutputValue // "us-west-2"')
-IDENTITY_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="IdentityPoolId") | .OutputValue')
 # The hosted-UI host the MCP OAuth consent page may navigate to (empty: the SPA refuses that redirect).
 HOSTED_UI_DOMAIN=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="UserPoolDomain") | .OutputValue // empty')
 # The host lib/stacks/api-mcp-oauth.ts cognitoHostedUiHost builds (lib/utils/deploy-scripts.test.ts pins this pattern).
@@ -78,6 +77,21 @@ WEB_SEARCH_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="We
 EMAIL_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="EmailAvailable") | .OutputValue // "false"')
 # "true" when the app user pool allows passkeys (5.65.00); an older stack has no output.
 PASSKEY_AVAILABLE=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="PasskeyAvailable") | .OutputValue // "false"')
+# "true" on a deployment with the engineering agents (on by default; "false" under -c engineeringAgents=false;
+# VocApiStack's EngineeringAvailable).
+ENGINEERING_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="EngineeringAvailable") | .OutputValue // "false"')
+# "true" on a deployment with the workspace hard delete (on by default; "false" under -c workspaceHardDelete=false;
+# VocApiStack's WorkspaceDeleteAvailable).
+WORKSPACE_DELETE_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="WorkspaceDeleteAvailable") | .OutputValue // "false"')
+# "true" on a deployment with the voice personas (on by default in the voice Regions; "false" elsewhere or under
+# -c voicePersonas=false; VocApiStack's VoiceAvailable).
+VOICE_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="VoiceAvailable") | .OutputValue // "false"')
+# "true" only with the projects' switch on (-c workspacesNative, detected when unset: on for a new deployment, off for
+# an existing one; VocApiStack's ProjectsPerWorkspace).
+PROJECTS_PER_WORKSPACE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="ProjectsPerWorkspace") | .OutputValue // "false"')
+# "false" only where review pages cannot be read with Amazon Bedrock web search (-c inferenceScope=eu, or no plugin
+# reads with it; VocApiStack's BedrockWebSearchAvailable, declared only then): a missing output is "true".
+BEDROCK_WEB_SEARCH_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BedrockWebSearchAvailable") | .OutputValue // "true"')
 BOARD_USER_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardUserPoolId") | .OutputValue // empty')
 BOARD_CLIENT_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardUserPoolClientId") | .OutputValue // empty')
 BOARD_SIGN_IN=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardSignInMode") | .OutputValue // "email_otp"')
@@ -104,20 +118,15 @@ if [ -z "$API_ENDPOINT" ] || [ "$API_ENDPOINT" = "null" ]; then
   exit 1
 fi
 
-# TRANSITIONAL (5.64.00): an empty value would break a cached pre-5.64 page just like a missing key.
-if [ -z "$IDENTITY_POOL_ID" ] || [ "$IDENTITY_POOL_ID" = "null" ]; then
-  echo "Error: Could not fetch IdentityPoolId from $CORE_STACK"
-  exit 1
-fi
-
 echo "  Bucket: $BUCKET_NAME"
 echo "  Distribution: $DISTRIBUTION_ID"
 echo "  API Endpoint: $API_ENDPOINT"
 echo "  Cognito Pool: $COGNITO_USER_POOL_ID"
 echo "  Cognito Client: $COGNITO_CLIENT_ID"
 echo "  Cognito Region: $COGNITO_REGION"
-echo "  Identity Pool: $IDENTITY_POOL_ID"
 echo "  Email: $EMAIL_AVAILABLE"
+echo "  Engineering: $ENGINEERING_AVAILABLE"
+echo "  Workspace delete: $WORKSPACE_DELETE_AVAILABLE"
 echo "  Board Pool: ${BOARD_USER_POOL_ID:-none}"
 echo "  Realtime: ${REALTIME_DNS:-none}"
 
@@ -130,8 +139,6 @@ npm run build
 echo ""
 echo "Step 3: Generating runtime config.json..."
 
-# cognito.identityPoolId is TRANSITIONAL (5.64.00): the SPA ignores it, but a cached pre-5.64 bundle
-# still requires it. It goes with the identity pool (lib/utils/deploy-scripts.test.ts).
 # Use jq to properly escape values and generate valid JSON. The same shape the
 # CDK deploy writes (VocApiStack runtimeConfig) and RuntimeConfigSchema reads
 # (frontend/src/runtimeConfig.ts); lib/utils/deploy-scripts.test.ts pins the three.
@@ -140,11 +147,15 @@ jq -n \
   --arg userPoolId "$COGNITO_USER_POOL_ID" \
   --arg clientId "$COGNITO_CLIENT_ID" \
   --arg region "$COGNITO_REGION" \
-  --arg identityPoolId "$IDENTITY_POOL_ID" \
   --arg hostedUiDomain "$HOSTED_UI_DOMAIN" \
   --argjson webSearch "$([ "$WEB_SEARCH_AVAILABLE" = "true" ] && echo true || echo false)" \
   --argjson email "$([ "$EMAIL_AVAILABLE" = "true" ] && echo true || echo false)" \
   --argjson passkey "$([ "$PASSKEY_AVAILABLE" = "true" ] && echo true || echo false)" \
+  --argjson engineering "$([ "$ENGINEERING_AVAILABLE" = "true" ] && echo true || echo false)" \
+  --argjson workspaceDelete "$([ "$WORKSPACE_DELETE_AVAILABLE" = "true" ] && echo true || echo false)" \
+  --argjson voice "$([ "$VOICE_AVAILABLE" = "true" ] && echo true || echo false)" \
+  --argjson projectsPerWorkspace "$([ "$PROJECTS_PER_WORKSPACE" = "true" ] && echo true || echo false)" \
+  --argjson bedrockWebSearch "$([ "$BEDROCK_WEB_SEARCH_AVAILABLE" = "false" ] && echo false || echo true)" \
   --arg boardUserPoolId "$BOARD_USER_POOL_ID" \
   --arg boardClientId "$BOARD_CLIENT_ID" \
   --arg boardSignIn "$BOARD_SIGN_IN" \
@@ -157,13 +168,17 @@ jq -n \
       userPoolId: $userPoolId,
       clientId: $clientId,
       region: $region,
-      identityPoolId: $identityPoolId,
       hostedUiDomain: $hostedUiDomain
     },
     features: {
       webSearch: $webSearch,
       email: $email,
-      passkey: $passkey
+      passkey: $passkey,
+      engineering: $engineering,
+      workspaceDelete: $workspaceDelete,
+      voice: $voice,
+      projectsPerWorkspace: $projectsPerWorkspace,
+      bedrockWebSearch: $bedrockWebSearch
     }
   } + (if $boardUserPoolId != "" and $boardClientId != "" then {
     board: {

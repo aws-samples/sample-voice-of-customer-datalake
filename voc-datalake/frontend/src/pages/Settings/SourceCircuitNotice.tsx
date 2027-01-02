@@ -2,13 +2,15 @@
  * @fileoverview "Paused after repeated failures" notice on a Settings source card.
  * @module pages/Settings/SourceCircuitNotice
  *
- * Shown while the plugin's circuit breaker is tripped (plugins/_shared/circuit_breaker.py):
- * every run is skipped and the schedule was turned off. Turning the source back on
- * resets it; an admin can also reset it without turning the schedule on.
+ * Shown while the plugin's circuit breaker is tripped (plugins/_shared/circuit_breaker.py): every run of that breaker
+ * is skipped until it is reset. Since 8.00.00 no trip turns the schedule off (the plugin's one rule fans the tick out
+ * to every workspace), so the notice points to Reset, an admin's; turning a schedule that was turned off by hand back
+ * on also closes the breaker (useSourceSchedule.ts).
  */
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
+import { useAdminOnlyReason } from '../../hooks/useAdminOnlyReason'
 import { formatTimestamp } from './logsFormat'
 import type { SourceCircuit } from '../../api/sourcesStatusSchema'
 
@@ -26,6 +28,28 @@ interface Props {
   readonly resetting: boolean
   readonly resetFailed: boolean
   readonly onReset: () => void
+}
+
+/** Reset, an admin's: for anyone else focusable and off (aria-disabled), saying why in its tooltip. */
+function ResetButton({ isAdmin, resetting, onReset }: Readonly<Pick<Props, 'isAdmin' | 'resetting' | 'onReset'>>) {
+  const { t } = useTranslation('settings')
+  const adminOnly = useAdminOnlyReason(isAdmin)
+  return (
+    <Tooltip kind="description" content={adminOnly ?? t('sourceCard.circuit.resetHint')}>
+      <button
+        type="button"
+        onClick={isAdmin ? onReset : undefined}
+        disabled={isAdmin && resetting}
+        aria-disabled={isAdmin ? undefined : true}
+        className="btn btn-secondary btn-sm flex items-center gap-1.5 self-start disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {resetting
+          ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          : <RotateCcw size={14} aria-hidden="true" />}
+        {resetting ? t('sourceCard.circuit.resetting') : t('sourceCard.circuit.reset')}
+      </button>
+    </Tooltip>
+  )
 }
 
 export default function SourceCircuitNotice({ circuit, isAdmin, resetting, resetFailed, onReset }: Props) {
@@ -46,25 +70,17 @@ export default function SourceCircuitNotice({ circuit, isAdmin, resetting, reset
             <span>{t('sourceCard.circuit.failures', { n: circuit.failure_count })}</span>
           </p>
           {reason === null ? null : (
-            <p className="text-muted break-words" title={circuit.last_error ?? undefined}>
-              {t('sourceCard.circuit.reason', { reason })}
-            </p>
+            // (the stored error in full behind its one short line)
+            <Tooltip kind="description" content={circuit.last_error ?? undefined}>
+              <p className="text-muted break-words">
+                {t('sourceCard.circuit.reason', { reason })}
+              </p>
+            </Tooltip>
           )}
-          <p className="text-muted">{t('sourceCard.circuit.enableResets')}</p>
+          <p className="text-muted">{t('sourceCard.circuit.skippedUntilReset')}</p>
           {resetFailed && <p className="text-warn" role="alert">{t('sourceCard.circuit.resetFailed')}</p>}
         </div>
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={!isAdmin || resetting}
-          title={isAdmin ? t('sourceCard.circuit.resetHint') : ADMIN_ONLY_TITLE}
-          className="btn btn-secondary btn-sm flex items-center gap-1.5 self-start disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {resetting
-            ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-            : <RotateCcw size={14} aria-hidden="true" />}
-          {resetting ? t('sourceCard.circuit.resetting') : t('sourceCard.circuit.reset')}
-        </button>
+        <ResetButton isAdmin={isAdmin} resetting={resetting} onReset={onReset} />
       </div>
     </div>
   )

@@ -59,7 +59,7 @@ def world():
         aggregates = pk_sk_table('problems-aggregates')
         aggregates.put_item(Item={'pk': 'SETTINGS#categories', 'sk': 'config',
                                   'categories': [{'name': 'delivery'}, {'name': 'billing'}]})
-        aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+        aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
         stack.enter_context(patch('metrics_handler.feedback_table', feedback))
         stack.enter_context(patch('metrics_handler.aggregates_table', aggregates))
         yield feedback

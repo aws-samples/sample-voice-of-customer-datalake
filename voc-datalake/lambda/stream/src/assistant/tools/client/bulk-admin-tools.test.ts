@@ -12,7 +12,7 @@ import { CARD_ONLY_WRITE_TOOLS, planWriteTools } from '../../plan/schema.js';
 import { buildWriteRequest } from '../../plan/write-requests.js';
 import { argsValidFor, clientToolLookup, fakeContext, runPrecheck, settingsAdmin } from '../test-fixtures.js';
 import { REVIEW_IMPORT_LIMITS } from './review-import-schemas.js';
-import { SCHEDULED_SOURCE_IDS } from './scraper-schemas.js';
+import { SCHEDULED_SOURCE_IDS } from '../../../plugin-capabilities.js';
 import { USER_LIMITS } from './user-schemas.js';
 
 const admin = settingsAdmin();

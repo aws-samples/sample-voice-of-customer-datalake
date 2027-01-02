@@ -7,7 +7,7 @@
  * - `lift`: a page's sticky primary-action bar (Save / Discard / Submit …, `StickyActionBar`): the launcher rises
  *   above it. `useRegisterActionBar` is this mode.
  * - `beside`: a tall pane at the page's end edge (a form's live preview, whose Next sits where the launcher rests):
- *   the launcher moves to the zone's inline-start side, at the same height (7.04.00, forms audit F4).
+ *   the launcher moves to the zone's inline-start side, at the same height (7.55.01, forms audit F4).
  *
  * The launcher reads the zones' on-screen boxes with `useKeepClearZones`. Boxes are re-measured on registration,
  * resize, any scroll (capture, so the layout's inner scroll container counts) and when a zone or its parent changes

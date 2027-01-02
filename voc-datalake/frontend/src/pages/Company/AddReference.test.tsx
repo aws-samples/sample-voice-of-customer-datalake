@@ -13,7 +13,8 @@ import type { RouteHandler } from '@test/fetchApiRoutes'
 import { duplicateReference, normalizeReferenceUrl, referenceUrlProblem } from './referenceUrl'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 
 const SITE = { id: 'ref_site', kind: 'website', title: 'Kiro Mail', url: 'https://www.kiromail.dev', status: 'ready' }
 const SHOT = { id: 'ref_shot', kind: 'screenshot', title: 'Home screen', s3_key: 'k', status: 'ready' }
@@ -97,7 +98,9 @@ describe('archiving says what is kept', () => {
     renderSection()
     await screen.findByText(title)
     const row = screen.getAllByRole('listitem').find((item) => within(item).queryByText(title) !== null)
-    await userEvent.click(within(row ?? document.body).getByRole('button', { name: 'Archive' }))
+    // Archive is in the row's ⋯ menu, beside Open link (two controls a row, design system rule 10).
+    await userEvent.click(within(row ?? document.body).getByRole('button', { name: `More actions for ${title}` }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
     expect(within(await screen.findByRole('dialog')).getByText(message)).toBeInTheDocument()
   })
 })

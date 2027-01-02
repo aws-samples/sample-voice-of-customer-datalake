@@ -6,7 +6,9 @@
 ``status`` take one value or a comma list; a named board the caller may not use is a 404 like on
 every board route. ``days`` is 0 to 3650 (0 = all time), ``limit`` 1 to 100 (default 25); anything else
 is a 400. Included in ``engagement_handler.py`` BEFORE ``feature_requests_routes``, so ``search``
-is never read as a request id.
+is never read as a request id. In a workspace (7.492.00, B2b-1) the request's workspace is resolved first (``_scope``:
+a non-member gets the one 404) and the search reads that workspace's boards and requests only; without the header the
+deployment's, as before.
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared.exceptions import ValidationError
-from shared.feature_boards_access import BoardScope, scope_from_event
+from shared.feature_boards_access import BoardScope, request_board_scope
 from shared.feature_request_evidence import load_feature_request_evidence
 from shared.logging import tracer
 
@@ -64,16 +66,16 @@ def _board_ids(scope: BoardScope, refs: list[str] | None) -> list[str] | None:
 @app.get('/feature-requests/search')
 @tracer.capture_method
 def search_requests() -> dict[str, Any]:
+    scope = request_board_scope(app.current_event.raw_event, public_read=True)  # a public board page may read it
     params = app.current_event.query_string_parameters or {}
     limit = _int_param(params, 'limit', default=DEFAULT_LIMIT, low=1, high=MAX_LIMIT)
     days = _int_param(params, 'days', default=0, low=0, high=MAX_DAYS)  # 0 = all time
     query = _query(params)
     categories, statuses = _list_param(params, 'category'), _list_param(params, 'status')
-    scope = scope_from_event(app.current_event.raw_event)
     board_ids = _board_ids(scope, _list_param(params, 'board'))
     visible = [str(board['board_id']) for board in scope.boards()]
     evidence = load_feature_request_evidence(
         board_ids=board_ids, days=days, categories=categories, statuses=statuses, query=query,
-        limit=limit, visible_board_ids=visible,
+        limit=limit, visible_board_ids=visible, workspace=scope.workspace,
     )
     return {'success': True, 'items': evidence.items, 'total': evidence.total, 'truncated': evidence.truncated}

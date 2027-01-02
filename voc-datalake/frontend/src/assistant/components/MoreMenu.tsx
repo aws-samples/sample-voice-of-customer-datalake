@@ -16,7 +16,7 @@
  * when there is no room below and kept inside the viewport. An ancestor with a
  * transform or backdrop filter becomes the containing block of a fixed element,
  * so the placement is measured and corrected rather than assumed (utils/fixedMenu,
- * shared with the forms builder's menus). Scrolling or resizing closes it.
+ * shared with the documents list's card menu). Scrolling or resizing closes it.
  *
  * The open menu is rendered in a PORTAL: into the enclosing dialog (the
  * floating assistant panel, so an `aria-modal` panel still contains it), else
@@ -37,6 +37,7 @@ import { useDisclosurePopover } from '../../hooks/useDismissOnOutside'
 import { useCloseOnViewportChange } from '../../hooks/useCloseOnViewportChange'
 import { useOverlayFocus } from '../../hooks/useOverlayFocus'
 import { placeFixedMenu, tabTargetFrom } from '../../utils/fixedMenu'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react'
 
 export interface MoreMenuItem {
@@ -154,25 +155,26 @@ export default function MoreMenu({ label, items, className, triggerRef, iconSize
 
   return (
     <div ref={wrapper} className={clsx('relative flex-shrink-0', className)}>
-      <button
-        ref={setTrigger}
-        type="button"
-        onClick={(event) => openFrom(event.currentTarget)}
-        onKeyDown={(event) => {
-          if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
-          event.preventDefault()
-          focusLast.current = event.key === 'ArrowUp'
-          openFrom(event.currentTarget)
-        }}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-label={label}
-        title={label}
-        className="icon-btn"
-      >
-        <MoreHorizontal size={iconSize} aria-hidden />
-      </button>
+      <Tooltip kind="label" content={label}>
+        <button
+          ref={setTrigger}
+          type="button"
+          onClick={(event) => openFrom(event.currentTarget)}
+          onKeyDown={(event) => {
+            if (open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+            event.preventDefault()
+            focusLast.current = event.key === 'ArrowUp'
+            openFrom(event.currentTarget)
+          }}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          aria-label={label}
+          className="icon-btn"
+        >
+          <MoreHorizontal size={iconSize} aria-hidden />
+        </button>
+      </Tooltip>
       {open && host !== null && createPortal(
         <div
           ref={menuRef}

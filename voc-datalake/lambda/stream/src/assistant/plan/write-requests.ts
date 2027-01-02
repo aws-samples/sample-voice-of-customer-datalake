@@ -24,7 +24,9 @@ const BUILDERS: ReadonlyMap<string, RequestBuilder> = new Map(Object.entries({ .
 export const PLAN_STEP_WRITE_TOOLS: readonly string[] = TOOL_PACKS.flatMap((pack) => planWriteTools(pack));
 
 
-/** The env a plan step writes with when its event names none (the stream's default analysis window). */
+/** The window a plan step reads and writes with when its event names none: 30 days, deliberately not
+ * DEFAULT_WINDOW_DAYS (no approval sends a plan a window, and 14 would halve every plan job's evidence; an owner
+ * decision, CHANGELOG 7.266.00 Open). */
 export const DEFAULT_PLAN_DAYS = 30;
 
 const PLAN_STEP: ReadonlySet<string> = new Set(PLAN_STEP_WRITE_TOOLS);
@@ -90,8 +92,9 @@ function personaIds(body: Record<string, unknown>): Record<string, string> {
 
 /**
  * The ids a write's answer carries, by output name (`project_id`, `job_id`,
- * `execution_id`, `app_config_id`, `document_id`, `persona_ids`, …). The
- * scraper id of a create is its argument (the route echoes the saved record).
+ * `execution_id`, `app_config_id`, `source_platform`, `document_id`, `persona_ids`, …). The
+ * scraper id of a create is its argument (the route echoes the saved record); `source_platform` comes from an
+ * app connector's save only.
  */
 export function extractOutputs(tool: string, response: unknown, args: Args = {}): Record<string, string> {
   const body = isRecord(response) ? response : {};
@@ -100,5 +103,9 @@ export function extractOutputs(tool: string, response: unknown, args: Args = {})
     return value === undefined ? [] : [[name, value] as const];
   });
   const fromArgs: Record<string, string> = tool === 'create_scraper' && typeof args.id === 'string' ? { scraper_id: args.id } : {};
-  return { ...Object.fromEntries(found), ...personaIds(body), ...fromArgs };
+  // The source a saved connector's reviews are stored under (shared/source_platforms.py), for a later step's sources:
+  // from a connector save only, so no other route's answer can name a job's feedback scope.
+  const platform = tool === 'create_app_connector' ? asOutput(body.source_platform) : undefined;
+  const fromConnector: Record<string, string> = platform === undefined ? {} : { source_platform: platform };
+  return { ...Object.fromEntries(found), ...personaIds(body), ...fromArgs, ...fromConnector };
 }

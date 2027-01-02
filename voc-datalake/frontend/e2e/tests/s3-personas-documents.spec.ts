@@ -17,8 +17,9 @@ import path from 'node:path'
 import { expect, type Locator, type Page, type Response } from '@playwright/test'
 import { test } from '../lib/test'
 import { saveSession } from '../lib/context'
+import { CANVAS_TEXT, DOCUMENT_MENU, canvasOf, caretAtEnd, clickSave, fileMenuItem, saveStatus } from '../lib/canvas'
 import { dialogNamed } from '../lib/dialogs'
-import { apiCall, listOf, stringField } from '../lib/api'
+import { apiCall, listOf, runWorkspaceId, stringField } from '../lib/api'
 import { askAssistant, type AssistantTurn } from '../lib/assistant'
 import { LOG_LAG_PAD_MS, logLines, reportLines, scrubTokens } from '../lib/cloudwatch'
 import { rawDataBucket } from '../lib/aws'
@@ -27,7 +28,7 @@ import { escapeRegExp, jsonOf, runStep, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { followJob, type JobTrace } from '../lib/jobs'
 import { readLedger, recordCreated, specLedger } from '../lib/ledger'
-import { avatarKeyOfUrl, existingAvatarKeys } from '../lib/avatars'
+import { avatarKeyOfUrl, avatarPrefix, existingAvatarKeys } from '../lib/avatars'
 import { personaAvatarProblems } from '../lib/personaAvatars'
 import { chooseProjectAction } from '../lib/projects'
 import { deleteConversations, runConversations } from '../lib/runCleanup'
@@ -131,7 +132,8 @@ const DIALOG = {
   documents: /^Generate (PRD \+ PR[-/]FAQ|PR[-/]FAQ|PRD)$/,
   // Wizards.tsx: the persona wizard's submit asks first (it spends AI credits).
   personaConfirm: 'Generate personas now?',
-  editDocument: 'Edit Document',
+  // DocumentActionsBar.tsx HistoryDialog (documents.versions.title).
+  versions: 'Versions',
   remix: 'Remix Documents',
   research: 'Run Research',
   prototype: 'Build Prototype',
@@ -152,36 +154,30 @@ const OPEN_VERSION = /^Open v(\d+)$/
 
 /** The version numbers of the open Versions list, in list order (newest first). */
 async function versionLabels(page: Page): Promise<number[]> {
-  const names = await page.getByRole('button', { name: OPEN_VERSION }).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? ''))
+  const names = await historyDialog(page).getByRole('button', { name: OPEN_VERSION }).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? ''))
   return names.map((name) => Number(OPEN_VERSION.exec(name)?.[1] ?? Number.NaN)).filter((n) => Number.isFinite(n))
 }
 
-/** Expands the selected document's Versions list if it is collapsed (it is by default, and after a remount). */
-async function expandVersions(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: 'Versions', exact: true }).first()
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-}
+/** The page's History dialog (6.05: the versions moved from the pane into the action bar's History). */
+const historyDialog = (page: Page): Locator => dialogNamed(page, DIALOG.versions)
 
-/** Expands the selected document's Versions list (collapsed by default) and waits for its rows. */
+/** Opens the selected document's History (unless open) and waits for its rows. */
 async function openVersions(page: Page): Promise<void> {
-  await expandVersions(page)
-  await expect(page.getByRole('button', { name: OPEN_VERSION }).first()).toBeVisible({ timeout: 20_000 })
+  if (await historyDialog(page).count() === 0) await (await fileMenuItem(page, 'History')).click()
+  await expect(historyDialog(page).getByRole('button', { name: OPEN_VERSION }).first()).toBeVisible({ timeout: 20_000 })
 }
 
 /**
- * Waits until the Versions list, expanded, shows `version` first (newest first).
+ * Waits until History shows `version` first (newest first).
  *
- * QA 3.00.00 S2: after a Restore the SPA selects the restored document
- * (DocumentVersions.tsx `onSelectDoc`), which remounts the Versions section
- * COLLAPSED, at an unknown moment after the POST answered. Opening once and then
- * polling read the old expanded list, then a collapsed one (`undefined`) until
- * the timeout. Here each retry re-expands the list if the remount collapsed it,
- * then waits for the row web-first; no fixed sleeps.
+ * A Restore closes History and selects the restored version (DocumentActionsBar `HistoryDialog`), at an unknown
+ * moment after the POST answered: each retry reopens History if it is closed, then waits for the row web-first;
+ * no fixed sleeps.
  */
 async function expectNewestVersion(page: Page, version: number): Promise<void> {
   await expect(async () => {
-    await expandVersions(page)
-    await expect(page.getByRole('button', { name: OPEN_VERSION }).first()).toHaveAccessibleName(`Open v${version}`, { timeout: 3_000 })
+    await openVersions(page)
+    await expect(historyDialog(page).getByRole('button', { name: OPEN_VERSION }).first()).toHaveAccessibleName(`Open v${version}`, { timeout: 3_000 })
   }).toPass({ timeout: 30_000 })
 }
 
@@ -194,10 +190,16 @@ function isApi(response: Response, method: string, pattern: RegExp): boolean {
 /** Type badge each Documents-tab entry starts with: a PRD and a PR-FAQ generated together share one title. */
 const TYPE_BADGE: Record<string, string> = { prd: 'PRD', prfaq: 'PR.?FAQ' }
 
-/** The Documents-tab list entry for `title` (and, when given, of that document type). */
+/**
+ * A document's series title: its title without the trailing `(vN)` suffixes. 8.00.00 keeps a title ending in several
+ * `(vN)` in its series (CHANGELOG 8.00.00 Fixed), so v1 and v2 of the PRD are one series card, named by the newest.
+ */
+const seriesTitle = (title: string): string => title.replace(/(?:\s*\(v\d+\))+\s*$/, '')
+
+/** The Documents-tab list entry (a series card) for `title`'s series (and, when given, of that document type). */
 const docButton = (page: Page, title: string, docType?: string): Locator => {
   const badge = docType === undefined ? '' : `^\\s*${TYPE_BADGE[docType] ?? docType}\\b.*`
-  return page.getByRole('button', { name: new RegExp(`${badge}${escapeRegExp(title)}`, 'i') }).first()
+  return page.getByRole('button', { name: new RegExp(`${badge}${escapeRegExp(seriesTitle(title))}`, 'i') }).first()
 }
 
 async function step(page: Page, name: string, action: (r: StepRecorder) => Promise<void>): Promise<void> {
@@ -206,7 +208,7 @@ async function step(page: Page, name: string, action: (r: StepRecorder) => Promi
 }
 
 async function openTab(page: Page, tab: string): Promise<void> {
-  await page.goto(site(`/projects/${projectId() ?? ''}?tab=${tab}`), { waitUntil: 'domcontentloaded' })
+  await page.goto(site(`/projects/${projectId() ?? ''}/${tab}`), { waitUntil: 'domcontentloaded' })
   await settle(page, 800)
   await persistSession(page)
 }
@@ -359,12 +361,13 @@ const NO_RAW_BUCKET = 'S3 avatar sweep proof skipped: set E2E_RAW_BUCKET, or giv
   + 'RawDataBucketName output (E2E_CORE_STACK for a prefixed deployment); the project is still deleted and proven gone'
 
 /**
- * Read-only S3 proof: the avatar objects of these personas that exist now (both key layouts,
- * lib/avatars.ts), or null when the raw-data bucket is unknown (lib/aws.ts rawDataBucket).
+ * Read-only S3 proof: the avatar objects of these personas that exist now (both key layouts, under the run's
+ * workspace's `ws/{ws}/avatars/` when it acts in one, lib/avatars.ts), or null when the raw-data bucket is unknown
+ * (lib/aws.ts rawDataBucket).
  */
-function avatarObjects(personaIds: string[]): string[] | null {
+async function avatarObjects(personaIds: string[]): Promise<string[] | null> {
   const bucket = rawDataBucket()
-  return bucket === '' ? null : existingAvatarKeys(bucket, personaIds)
+  return bucket === '' ? null : existingAvatarKeys(bucket, personaIds, await runWorkspaceId('admin'))
 }
 
 /** Starts a job via `trigger` (which resolves to the POST response) and follows it to completion. */
@@ -455,11 +458,13 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const file = evidence('02-avatars', { checks, avatarTimes: avatarDurations(lines), avatarLog: lines })
       r.note(`avatar checks (${file}): ${JSON.stringify(checks.map((c) => [c.name, c.httpStatus, c.contentType, c.imgNaturalWidth, c.rendered]))}`)
       expect(checks.length).toBeGreaterThan(0)
+      const prefix = avatarPrefix(await runWorkspaceId('admin'))
       for (const c of checks) {
         expect(c.hasUrl, `${c.name}: avatar_url`).toBe(true)
         expect(c.httpStatus, `${c.name}: CDN status`).toBe(200)
         expect(c.contentType ?? '', `${c.name}: content-type`).toMatch(/^image\//)
-        expect(c.path, `${c.name}: path`).toMatch(/^\/avatars\//)
+        // The project's own scope: `ws/{ws}/avatars/` in the run's workspace (8.00.00), `avatars/` outside one.
+        expect(c.path, `${c.name}: path`).toMatch(new RegExp(`^/${escapeRegExp(prefix)}`))
         expect(c.imgNaturalWidth ?? 0, `${c.name}: img decoded`).toBeGreaterThan(0)
       }
       // Every persona, through the shared helper (API avatar_url + each card's <img> loaded, no initials fallback).
@@ -472,7 +477,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     test.skip(projectId() === undefined, 'no project')
     await step(page, '03-persona-import', async (r) => {
       await openTab(page, 'personas')
-      await page.getByRole('button', { name: 'Import Persona' }).first().click()
+      // Import Persona is in the personas' More menu beside Generate (two buttons a row, design system rule 10).
+      await page.getByRole('button', { name: 'More ways to add personas' }).first().click()
+      await page.getByRole('menuitem', { name: 'Import Persona', exact: true }).click()
       await expect(dialog(page, DIALOG.importPersona)).toBeVisible()
       await dialog(page, DIALOG.importPersona).getByRole('button', { name: /Text/ }).first().click()
       await dialog(page, DIALOG.importPersona).getByLabel('Paste Persona Content').fill(
@@ -515,6 +522,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     })
   })
 
+  /** The selected persona's ⋯ menu button (its name follows the persona's). */
+  const personaMenu = (page: Page) => page.getByRole('button', { name: /^More actions for / }).first()
+
   test('03c imported persona edit, delete (with its confirm)', async ({ page }) => {
     test.skip(projectId() === undefined, 'no project')
     // The persona step 03 imported, deleted here, so the later steps see the generated personas only.
@@ -536,7 +546,9 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     })
     await step(page, '03d-persona-edit', async (r) => {
       await listButton.click()
-      await page.getByRole('button', { name: 'Edit persona', exact: true }).click()
+      // Edit and Delete are in the persona header's ⋯ menu (two controls a row, design system rule 10).
+      await personaMenu(page).click()
+      await page.getByRole('menuitem', { name: 'Edit persona', exact: true }).click()
       const edit = dialog(page, DIALOG.editPersona)
       await edit.getByLabel('Tagline').fill(CRUD_TAGLINE)
       const saved = page.waitForResponse((res) => isApi(res, 'PUT', new RegExp(`/personas/${crudPersonaId}$`)))
@@ -553,11 +565,13 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       await listButton.click()
       const confirm = dialog(page, DIALOG.deletePersona)
       // Cancel first: the confirm must keep the persona.
-      await page.getByRole('button', { name: 'Delete persona', exact: true }).click()
+      await personaMenu(page).click()
+      await page.getByRole('menuitem', { name: 'Delete persona', exact: true }).click()
       await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(confirm).toBeHidden()
       expect(await stored(), 'still there after Cancel').toBeDefined()
-      await page.getByRole('button', { name: 'Delete persona', exact: true }).click()
+      await personaMenu(page).click()
+      await page.getByRole('menuitem', { name: 'Delete persona', exact: true }).click()
       const deleted = page.waitForResponse((res) => isApi(res, 'DELETE', new RegExp(`/personas/${crudPersonaId}$`)))
       await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
       const status = (await deleted).status()
@@ -676,7 +690,7 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
     })
   })
 
-  test('07 edit: in-page editor, the assistant update with approval, then versions', async ({ page }) => {
+  test('07 edit: on the canvas, the assistant update with approval, then versions', async ({ page }) => {
     test.setTimeout(ASSISTANT_TIMEOUT_MS + 240_000)
     test.skip(projectId() === undefined, 'no project')
     const marker = `E2E-S3-EDIT-${RUN_ID}`
@@ -686,14 +700,18 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const title = stringField(doc, 'title') ?? ''
       await openTab(page, 'documents')
       await docButton(page, title, 'prfaq').click()
-      await page.getByRole('button', { name: 'Edit document' }).click()
-      await expect(dialog(page, DIALOG.editDocument)).toBeVisible()
-      const box = dialog(page, DIALOG.editDocument).getByLabel('Content (Markdown)')
-      const original = await box.inputValue()
-      await box.fill(`${original}\n\n## QA note\n\n${marker} (in-page editor)\n`)
-      const saved = page.waitForResponse((res) => isApi(res, 'PUT', /\/documents\/[^/]+$/))
-      await dialog(page, DIALOG.editDocument).getByRole('button', { name: 'Save Changes' }).click()
-      const res = await saved
+      // 6.05: edited in place on the canvas (lib/canvas.ts), saved from the page's action bar.
+      const canvas = canvasOf(page, title)
+      await expect(canvas).toBeVisible({ timeout: 20_000 })
+      await caretAtEnd(canvas)
+      // Twice: a generated text often ends in a list, and Enter on its empty new item leaves the list.
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('## QA note')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(`${marker} (in-page editor)`)
+      await expect(saveStatus(page)).toHaveText(CANVAS_TEXT.unsaved)
+      const res = await clickSave(page)
       r.note(`PUT /projects/{id}/documents/{doc} -> ${res.status()}`)
       expect(res.status()).toBeLessThan(300)
       await expect(page.getByText(marker).first()).toBeVisible({ timeout: 20_000 })
@@ -740,6 +758,8 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const newest = labels[0] ?? 0
       const oldest = labels.at(-1) ?? 0
 
+      // Compare is in the opened version's footer (a History row holds Open and Restore: design system rule 10).
+      await historyDialog(page).getByRole('button', { name: `Open v${oldest}`, exact: true }).click()
       await page.getByRole('button', { name: `Compare v${oldest} with the current version`, exact: true }).click()
       const compare = dialog(page, versionDialogName(oldest))
       await expect(compare).toBeVisible()
@@ -749,17 +769,19 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       await compare.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(compare).toHaveCount(0)
 
-      await page.getByRole('button', { name: `Restore v${oldest}`, exact: true }).click()
+      await historyDialog(page).getByRole('button', { name: `Restore v${oldest}`, exact: true }).click()
       const restored = page.waitForResponse((res) => isApi(res, 'POST', /\/versions\/[^/]+\/restore$/))
       await dialog(page, DIALOG.restoreVersion).getByRole('button', { name: 'Restore', exact: true }).click()
       const res = await restored
       r.note(`POST …/versions/{v${oldest}}/restore -> ${res.status()}`)
       expect(res.status()).toBeLessThan(300)
       await expectNewestVersion(page, newest + 1)
-      await expect(page.getByText(`Restored from v${oldest}`, { exact: true }).first()).toBeVisible()
+      await expect(historyDialog(page).getByText(`Restored from v${oldest}`, { exact: true }).first()).toBeVisible()
       const after = await versionLabels(page)
       r.note(`after restore: ${after.map((n) => `v${n}`).join(', ')} (current v${newest + 1}, restored from v${oldest})`)
       expect(after.length, 'restore adds a version, nothing is rewritten').toBe(labels.length + 1)
+      await page.keyboard.press('Escape')
+      await expect(historyDialog(page)).toHaveCount(0)
       const restoredDoc = await jsonOf(res)
       const restoredId = stringField(isRecord(restoredDoc['document']) ? restoredDoc['document'] : undefined, 'document_id')
       if (restoredId !== undefined) writeState({ documents: { prfaq: restoredId } })
@@ -815,7 +837,7 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       await openTab(page, 'documents')
       await docButton(page, title, 'prd').click()
       for (const [item, ext] of [['Download as Markdown', 'md'], ['Download as TXT', 'txt']] as const) {
-        await page.getByRole('button', { name: 'Download options' }).first().click()
+        await page.getByRole('button', { name: DOCUMENT_MENU, exact: true }).first().click()
         const download = page.waitForEvent('download')
         await page.getByRole('menuitem', { name: item }).or(page.getByRole('button', { name: item })).first().click()
         const file = await download
@@ -836,7 +858,7 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
           }
         }).observe(document.body, { childList: true })
       })
-      await page.getByRole('button', { name: 'Download options' }).first().click()
+      await page.getByRole('button', { name: DOCUMENT_MENU, exact: true }).first().click()
       // 5.35 relabel: the PDF export opens the browser's print dialog, so it says so.
       const pdfItem = 'Print or save as PDF'
       await page.getByRole('menuitem', { name: pdfItem }).or(page.getByRole('button', { name: pdfItem })).first().click()
@@ -923,7 +945,10 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const personas = listOf((await apiCall('admin', 'GET', `/projects/${projectId() ?? ''}`)).body, 'personas')
       const pointedAt = personas.map((p) => avatarKeyOfUrl(stringField(p, 'avatar_url') ?? '')).filter((k): k is string => k !== null).sort()
       const allIds = [...new Set([...ids, ...personas.map((p) => stringField(p, 'persona_id') ?? '').filter((id) => id !== '')])]
-      const beforeObjects = avatarObjects(allIds)
+      // Every persona points at its avatar object (step 02 proves each has one): an empty list proves nothing.
+      expect(pointedAt, 'every persona points at an avatar object').toHaveLength(personas.length)
+      expect(pointedAt.length, 'the project has personas whose avatars the sweep must remove').toBeGreaterThan(0)
+      const beforeObjects = await avatarObjects(allIds)
       if (beforeObjects === null) {
         test.info().annotations.push({ type: 'skip', description: NO_RAW_BUCKET })
         r.note(NO_RAW_BUCKET)
@@ -948,7 +973,7 @@ test.describe('s3: personas, avatars, documents (admin, e2e project)', () => {
       const check = await apiCall('admin', 'GET', `/projects/${projectId() ?? ''}`, undefined, { expect: [404] })
       r.note(`GET /projects/{id} after delete -> ${check.status}`)
       expect(check.status).toBe(404)
-      const afterObjects = avatarObjects(allIds)
+      const afterObjects = await avatarObjects(allIds)
       // Every conversation this run started (the stream tap records them as `assistant stream <id>`).
       const conversations = await deleteConversations(runConversations(specLedger()))
       const list = await apiCall('admin', 'GET', '/projects')

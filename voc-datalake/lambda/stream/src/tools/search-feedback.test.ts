@@ -6,6 +6,7 @@ import { DAY_SCAN_CONCURRENCY, MAX_LOOKBACK_DAYS, MAX_SAMPLE_WALK_DAYS } from '.
 import { FEEDBACK_BY_ID_INDEX } from '../indexes.js';
 import { nth } from '../lib/nth-fixtures.js';
 import { executeSearchFeedback } from './search-feedback.js';
+import { NO_FLOOR } from '../assistant/tools/server/feedback-floor.js';
 import {
   ALL_CATEGORIES,
   NO_PROSE_GAPS,
@@ -100,6 +101,22 @@ describe('executeSearchFeedback', () => {
     const result = await runSearch(docClient, { channel: 'email', tag: 'vip', dims: { product: 'app' } }, { days: 7 });
 
     expect(result.items.map((item) => item.feedback_id)).toStrictEqual(['hit123']);
+  });
+
+  it('leaves the VoC app\'s own micro-feedback out, whatever the search or the on-screen floor asks (7.66.00)', async () => {
+    const items = [
+      makeFeedbackItem({ feedback_id: 'cust123', tags: ['beta'] }),
+      makeFeedbackItem({ feedback_id: 'app123', tags: ['voc_app'] }),
+      makeFeedbackItem({ feedback_id: 'spaced123', tags: [' VOC_APP ', 'beta'] }),
+    ];
+    const floor = { ...NO_FLOOR, lists: { tag: ['VOC_APP'] } };
+
+    const plain = await runSearch(createMockDocClient([items]), {}, { days: 7 });
+    const asked = await runSearch(createMockDocClient([items]), { tag: 'Voc_App' }, { days: 7 });
+    const onScreen = await runSearch(createMockDocClient([items]), {}, { days: 7, floor });
+
+    expect([plain, asked, onScreen].map((result) => result.items.map((item) => item.feedback_id)))
+      .toStrictEqual([['cust123'], [], []]);
   });
 
   it('applies sentiment filter from tool input', async () => {
@@ -840,6 +857,18 @@ describe('truncation is reported (mirrors metrics_handler._scan_recent_items is_
       lacks: ['90-day window', 'INCOMPLETE RESULTS'],
     })).toStrictEqual(NO_PROSE_GAPS);
     warn.mockRestore();
+  });
+
+  it('answers a micro-feedback answer by its id as a missing id (8.00.00, G215)', async () => {
+    // Only its form's own pages read it by id (lambda/shared/app_feedback_tag.py `readable_by_id`); the date scan
+    // that follows leaves it out too.
+    const feedbackId = 'abcdef1234567890abcdef1234567890';
+    const answer = makeFeedbackItem({ feedback_id: feedbackId, source_platform: 'feedback_form', tags: [' VOC_APP '] });
+    const docClient = createMockDocClient([[answer], [answer]]);
+
+    const result = await runSearch(docClient, { query: feedbackId }, { days: 7 });
+
+    expect(result.items).toStrictEqual([]);
   });
 
   it('still falls through to the date scan when the ID index has no such row', async () => {

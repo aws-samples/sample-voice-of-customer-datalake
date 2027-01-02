@@ -46,9 +46,11 @@
     "prfaq": "Draft a PR/FAQ",
     "compare": "Compare with last month",
     "openRadar": "Open Radar",
+    "openCategories": "Open in Categories",
     "investigatePrompt": "Investigate this card from my morning brief: \"{{title}}\". {{body}} What is behind it, and how big is it?",
     "prfaqPrompt": "Draft a PR/FAQ for a fix based on this card from my morning brief: \"{{title}}\". {{body}}",
-    "comparePrompt": "Compare this with last month: \"{{title}}\". What changed, and is it getting better or worse?"
+    "comparePrompt": "Compare this with last month: \"{{title}}\". What changed, and is it getting better or worse?",
+    "more": "More ways to ask about {{title}}"
   },
   "todo": {
     "title": "Things to do",

@@ -103,5 +103,9 @@
     "removeSubcategory": "Quitar el filtro {{name}}"
   },
   "uncategorised": "Sin categoría",
-  "uncategorisedHint": "Reseñas de este periodo sin ninguna categoría"
+  "uncategorisedHint": "Reseñas de este periodo sin ninguna categoría",
+  "urlRange": {
+    "clear": "Quitar el intervalo",
+    "showing": "Del {{from}} al {{to}} (desde un enlace)"
+  }
 }

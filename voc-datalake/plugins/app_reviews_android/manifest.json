@@ -11,8 +11,7 @@
       "enabled": true,
       "schedule": "rate(30 minutes)",
       "timeout": 600,
-      "memory": 1024,
-      "selfInvoke": true
+      "memory": 1024
     }
   },
 
@@ -31,6 +30,22 @@
       "type": "text",
       "placeholder": "com.example.app",
       "required": true,
+      "secret": false
+    },
+    {
+      "key": "lang",
+      "label": "Review Language (optional: reads only reviews written in it, e.g. ko)",
+      "type": "text",
+      "placeholder": "en",
+      "required": false,
+      "secret": false
+    },
+    {
+      "key": "country",
+      "label": "Store Country (optional, e.g. kr)",
+      "type": "text",
+      "placeholder": "us",
+      "required": false,
       "secret": false
     },
     {
@@ -88,5 +103,9 @@
     "sort_by": "newest",
     "max_reviews_per_run": "500",
     "frequency_minutes": "1440"
+  },
+
+  "capabilities": {
+    "connectors": { "identityField": "package_name", "kind": "google_play", "sourceSuffix": "_Android" }
   }
 }

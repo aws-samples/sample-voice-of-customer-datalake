@@ -43,6 +43,8 @@ export interface UnsavedChangesGuardOptions {
   readonly onDiscard?: () => void
   /** False when the draft cannot be saved as it stands (invalid): Save is disabled. */
   readonly canSave?: boolean
+  /** Why Save is disabled, when it is not the draft's problems (the default text names those). */
+  readonly cannotSaveReason?: string
   /** Which route changes need the dialog. Default: any change of path or query. */
   readonly shouldBlock?: (current: Location, next: Location) => boolean
 }
@@ -74,7 +76,7 @@ async function saveSucceeded(onSave: () => Promise<boolean>): Promise<boolean> {
 }
 
 export function useUnsavedChangesGuard({
-  dirty, onSave, onDiscard, canSave = true, shouldBlock = pathOrQueryChanged,
+  dirty, onSave, onDiscard, canSave = true, cannotSaveReason, shouldBlock = pathOrQueryChanged,
 }: UnsavedChangesGuardOptions): UnsavedChangesGuard {
   const inDataRouter = useContext(UNSAFE_DataRouterContext) !== null
   const [pending, setPending] = useState<Pending | null>(null)
@@ -189,6 +191,7 @@ export function useUnsavedChangesGuard({
           saving={saving}
           saveFailed={saveFailed}
           canSave={canSave}
+          cannotSaveReason={cannotSaveReason}
           onSave={() => { void save() }}
           onDiscard={discard}
           onCancel={() => close(false)}

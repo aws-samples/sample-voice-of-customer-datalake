@@ -1,5 +1,5 @@
 /**
- * @fileoverview Question fixtures several builder specs share: a one-option single choice, a Contact info question
+ * @fileoverview Question fixtures several builder specs share: a one-option single choice and its two-option twin, a Contact info question
  * and a two-by-two matrix. Specs spread them to vary one field (`{ ...WHY_CHOICE, required: false }`).
  *
  * @module pages/FeedbackForms/test/questionFixtures
@@ -13,6 +13,11 @@ export const en = (text: string) => ({ en: text })
 export const WHY_CHOICE: ChoiceQuestion = {
   id: 'q_reason', type: 'single_select', headline: en('Why?'), required: true,
   options: [{ code: 'price', label: en('Price') }], other: { enabled: false }, none: { enabled: false }, shuffle: 'none', display: 'list',
+}
+
+/** "Why?" with two options, Price and Bugs. */
+export const PRICE_OR_BUGS: ChoiceQuestion = {
+  ...WHY_CHOICE, options: [{ code: 'price', label: en('Price') }, { code: 'bugs', label: en('Bugs') }],
 }
 
 /** Contact info asking for a name and a (required) email; the question itself is `required` or not. */

@@ -49,6 +49,14 @@ EXEMPT = {
     # The image model's Settings test, same contract: ONE paid image call whose throttle
     # is the answer the admin asked for (a retry would also bill a second image).
     'shared/image_model_status.py': 'a throttle is the image probe result, never retried',
+    # The engineering agents' harness runs inside each agent's session, stdlib + boto3 only (the images do not ship
+    # shared/), so it CANNOT import shared/; it builds its own client with botocore's adaptive retries (8 attempts).
+    'engineering/runtime/harness/main.py': 'cannot import shared/ by design; its client retries (adaptive)',
+    # The benchmark's driver (part E) meters the harness's own client (main.bedrock_client, the adaptive retries
+    # above): its one call passes each request through after reserving its worst case, and every resend botocore
+    # makes is reserved too. A second retry layer would send what the meter never reserved.
+    'engineering/benchmark/drive.py': "meters the harness's client, which retries (adaptive)",
+    'engineering/runtime/harness/converse_loop.py': 'cannot import shared/ by design; main.py builds its client with retries',
 }
 
 
@@ -258,7 +266,7 @@ class TestThePolicyCostsTheApiHandlersNothingAtColdStart:
     diff with modules that are in both bundles by construction.
 
     Requires Python 3.10+ in the subprocess for `sys.stdlib_module_names`. The
-    runtime is 3.14 and the venv 3.13; on anything older the assertion below
+    runtime is 3.15 and the gates' venv 3.12 or newer; on anything older the assertion below
     reports the subprocess's own stderr rather than a wrong answer.
     """
 

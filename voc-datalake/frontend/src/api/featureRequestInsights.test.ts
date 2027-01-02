@@ -26,13 +26,13 @@ describe('getFeatureRequestInsights', () => {
   it('asks for one board and window', async () => {
     fetchApi.mockResolvedValue(INSIGHTS)
     await getFeatureRequestInsights({ board: 'brd_sales', days: 90 })
-    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=90&board=brd_sales', undefined)
+    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=90&board=brd_sales', { method: 'GET' })
   })
 
   it('leaves the board out for every board', async () => {
     fetchApi.mockResolvedValue(INSIGHTS)
     await getFeatureRequestInsights({ days: 0 })
-    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=0', undefined)
+    expect(fetchApi).toHaveBeenCalledWith('/feature-requests/insights?days=0', { method: 'GET' })
   })
 
   it('reads a well-formed answer, an uncategorized row as no category', async () => {

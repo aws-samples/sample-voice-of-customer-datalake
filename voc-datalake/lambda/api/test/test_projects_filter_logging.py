@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import projects
-from shared.exceptions import ConfigurationError, ValidationError
+from shared.exceptions import ConfigurationError
 
 SENTINEL = 'QW_PRIVATE_FILTER_SENTINEL'
 
@@ -30,25 +30,12 @@ def test_persona_generation_logs_no_custom_instructions_or_selection_values():
     with patch.object(projects, 'projects_table', None), \
             patch.object(projects, 'logger') as logger, \
             pytest.raises(ConfigurationError):
-        projects.generate_personas('project-1', filters)
+        projects.generate_personas('project-1', filters, workspace=None)
     assert SENTINEL not in _logged(logger)
     logger.info.assert_any_call('[PERSONA] Filters', extra={'filters': {
         'days': 30, 'persona_count': 2, 'sources_count': 1, 'categories_count': 1,
         'other_field_count': 1,
     }})
-
-
-def test_research_fallback_logs_no_project_filter_text_or_selection_values():
-    project_filters = {'sources': [SENTINEL], 'categories': [], 'sentiments': [],
-                       'days': 7, 'custom_instructions': SENTINEL}
-    with patch.object(projects, 'projects_table', MagicMock()), \
-            patch.object(projects, 'get_project',
-                         return_value={'project': {'filters': project_filters}}), \
-            patch.object(projects, 'get_scoped_feedback_context', return_value=[]), \
-            patch.object(projects, 'logger') as logger, \
-            pytest.raises(ValidationError):
-        projects.run_research('project-1', {'question': 'q'}, category_scope=None)
-    assert SENTINEL not in _logged(logger)
 
 
 @pytest.mark.parametrize('filters', [None, 'text', ['a']])

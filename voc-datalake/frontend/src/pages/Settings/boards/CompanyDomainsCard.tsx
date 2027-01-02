@@ -2,16 +2,18 @@
  * @fileoverview Boards → Company domains: the email domains that count as the company's. A board
  * whose audience is "company" admits people at them, and participants outside them may be refused
  * (docs/participants.md). Moved here from the participant-email card; same setting, saved alone
- * (`PUT /participants/settings {company_domains}`). Admin-only save.
+ * (`PUT /participants/settings {company_domains}`). Admin-only save: in a workspace its admins
+ * (pages/Participants/useManagesParticipants.ts), outside one the deployment's `admins`.
  * @module pages/Settings/boards/CompanyDomainsCard
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Building2, Loader2, Save } from 'lucide-react'
+import SavedStatus from '../../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar'
 import { MAX_COMPANY_DOMAINS, participantsApi, participantsKeys } from '../../../api/participantsApi'
-import { useIsAdmin } from '../../../store/authStore'
+import { useManagesParticipants } from '../../Participants/useManagesParticipants'
 import DomainChipsInput from '../DomainChipsInput'
 import { SettingsLoading, SettingsNotice } from '../SettingsNotice'
 import { useSaveEngagementSettings } from '../useSaveEngagementSettings'
@@ -30,13 +32,13 @@ function DomainsForm({ stored, canSave, saved, onSavedChange }: Readonly<{
         onChange={(next) => { onSavedChange(false); setDomains(next) }} />
       <p className="text-xs text-muted">{t('boards.domains.hint')}</p>
       {canSave ? (
-        <StickyActionBar variant="inline" className="flex flex-wrap items-center gap-3 py-2">
+        <StickyActionBar variant="footer" className="flex flex-wrap items-center gap-3 py-2">
           <button type="submit" className="btn btn-primary btn-sm" disabled={!dirty || save.isPending}>
             {save.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />}
             {t('boards.domains.save')}
           </button>
           {save.isError ? <p role="alert" className="text-sm text-danger">{boardErrorMessage(save.error, t)}</p> : null}
-          {saved && !dirty ? <p role="status" className="text-sm text-ok">{t('boards.saved')}</p> : null}
+          <SavedStatus saved={saved && !dirty} label={t('boards.saved')} />
         </StickyActionBar>
       ) : null}
     </form>
@@ -45,7 +47,7 @@ function DomainsForm({ stored, canSave, saved, onSavedChange }: Readonly<{
 
 export default function CompanyDomainsCard() {
   const { t } = useTranslation('settings')
-  const isAdmin = useIsAdmin()
+  const isAdmin = useManagesParticipants()
   const view = useQuery({ queryKey: participantsKeys.settings(), queryFn: participantsApi.getSettings })
   const [saved, setSaved] = useState(false)
   const stored = view.data?.settings.company_domains

@@ -2,14 +2,14 @@
  * @fileoverview The form's style (audit §2.2, F5): the theme editor of the Questions tab's Style panel and of
  * Settings › Appearance, one component reading and writing the draft's theme (`useDraft`: one draft, one Save).
  *
- * Preset (VoC light, VoC dark, High contrast, "Your brand"; "Save as brand…" for admins) · Mode
+ * Preset (VoC light, VoC dark, High contrast, "Your brand"; "Save as brand…" for the workspace's admins) · Mode
  * (Light | Dark | Auto, and in Auto which palette is being edited) · the palette's three colours, with the derived
  * option edge · Corners (four presets and a 0–24 px slider) · Font (system stacks only) · Size · the live contrast
  * table with its one-click suggestions (theme/contrast.ts: the server's and the widget's rules).
  *
  * The palette being edited is the one the previews should show meanwhile, whatever the device prefers:
  * `onEditingSchemeChange` says which ('light' | 'dark'), and null when the editor goes. Built from the design system's
- * recipes (`tabs-track`/`tab`, `.input`, `.select`, `range`), it fits a 28–44 rem column and a dialog.
+ * recipes (`tabs-track`/`tab`, `.input`, `.select`, `range`), it fits a 28–44 rem column and a side sheet.
  *
  * @module pages/FeedbackForms/theme/ThemeEditor
  */

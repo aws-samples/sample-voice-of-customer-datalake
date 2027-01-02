@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from moto import mock_aws
 
-from shared import source_profiles
+from shared import retention_defaults, source_profiles
 from shared.dimension_config import validate_dimensions
 from shared.source_profiles import (
     PII_ALLOW,
@@ -21,7 +21,10 @@ from shared.source_profiles import (
     profile_for,
     validate_source_profiles,
 )
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.moto_tables import create_pk_sk_table
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 _DIMENSIONS = validate_dimensions([
     {'key': 'product', 'values': [{'name': 'app'}, {'name': 'web'}]},
@@ -51,7 +54,9 @@ def _fresh_cache():
 
 class TestValidateSourceProfilesNormalises:
     def test_a_minimal_profile_gets_every_default(self):
-        assert validate_source_profiles([{'id': 'support_tickets'}], _DIMENSIONS) == [_defaults('support_tickets')]
+        # A new profile sent without pii starts at redact (7.122.00); every other field at its default.
+        assert validate_source_profiles([{'id': 'support_tickets'}], _DIMENSIONS) == [
+            {**_defaults('support_tickets'), 'pii': 'redact'}]
 
     def test_a_full_profile_round_trips_trimmed_and_unknown_keys_dropped(self):
         result = validate_source_profiles([{
@@ -185,15 +190,15 @@ class TestLoadSourceProfiles:
 class TestProfileFor:
     def test_returns_the_matching_profile(self):
         profiles = validate_source_profiles([{'id': 'a', 'pii': 'redact'}, {'id': 'b'}], _DIMENSIONS)
-        assert profile_for(profiles, 'a')['pii'] == 'redact'
+        assert profile_for(profiles, 'a', default_pii=None)['pii'] == 'redact'
 
     def test_an_unknown_source_gets_the_full_default_profile(self):
-        assert profile_for([], 'webscraper') == _defaults('webscraper')
+        assert profile_for([], 'webscraper', default_pii=None) == _defaults('webscraper')
 
     def test_the_result_is_a_copy_the_caller_may_mutate(self):
         profiles = validate_source_profiles([{'id': 'a', 'tags': ['x'], 'dimension_defaults': {'product': 'app'}}],
                                             _DIMENSIONS)
-        copy = profile_for(profiles, 'a')
+        copy = profile_for(profiles, 'a', default_pii=None)
         copy['tags'].append('y')
         copy['dimension_defaults']['product'] = 'web'
         assert profiles[0]['tags'] == ['x']
@@ -203,7 +208,7 @@ class TestProfileFor:
 @contextmanager
 def _stored_profiles(
     monkeypatch: pytest.MonkeyPatch, sources: object = None, error: Exception | None = None,
-) -> Generator[MagicMock]:
+) -> Generator[MagicMock, None, None]:
     """An aggregates table holding *sources* (or failing every read with *error*), wired in as the module's resource."""
     monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
     table = MagicMock()
@@ -213,12 +218,15 @@ def _stored_profiles(
         table.get_item.return_value = {'Item': {'sources': sources}} if sources is not None else {}
     resource = MagicMock()
     resource.Table.return_value = table
-    with patch('shared.source_profiles.get_dynamodb_resource', return_value=resource):
+    # The platform's retention defaults (7.133.00) present with no window, from their own cache: these tests count the
+    # profiles' reads alone (shared/test/test_retention_defaults.py tests the row's).
+    with patch('shared.source_profiles.get_dynamodb_resource', return_value=resource), \
+            patch.dict(retention_defaults._cache, {'windows': {}, 'expires': float('inf'), 'state': 'ok'}):
         yield table
 
 
 @contextmanager
-def _clock(readings: list[float]) -> Generator[MagicMock]:
+def _clock(readings: list[float]) -> Generator[MagicMock, None, None]:
     """The module's own clock reads *readings* in turn (the logger keeps the real one)."""
     with patch.object(source_profiles, 'time') as fake_time:
         fake_time.time.side_effect = readings
@@ -288,3 +296,51 @@ class TestCachedSourceProfileStrict:
         with _stored_profiles(monkeypatch, [{'id': 'support', 'tags': ['x']}]):
             cached_source_profile_strict('support')['tags'].append('y')
             assert cached_source_profile_strict('support')['tags'] == ['x']
+
+
+
+def test_each_workspace_has_its_own_cached_profiles(monkeypatch):
+    """The workspace's profile, not the deployment's; read once per TTL; a failed read is that workspace's alone."""
+    from unittest.mock import MagicMock
+
+    from shared import source_profiles
+    from shared.source_profiles import (
+        SourceProfilesUnavailable,
+        cached_source_profile_strict,
+        clear_source_profiles_cache,
+        source_profile_configured,
+    )
+    from shared.ws_repo import WorkspaceScope
+
+    ws, broken = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+    monkeypatch.setenv('AGGREGATES_TABLE', 'aggregates')
+    rows = {'SETTINGS#sources': [{'id': 'app', 'label': 'App', 'pii': 'allow'}],
+            f'WS#{ws}#SETTINGS#sources': [{'id': 'app', 'label': 'App', 'pii': 'redact'}]}
+
+    def get_item(Key, **_):
+        if Key['pk'].startswith(f'WS#{broken}'):
+            raise RuntimeError('Throttled')
+        return {'Item': {'sources': rows[Key['pk']]}} if Key['pk'] in rows else {}
+
+    table = MagicMock()
+    table.get_item.side_effect = get_item
+    resource = MagicMock()
+    resource.Table.return_value = table
+    monkeypatch.setattr(source_profiles, 'get_dynamodb_resource', lambda: resource)
+    # The platform's windows (7.133.00) present and empty, from their own cache.
+    monkeypatch.setattr(retention_defaults, '_cache', {'windows': {}, 'expires': float('inf'), 'state': 'ok'})
+    clear_source_profiles_cache()
+    try:
+        assert cached_source_profile_strict('app')['pii'] == 'allow'
+        assert cached_source_profile_strict('app', WorkspaceScope(ws))['pii'] == 'redact'
+        assert source_profile_configured('app', WorkspaceScope(ws)) is True
+        assert table.get_item.call_count == 2   # one read per scope inside the TTL
+        try:
+            cached_source_profile_strict('app', WorkspaceScope(broken))
+        except SourceProfilesUnavailable:
+            pass
+        else:
+            raise AssertionError('a failed read of the workspace must raise')
+        assert cached_source_profile_strict('app')['pii'] == 'allow'
+    finally:
+        clear_source_profiles_cache()

@@ -6,7 +6,7 @@
  * statement, plus `{op: skipped} → X` for an optional one. On load, such a trailing rule (or pair, same target) reads
  * back as Otherwise; anything else stays an ordinary rule. The round trip is lossless.
  *
- * A consent has no value to compare: "is accepted" is `submitted`, "is not accepted" `skipped` (an unticked
+ * A consent has no value to compare (7.58.02): "is accepted" is `submitted`, "is not accepted" `skipped` (an unticked
  * box is no answer, to the server and the widget alike), the only ops the server takes for it
  * (`schemas/form-logic-ops.json`). A rule written before as `equals true` / `equals false` reads as those
  * (`currentRule`), and is written so the next time its question's logic is.
@@ -149,4 +149,3 @@ export function matchesEverything(question: Question, rule: Rule, next: Rule | u
   if (question.required || question.type === 'statement') return true
   return next?.when.op === 'skipped'
 }
-

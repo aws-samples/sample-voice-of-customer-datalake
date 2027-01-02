@@ -1,15 +1,24 @@
-"""Plugin-scoped reads of the shared API-credentials secret.
+"""Plugin-scoped reads of an API-credentials secret.
 
 Named `plugin_secrets`, not `secrets`: `plugins/_shared` is on `sys.path` in the
 deployed bundle (the ingestor handler sits at the bundle root beside `_shared/`),
 and a module called `secrets.py` there shadows the stdlib `secrets` for anything
 that imports it — six modules in this tree do.
 
-Every plugin Lambda reads ONE Secrets Manager secret whose keys are namespaced
-`<plugin_id>_<key>` (CDK seeds them that way in `aggregateSecrets()`, and the
-only writers — `integrations_handler` and `scrapers_handler` — always prefix).
-The namespace prefix is therefore the entire isolation boundary: all ingestion
-Lambdas share one IAM role, so IAM cannot provide a second layer (issue #251).
+Which secret: this module reads the deployment's SHARED secret, which a
+deployment-wide run (an event that names no workspace) and a delivery to
+`/webhooks/{plugin}` use, on a deployment NOT on workspaces only (an existing one
+before its migration): on workspaces there is no shared secret, no SECRETS_ARN and
+no grant on it (8.00.00), and a run naming no workspace is refused before it gets
+here. A run or a delivery in a workspace does not come here: it reads that
+workspace's own SSM parameter of its plugin only (docs/multi-workspace.md, decision
+19, `shared/workspace_credentials.py`), one per plugin, and there IAM is the
+boundary between plugins: every plugin's ingestor has a role of its own, which may
+read only its plugin's parameter names (lib/stacks/ingestion-roles.ts, 8.00.00). In
+the shared secret the keys are namespaced `<plugin_id>_<key>` (the API's writers,
+`integrations_handler` and `scrapers_handler`, always prefix), and inside it the
+namespace prefix is the entire isolation boundary between plugins: every ingestor
+role may read the one secret, so IAM cannot provide a second layer there (issue #251).
 
 Two rules follow from that, and this module is the single choke point for both,
 so neither base class can drift from the other:
@@ -57,7 +66,9 @@ What this boundary does NOT guarantee:
       its own `app_id` — a stored key needs no colliding manifest to exist.
 
   Neither guard is retroactive: a key stored before they existed survives, and
-  this scan still hands it over. Only deleting it from the secret removes it.
+  this scan still hands it over. Only deleting it from the secret removes it:
+  `scripts/plugins/orphan_secret_keys.py` (8.00.00) lists and removes the keys
+  under no loaded plugin's prefix.
 """
 
 import os
@@ -76,20 +87,23 @@ from shared.exceptions import ConfigurationError, SecretUnreadableError
 from shared.logging import logger
 from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, is_valid_plugin_identifier
 
-__all__ = ["load_plugin_secrets"]
+__all__ = ["filter_plugin_secrets", "load_plugin_secrets"]
 
-# The shared API-credentials secret every plugin Lambda (ingestor and webhook) reads.
+# The deployment's shared API-credentials secret, read by a deployment-wide run (an event that names no workspace)
+# and a delivery to `/webhooks/{plugin}`, ingestor and webhook alike.
 SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 
 
 def load_plugin_secrets(plugin_id: object) -> dict:
-    """Read the shared secret and return *plugin_id*'s keys, prefix stripped.
+    """Read the deployment's shared secret and return *plugin_id*'s keys, prefix stripped.
 
-    The one read-and-evict wrapper both base classes call from ``_load_secrets``
-    (``BaseIngestor`` and ``BaseWebhook``), so the webhook path cannot keep
-    failing open after the ingestor path was fixed (issue #251). A webhook is the
-    more exposed of the two: its Lambda is reachable from the internet with no
-    Cognito authorizer in front of it.
+    The one read-and-evict wrapper both base classes (``BaseIngestor`` and
+    ``BaseWebhook``) call from ``_load_secrets`` for a deployment-wide run or
+    delivery, so the webhook path cannot keep failing open after the ingestor
+    path was fixed (issue #251). A webhook is the more exposed of the two: its
+    Lambda is reachable from the internet with no Cognito authorizer in front of
+    it. A run or delivery in a workspace does not come here: it reads that
+    workspace's own credentials parameter (decision 19).
 
     An absent SECRETS_ARN stays a warning rather than a raise: that is the
     env-var-not-wired case, not a namespace mismatch, and no secret is read at
@@ -194,7 +208,7 @@ def filter_plugin_secrets(plugin_id: object, all_secrets: object) -> dict:
                    "payload_type": type(all_secrets).__name__},
         )
         raise ConfigurationError(
-            f"Cannot load plugin secrets for '{plugin_id}': the shared secret is not "
+            f"Cannot load plugin secrets for '{plugin_id}': the secret is not "
             f"a JSON object, so it cannot carry '{prefix}*' keys."
         )
 
@@ -208,14 +222,15 @@ def filter_plugin_secrets(plugin_id: object, all_secrets: object) -> dict:
         # Hence the narrower type. The caller has already evicted the cache entry
         # so the next invocation retries, and `BaseIngestor` reports this without
         # recording a circuit-breaker failure: counting it would let five transient
-        # Secrets Manager errors in one window disable a healthy plugin's
-        # EventBridge schedule, which nothing in this tree re-enables.
+        # Secrets Manager errors in one window stop a healthy plugin (in that
+        # workspace, or its deployment-wide runs: since 8.00.00 a trip disables no
+        # schedule, circuit_breaker.py) until a run succeeds or an operator resets it.
         logger.error(
             "Refusing to load plugin secrets: secret payload is empty",
             extra={"plugin_id": plugin_id, "expected_prefix": prefix},
         )
         raise SecretUnreadableError(
-            f"Cannot load plugin secrets for '{plugin_id}': the shared secret is "
+            f"Cannot load plugin secrets for '{plugin_id}': the secret is "
             f"empty or unreadable, so no '{prefix}*' keys could be read."
         )
 
@@ -233,7 +248,7 @@ def filter_plugin_secrets(plugin_id: object, all_secrets: object) -> dict:
             extra={"plugin_id": plugin_id, "expected_prefix": prefix},
         )
         raise ConfigurationError(
-            f"Cannot load plugin secrets for '{plugin_id}': the shared secret "
+            f"Cannot load plugin secrets for '{plugin_id}': the secret "
             f"contains no '{prefix}*' keys. Check the plugin id and that its "
             "credentials were saved under that prefix."
         )

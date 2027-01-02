@@ -117,7 +117,9 @@ const updateDocument: Executor<UpdateDocumentArgs> = async (args, ctx) => {
 const createDocument: Executor<CreateDocumentArgs> = async (args, ctx) => {
   const res = await projectsApi.createDocument(args.project_id, { title: args.title, content: args.content, document_type: 'custom' })
   refreshAfterWrite(ctx, keysFor.projectRecord(args.project_id))
-  return { summary: `Created document "${args.title}" (${res.document.document_id}).`, data: { document_id: res.document.document_id } }
+  const documentId = res.document?.document_id
+  if (documentId === undefined) return { summary: `Created document "${args.title}".` }
+  return { summary: `Created document "${args.title}" (${documentId}).`, data: { document_id: documentId } }
 }
 
 const deleteDocument: Executor<DeleteDocumentArgs> = async (args, ctx) => {
@@ -191,7 +193,8 @@ const generateDocument: Executor<GenerateDocumentArgs> = async (args, ctx) => {
     feature_idea: args.feature_idea,
     data_sources: {
       feedback: true,
-      personas: personaIds.length > 0,
+      // On with none named: every persona of the project, a plan's new ones among them (`all_personas`).
+      personas: personaIds.length > 0 || args.all_personas === true,
       // The wizard sends research ids in the same list, flagged separately; the
       // model's single list may hold either, so both flags follow it.
       documents: documentIds.length > 0,

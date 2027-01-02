@@ -130,7 +130,9 @@ describe('the conversation in view survives a reload and a route change', () => 
     const land = deferGetSession(savedRecord())
     const user = reloadOn('/radar')
     await clickLauncherOpen(user)
-    await user.click(screen.getByRole('button', { name: 'New chat' }))
+    // New chat is the header More menu's first item (two actions beside the window's controls, rule 10).
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'New chat' }))
     expect(screen.queryByText('Opening your last conversation…')).not.toBeInTheDocument()
     await land()
     expect(screen.queryByText('Radar answer from before.')).not.toBeInTheDocument()

@@ -1,7 +1,7 @@
 /**
- * @fileoverview The responses' CSV export (docs/feedback-forms.md "Results and responses"): its two layouts,
+ * @fileoverview The responses' CSV export (7.61.00, docs/feedback-forms.md "Results and responses"): its two layouts,
  * `familiar` (the default: one header row Excel and Sheets read as it is, a UTF-8 BOM, choices joined with `;`) and
- * `detailed` (7.04.00's, kept for scripts), the optional row of ids, and the file's name.
+ * `detailed` (7.55.00's, kept for scripts), the optional row of ids, and the file's name.
  *
  * The API answers its name in `Content-Disposition`, which a cross-origin read cannot see (the API exposes
  * `Content-Type` and `ETag` only), so the app names the file itself, by the server's rule:
@@ -13,7 +13,7 @@ import { foldAccents } from '../pages/FeedbackForms/model/codes'
 
 type CsvLayout = 'familiar' | 'detailed'
 
-/** Which CSV to download: its layout, and whether to add a second header row of ids. */
+/** Which CSV to download: its layout, and (familiar only) a second header row of ids. */
 export interface CsvChoice {
   readonly layout: CsvLayout
   readonly ids: boolean

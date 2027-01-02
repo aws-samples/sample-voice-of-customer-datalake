@@ -1,7 +1,8 @@
 {
   "schema": "voc-workflow/1",
   "name": "Reviews → Prototype",
-  "description": "Aggregate the reviews in scope, choose or create the project, gather personas and research, write a PR/FAQ until the personas agree, build a prototype with the company design system, review it with the personas, then a final review and hand-off.",
+  "description": "Aggregate the reviews in scope, choose or create the project, gather personas and research, write a PR/FAQ until the personas agree, write the PRD from it, build a prototype with the company design system, review it with the personas, then a final review and hand-off.",
+  "gate_decider": "ai",
   "nodes": [
     { "id": "start", "type": "start", "position": { "x": 280, "y": 0 }, "data": { "title": "Start", "params": {} } },
     {
@@ -28,20 +29,24 @@
     { "id": "prfaq_review", "type": "persona_review", "position": { "x": 280, "y": 700 }, "data": { "title": "Persona review of the PR/FAQ", "params": { "target": "prfaq" }, "role": "persona" } },
     { "id": "prfaq_revise", "type": "revise_document", "position": { "x": 560, "y": 700 }, "data": { "title": "Revise the PR/FAQ", "params": { "target": "prfaq" }, "role": "worker" } },
     {
-      "id": "prototype", "type": "build_prototype", "position": { "x": 280, "y": 840 },
+      "id": "prd", "type": "write_prd", "position": { "x": 280, "y": 840 },
+      "data": { "title": "Write the PRD", "params": {}, "role": "worker", "instructions": "Turn the agreed PR/FAQ into requirements: use it, the personas and the research." }
+    },
+    {
+      "id": "prototype", "type": "build_prototype", "position": { "x": 280, "y": 980 },
       "data": { "title": "Build the prototype", "params": {}, "role": "worker", "instructions": "Follow the company design system's tokens and guidelines." }
     },
-    { "id": "prototype_review", "type": "persona_review", "position": { "x": 280, "y": 980 }, "data": { "title": "Persona review of the prototype", "params": { "target": "prototype" }, "role": "persona" } },
-    { "id": "prfaq_rework", "type": "revise_document", "position": { "x": 560, "y": 980 }, "data": { "title": "Rework the PR/FAQ", "params": { "target": "prfaq" }, "role": "worker" } },
-    { "id": "prototype_feedback", "type": "collect_prototype_feedback", "position": { "x": 840, "y": 980 }, "data": { "title": "Collect tester pins", "params": {}, "role": "worker" } },
-    { "id": "prototype_revise", "type": "revise_prototype", "position": { "x": 560, "y": 1120 }, "data": { "title": "Rebuild the prototype", "params": {}, "role": "worker" } },
+    { "id": "prototype_review", "type": "persona_review", "position": { "x": 280, "y": 1120 }, "data": { "title": "Persona review of the prototype", "params": { "target": "prototype" }, "role": "persona" } },
+    { "id": "prfaq_rework", "type": "revise_document", "position": { "x": 560, "y": 1120 }, "data": { "title": "Rework the PR/FAQ", "params": { "target": "prfaq" }, "role": "worker" } },
+    { "id": "prototype_feedback", "type": "collect_prototype_feedback", "position": { "x": 840, "y": 1120 }, "data": { "title": "Collect tester pins", "params": {}, "role": "worker" } },
+    { "id": "prototype_revise", "type": "revise_prototype", "position": { "x": 560, "y": 1260 }, "data": { "title": "Rebuild the prototype", "params": {}, "role": "worker" } },
     {
-      "id": "final_review", "type": "final_review", "position": { "x": 280, "y": 1260 },
-      "data": { "title": "Final review", "params": {}, "role": "reviewer", "instructions": "Check the PR/FAQ and prototype against the acceptance checklist." }
+      "id": "final_review", "type": "final_review", "position": { "x": 280, "y": 1400 },
+      "data": { "title": "Final review", "params": {}, "role": "reviewer", "instructions": "Check the PR/FAQ, the PRD and the prototype against the acceptance checklist." }
     },
-    { "id": "handoff", "type": "handoff", "position": { "x": 280, "y": 1400 }, "data": { "title": "Hand off to the owner", "params": {}, "role": "orchestrator" } },
-    { "id": "end", "type": "end", "position": { "x": 280, "y": 1540 }, "data": { "title": "Done", "params": { "status": "completed" } } },
-    { "id": "needs_human", "type": "end", "position": { "x": 560, "y": 1400 }, "data": { "title": "Needs a human", "params": { "status": "needs_human" } } }
+    { "id": "handoff", "type": "handoff", "position": { "x": 280, "y": 1540 }, "data": { "title": "Hand off to the owner", "params": {}, "role": "orchestrator" } },
+    { "id": "end", "type": "end", "position": { "x": 280, "y": 1680 }, "data": { "title": "Done", "params": { "status": "completed" } } },
+    { "id": "needs_human", "type": "end", "position": { "x": 560, "y": 1540 }, "data": { "title": "Needs a human", "params": { "status": "needs_human" } } }
   ],
   "edges": [
     { "id": "e_start__aggregate", "source": "start", "target": "aggregate" },
@@ -55,7 +60,8 @@
     { "id": "e_prfaq__prfaq_review", "source": "prfaq", "target": "prfaq_review" },
     { "id": "e_prfaq_review__prfaq_revise", "source": "prfaq_review", "target": "prfaq_revise", "label": "not_agreed" },
     { "id": "e_prfaq_revise__prfaq_review", "source": "prfaq_revise", "target": "prfaq_review" },
-    { "id": "e_prfaq_review__prototype", "source": "prfaq_review", "target": "prototype", "label": "agreed" },
+    { "id": "e_prfaq_review__prd", "source": "prfaq_review", "target": "prd", "label": "agreed" },
+    { "id": "e_prd__prototype", "source": "prd", "target": "prototype" },
     { "id": "e_prototype__prototype_review", "source": "prototype", "target": "prototype_review" },
     { "id": "e_prototype_review__prfaq_rework", "source": "prototype_review", "target": "prfaq_rework", "label": "not_agreed" },
     { "id": "e_prfaq_rework__prototype_feedback", "source": "prfaq_rework", "target": "prototype_feedback" },

@@ -34,6 +34,7 @@
     },
     "done": {
       "description": "Votre bulletin compte dans le score d'équipe de ce document. Vous pouvez réouvrir cette page depuis le même téléphone pour le modifier tant que le vote est ouvert.",
+      "erasureId": "L'identifiant de votre bulletin : {{id}}. Conservez-le : à votre demande, un administrateur efface ce bulletin avec lui.",
       "title": "Bulletin enregistré"
     },
     "loading": "Chargement de ce vote...",
@@ -58,6 +59,7 @@
   },
   "composition": {
     "addRow": "Ajouter une ligne",
+    "addFresherRow": "Ajouter une ligne avec les documents plus récents",
     "addRowHint": "Choisissez les documents que la nouvelle ligne doit contenir. Elle aura ses propres bulletins, ce projet peut donc être évalué selon plusieurs combinaisons.",
     "cancel": "Annuler",
     "delete": {

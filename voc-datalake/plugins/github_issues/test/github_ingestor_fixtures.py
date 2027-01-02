@@ -16,8 +16,11 @@ from github_fixtures import ISSUES_PATH, REPO, FakeGitHub
 from _shared.test.ingestor_fixtures import breaker_mock, with_mock_circuit_breaker
 from _shared.test.scoped_secret import scoped_secret
 from _shared.test.sqs_response_fixtures import echo_batch_success
+from _shared.test.workspace_fixtures import SCOPE, WS
+from shared.ws_repo import WorkspaceScope
 
-WATERMARK_KEY = f"test_source#repo#{REPO}"
+#: The repo's watermark in the workspace ``WS`` (``WS#{ws}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
+WATERMARK_KEY = f"WS#{WS}#test_source#repo#{REPO}"
 #: Pass as a secret's value to leave that key out of the secret altogether.
 ABSENT = None
 
@@ -27,13 +30,22 @@ class WatermarkTable:
 
     def __init__(self, initial: dict | None = None):
         self.values = dict(initial or {})
+        #: voc-aggregates' rows, when it stands in for that table too (a scheduled run's own row, base_ingestor.py).
+        self.rows: dict[tuple[str, str], dict] = {}
 
     def get_item(self, Key):
         value = self.values.get(Key["source"])
         return {"Item": {"value": value}} if value is not None else {}
 
-    def put_item(self, Item):
+    def put_item(self, Item, **_conditions):
+        if "pk" in Item:
+            self.rows[(Item["pk"], Item["sk"])] = dict(Item)
+            return
         self.values[Item["source"]] = Item["value"]
+
+    def update_item(self, Key, **_update):
+        """A run row's update (a scheduled run's own row): kept, its expression not applied."""
+        self.rows.setdefault((Key["pk"], Key["sk"]), {})
 
     def state(self) -> dict:
         return json.loads(self.values[WATERMARK_KEY])
@@ -57,9 +69,11 @@ class ObservedIngestor:
 
 @contextmanager
 def ingestor_with(
-    github: FakeGitHub, watermarks: WatermarkTable, *, deadline=None, **secrets: str | None,
-) -> Generator[ObservedIngestor]:
-    """The ingestor over *github* and *watermarks*; a secret given as ``ABSENT`` is left out."""
+    github: FakeGitHub, watermarks: WatermarkTable, *, deadline=None, scope: WorkspaceScope | None = SCOPE,
+    **secrets: str | None,
+) -> Generator[ObservedIngestor, None, None]:
+    """The ingestor over *github* and *watermarks*, running in *scope* (``WS``; None: deployment-wide); a secret
+    given as ``ABSENT`` is left out."""
     sqs = MagicMock()
     sqs.send_message_batch.side_effect = echo_batch_success
     merged: dict[str, str | None] = {"token": "ghp_secret_token", "repos": REPO, **secrets}
@@ -75,7 +89,7 @@ def ingestor_with(
         from github_issues.ingestor.handler import GitHubIssuesIngestor
 
         yield ObservedIngestor(
-            ingestor=with_mock_circuit_breaker(GitHubIssuesIngestor(deadline=deadline)),
+            ingestor=with_mock_circuit_breaker(GitHubIssuesIngestor(scope, deadline=deadline)),
             sqs=sqs,
             s3=s3.return_value,
         )

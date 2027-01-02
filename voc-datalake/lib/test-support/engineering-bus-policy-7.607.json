@@ -1,0 +1,323 @@
+{
+  "EngineeringBuscdkOnlyTheEngineeringPublishers53504D71": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnNotEquals": {
+        "aws:PrincipalArn": [
+          "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+          "arn:aws:iam::111111111111:role/b-voc-agents-api-123456789012-ap-southeast-7",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+        ]
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OnlyTheEngineeringPublishers"
+  },
+  "EngineeringBuscdkOwnSourceOnlyAgentsApi3F9199E1": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::111111111111:role/b-voc-agents-api-123456789012-ap-southeast-7"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/api"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyAgentsApi"
+  },
+  "EngineeringBuscdkOwnSourceOnlyBoard2BF52C19": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/board"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyBoard"
+  },
+  "EngineeringBuscdkOwnSourceOnlyBuilder4EE0F38B": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/builder/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyBuilder"
+  },
+  "EngineeringBuscdkOwnSourceOnlyCoach36B4984F": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/coach/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyCoach"
+  },
+  "EngineeringBuscdkOwnSourceOnlyCommitReviewerDD776AE6": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/commit-reviewer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyCommitReviewer"
+  },
+  "EngineeringBuscdkOwnSourceOnlyCommitterF5DCF7E7": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/committer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyCommitter"
+  },
+  "EngineeringBuscdkOwnSourceOnlyCoordinatorEF406867": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/conductor/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyCoordinator"
+  },
+  "EngineeringBuscdkOwnSourceOnlyDeliveryA897D864": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/supervisor"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyDelivery"
+  },
+  "EngineeringBuscdkOwnSourceOnlyFinalGo108F7BC9": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/final-go/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyFinalGo"
+  },
+  "EngineeringBuscdkOwnSourceOnlyFixer929D74A8": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/fixer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyFixer"
+  },
+  "EngineeringBuscdkOwnSourceOnlyGateRunnerD81A17F0": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/gate-runner/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyGateRunner"
+  },
+  "EngineeringBuscdkOwnSourceOnlyHunter31BD04DF": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/hunter/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyHunter"
+  },
+  "EngineeringBuscdkOwnSourceOnlyMapper601DBE23": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/mapper/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyMapper"
+  },
+  "EngineeringBuscdkOwnSourceOnlyPrAuthor83F7C366": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/pr-author/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyPrAuthor"
+  },
+  "EngineeringBuscdkOwnSourceOnlyPrReviewerD52AA0F2": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/pr-reviewer/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyPrReviewer"
+  },
+  "EngineeringBuscdkOwnSourceOnlySupervisorCDBB1CBC": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/supervisor"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlySupervisor"
+  },
+  "EngineeringBuscdkOwnSourceOnlyUnderstander9AC3B356": {
+    "Action": "events:PutEvents",
+    "Condition": {
+      "ArnEquals": {
+        "aws:PrincipalArn": "arn:aws:iam::123456789012:role/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      },
+      "StringNotEquals": {
+        "events:source": "voc.engineering/agent/understander/${aws:PrincipalTag/ws}/${aws:PrincipalTag/run}/${aws:PrincipalTag/agent}"
+      }
+    },
+    "Effect": "Deny",
+    "Principal": {
+      "AWS": "*"
+    },
+    "Resource": "arn:aws:events:ap-southeast-7:123456789012:event-bus/b-voc-engineering-123456789012-ap-southeast-7",
+    "Sid": "cdk-OwnSourceOnlyUnderstander"
+  }
+}

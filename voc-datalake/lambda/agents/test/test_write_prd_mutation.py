@@ -24,6 +24,7 @@ from agents.test.document_node_fixtures import (
     projects_fake,
     stubbed_context_blocks,
 )
+from shared import methodology
 
 
 @pytest.fixture(autouse=True)
@@ -40,6 +41,18 @@ class TestStartWritesAPrd:
 
         projects_fake(ctx).assert_called_once_with(
             'POST', '/projects/p1/document', body=document_post_body('prd'), path_parameters={'project_id': 'p1'})
+
+    def test_the_prd_reads_the_runs_prfaq(self):
+        """8.00.00 live fix: a PRD is written from the run's PR/FAQ (the methodology's order), so the PR/FAQ is among
+        its selected documents, once, and its methodology block does not report the PR/FAQ "not selected"."""
+        ctx = node_ctx('prd', documents={'research': 'd_r', 'prfaq': 'd_f'})
+
+        write_prd.start(ctx)
+
+        body = projects_fake(ctx).call_args.kwargs['body']
+        assert body == {**document_post_body('prd'), 'selected_document_ids': ['d_r', 'd_f']}
+        items = [{'sk': 'PERSONA#per_1'}, {'sk': 'PRFAQ#d_f', 'document_id': 'd_f'}]
+        assert methodology.for_document_request('prd', items, body)['skipped'] == []
 
     def test_the_pending_result_names_the_prd(self):
         result = write_prd.start(node_ctx('prd'))

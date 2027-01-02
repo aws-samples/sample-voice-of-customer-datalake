@@ -6,8 +6,9 @@ them (every object version), and a whole-source erasure sweeps what is left unde
 """
 
 from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, days_ago, put_feedback, queue_erasure_job
+from jobs.retention.test.conftest import BUCKET, days_ago, erasure_job, put_feedback
 from shared.retention import silver_source_prefix
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_00000000beef'
 BASIS = 'GDPR art. 17 request #456'
@@ -32,14 +33,13 @@ def test_an_erased_item_takes_every_kept_version_with_it(aws, worker_context):
     _kept_version(aws, 'web', 'f1', '20260102T000000000000Z-1a1b1c1d')
     other = _kept_version(aws, 'web', 'f2')
 
-    handler.handle_event(queue_erasure_job(aws, JOB_ID, 'author', 'Jane', legal_basis=BASIS), worker_context)
+    handler.handle_event(erasure_job(aws, JOB_ID, 'author', 'Jane', legal_basis=BASIS), worker_context)
 
     assert _versions(aws) == {other}
 
 
 def test_a_retention_delete_takes_the_kept_versions_too(aws, worker_context):
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [
-        {'id': 'web', 'label': 'Web', 'retention_days': 30, 'retention_legal_basis': BASIS}]})
+    put_moved_windows(aws['aggregates'], [{'id': 'web', 'retention_days': 30, 'retention_legal_basis': BASIS}])
     put_feedback(aws, 'old', date=days_ago(400))
     _kept_version(aws, 'web', 'old')
 
@@ -54,7 +54,7 @@ def test_a_whole_source_erasure_sweeps_silver_of_that_source_only(aws, worker_co
     orphan = _kept_version(aws, 'web', 'gone-already')
     kept_elsewhere = _kept_version(aws, 'web_shop', 'f9')
 
-    handler.handle_event(queue_erasure_job(aws, JOB_ID, 'source', 'web', 'web', legal_basis=BASIS), worker_context)
+    handler.handle_event(erasure_job(aws, JOB_ID, 'source', 'web', source='web', legal_basis=BASIS), worker_context)
 
     assert orphan not in _versions(aws)
     assert _versions(aws) == {kept_elsewhere}

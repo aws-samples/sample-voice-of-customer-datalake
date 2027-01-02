@@ -18,6 +18,7 @@ from types import ModuleType, SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+import boto3
 from moto import mock_aws
 
 from shared import assist_jobs
@@ -26,8 +27,15 @@ from shared.test.moto_tables import create_pk_sk_table
 WORKER_FUNCTION = 'voc-test-assist'
 
 
+def stored_job(pk: str, job_id: str) -> dict[str, Any]:
+    """The assist job row ``pk`` / ``JOB#{job_id}`` of the moto ``jobs`` table, read strongly consistent ({} for
+    none)."""
+    jobs = boto3.resource('dynamodb', region_name='us-east-1').Table('jobs')
+    return jobs.get_item(Key={'pk': pk, 'sk': f'JOB#{job_id}'}, ConsistentRead=True).get('Item') or {}
+
+
 @contextmanager
-def inline_assist_worker(handler: ModuleType, lambda_context: Any, *, run_worker: bool = True) -> Generator[SimpleNamespace]:
+def inline_assist_worker(handler: ModuleType, lambda_context: Any, *, run_worker: bool = True) -> Generator[SimpleNamespace, None, None]:
     """A moto jobs table plus a worker invoke that runs ``handler.lambda_handler`` in-process."""
     def _invoke(function_name: str, payload: dict) -> None:
         # Only the configured twin runs the work; tests read `invoke.call_args` for the name.

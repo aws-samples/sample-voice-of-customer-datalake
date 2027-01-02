@@ -6,13 +6,17 @@
  *   (≤ 200). Read leniently at runtime (the project schemas keep unknown keys): absent or malformed
  *   reads as none.
  * - `linkFeatureRequestCitations` turns the model's `[FR:<request_id>]` citations in markdown into
- *   links to the request on its board (`/feature-requests?request=<id>`, which opens it there). The
- *   rendered text stays `[FR:<id>]`, so a comment anchored on it still finds it.
+ *   links to the request on its board (`/feature-requests/requests/<id>`, which opens it there; inside a workspace
+ *   under its `/workspace/<slug>`, `pageHref`, as the markdown's link is a plain `href`). The rendered text stays
+ *   `[FR:<id>]`, so a comment anchored on it still finds it. A project's requests are its own scope's (8.00.00: a
+ *   workspace's project cites that workspace's boards), so the links open in a workspace too.
  *
  * @module pages/ProjectDetail/featureRequestCitations
  */
 import { z } from 'zod'
 import { nonBlankStringList } from '../../api/lenientFields'
+import { requestLookupPath } from '../FeatureRequests/boardPaths'
+import { pageHref } from '../../workspace/workspacePath'
 
 /** The most request ids an artefact stores (the backend's cap). */
 const MAX_FEATURE_REQUEST_IDS = 200
@@ -37,10 +41,10 @@ export function featureRequestIdsOf(artefact: unknown): string[] {
 
 /** The in-app link that opens one request on its board. */
 export function featureRequestHref(requestId: string): string {
-  return `/feature-requests?${new URLSearchParams({ request: requestId }).toString()}`
+  return requestLookupPath(requestId)
 }
 
 /** `markdown` with every `[FR:<id>]` citation linked to its request (the visible text unchanged). */
 export function linkFeatureRequestCitations(markdown: string): string {
-  return markdown.replace(CITATION, (_match, id: string) => `[\\[FR:${id}\\]](${featureRequestHref(id)})`)
+  return markdown.replace(CITATION, (_match, id: string) => `[\\[FR:${id}\\]](${pageHref(featureRequestHref(id))})`)
 }

@@ -11,6 +11,8 @@ import argparse
 from dataclasses import dataclass
 from typing import Any
 
+from operator_common import stack_workspaces_table
+
 CORE_STACK = 'VocCoreStack'
 API_STACK = 'VocApiStack'
 
@@ -24,6 +26,9 @@ class Deployment:
     bucket: str
     user_pool_id: str
     api_base: str | None  # e.g. https://abc.execute-api.<region>.amazonaws.com/v1, no trailing slash
+    # voc-workspaces has no stack output: read from the core stack's resources when an import names a workspace
+    # (`workspaces_table_name`), unless given here.
+    workspaces_table: str | None = None
 
 
 def stack_name(prefix: str, base: str) -> str:
@@ -69,6 +74,15 @@ def resolve(session: Any, prefix: str) -> Deployment:
         user_pool_id=_required(outputs, core, 'UserPoolId'),
         api_base=_api_base(cloudformation, stack_name(prefix, API_STACK)),
     )
+
+
+def workspaces_table_name(session: Any, prefix: str) -> str:
+    """The physical name of the core stack's voc-workspaces table (CloudFormation `ListStackResources`)."""
+    core = stack_name(prefix, CORE_STACK)
+    found = stack_workspaces_table(session.client('cloudformation'), core)
+    if found is None:
+        raise SystemExit(f'{core} has no WorkspacesTable; is this the right --prefix / --region?')
+    return found
 
 
 def session_for(region: str) -> Any:

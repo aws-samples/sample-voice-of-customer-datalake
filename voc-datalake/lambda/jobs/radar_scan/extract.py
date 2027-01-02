@@ -6,7 +6,7 @@ beta), ``promotion`` (prices, discounts, campaigns), ``partnership`` (partners, 
 announced as a partnership, acquisitions) or ``news`` (other company news); an unknown kind is
 ``news``. The results may be in any language; the summary is in English.
 
-One model call per step (``utilities`` surface, resolved by ``shared.model_config``):
+One model call per step (``utility`` surface, resolved by ``shared.model_config``):
 the results go to the model ONLY inside a ``web_results`` DATA block in the
 user prompt, and it answers JSON. The summary is the model's own words; the
 snippets themselves are never stored.
@@ -216,7 +216,7 @@ def extract_candidates(results: list[dict[str, Any]], ctx: ExtractContext, via: 
         return []
     answer = converse(
         prompt=_prompt(ctx.brand_label, results), system_prompt=SYSTEM_PROMPT,
-        max_tokens=1500, surface='utilities', step_name='radar_release_extract',
+        max_tokens=1500, surface='utility', step_name='radar_release_extract',
     )
     entries = _json_object(answer).get('releases')
     if not isinstance(entries, list):

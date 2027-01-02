@@ -7,12 +7,12 @@ body the synchronous route used to answer as `result`. Cheap refusals stay
 synchronous; the Background jobs list never shows an assist; a caller who cannot
 view the project gets 404 on the poll.
 """
-import json
 from contextlib import ExitStack
 from unittest.mock import patch
 
 import pytest
 import test_project_jobs_access as job_routes
+from moto_helpers import project_route_call
 
 # The same moto tables and project (owner + one editor) as the other job routes' suite.
 _tables = job_routes._tables
@@ -67,10 +67,7 @@ def world(tables, request, api_gateway_event, lambda_context, monkeypatch):
 
     class World:
         def call(self, claims, method, path, body=None):
-            event = api_gateway_event(method=method, path=path, body=body, claims=claims,
-                                      path_params={'project_id': path.split('/')[2]})
-            response = projects_handler.lambda_handler(event, lambda_context)
-            return response['statusCode'], json.loads(response['body'])
+            return project_route_call(api_gateway_event, lambda_context, claims, method, path, body)
 
         def work(self):
             outcomes = [projects_handler.lambda_handler(ev, lambda_context) for _, ev in invokes]
@@ -82,6 +79,13 @@ def world(tables, request, api_gateway_event, lambda_context, monkeypatch):
 
     with stack:
         yield World()
+
+
+def _assert_refused_starting_nothing(world, path, body, error):
+    status, answer = world.call(EDITOR, 'POST', f'/projects/{PROJECT}/{path}', body)
+
+    assert (status, answer) == (400, {'success': False, 'error': error})
+    assert world.jobs.scan()['Items'] == []
 
 
 class TestEveryAssistIsAJob:
@@ -145,10 +149,17 @@ class TestCheapRefusalsStaySynchronous:
         ('prfaq-autofill', {'answers': [None, 3]}, 'Answer 2 must be text'),
     ])
     def test_typed_text_over_its_cap_is_400_and_starts_nothing(self, world, path, body, error):
-        status, answer = world.call(EDITOR, 'POST', f'/projects/{PROJECT}/{path}', body)
+        _assert_refused_starting_nothing(world, path, body, error)
 
-        assert (status, answer) == (400, {'success': False, 'error': error})
-        assert world.jobs.scan()['Items'] == []
+    @pytest.mark.parametrize('path', ['documents/suggest-brief', 'prfaq-autofill', 'research/suggest-questions'])
+    @pytest.mark.parametrize(('filters', 'error'), [
+        ('all', 'filters must be an object'),
+        ({'sources': 'web'}, 'sources must be a list of strings, got str'),
+        ({'categories': ['app'] * 101}, 'categories must hold at most 100 entries'),
+    ])
+    def test_a_selection_that_is_no_checked_filters_is_400_and_starts_nothing(self, world, path, filters, error):
+        # 7.619.00: the wizard's filters, checked as a project's saved filters are; research questions had no check.
+        _assert_refused_starting_nothing(world, path, {'filters': filters}, error)
 
     @pytest.mark.parametrize(('path', 'target'), [
         ('documents/suggest-brief', 'projects.suggest_document_brief'),

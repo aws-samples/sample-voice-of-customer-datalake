@@ -373,6 +373,18 @@ describe('Breadcrumbs', () => {
  * without a breadcrumb label, or a second `/thing/:id` route, would reintroduce
  * that silently — this fails instead.
  */
+describe('a project page\'s places (its tab, a document, an older version, full screen)', () => {
+  it.each([
+    '/projects/proj_1/documents', '/projects/proj_1/documents/prfaq_3', '/projects/proj_1/documents/prfaq_3/v/1/focus',
+  ])('trails Home › Projects › the project at %s', (path) => {
+    renderWithRouter([path])
+    const nav = screen.getByRole('navigation', { name: /breadcrumb/i })
+    expect(within(nav).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
+    expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent('Project')
+    expect(nav.textContent).not.toMatch(/documents|prfaq_3|focus/)
+  })
+})
+
 describe('route coverage', () => {
   const layoutRoutes = routes.find((route) => route.path === '/')?.children ?? []
   // Only routes under the layout matter: /login renders no breadcrumbs.
@@ -385,8 +397,7 @@ describe('route coverage', () => {
     expect(paths.length).toBeGreaterThan(10)
   })
 
-  // A trailing `*` is a page's own places (a form's builder tabs, the picker): the trail ends before them
-  // (routeCrumbs.ts `trailSegments`).
+  // A trailing `*` is a page's own places (a project's tabs and documents): the trail ends before them.
   it('has a label for every static route segment', () => {
     const unlabelled = paths
       .flatMap((path) => path.split('/'))
@@ -408,13 +419,23 @@ describe('route coverage', () => {
   })
 })
 
+describe('a run\'s workspace (/agents/engineering/:runId[/a/<agent>], 7.51.00)', () => {
+  it('trails Agents › Runs (to the list of runs) › the run, the agent open in it being the page\'s own place', () => {
+    renderWithRouter(['/agents/engineering/RUN1/a/fixer-3'])
+    const nav = screen.getByRole('navigation', { name: /breadcrumb/i })
+    expect(within(nav).getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/agents/runs')
+    expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent('Engineering run')
+    expect(within(nav).queryByText('fixer-3')).not.toBeInTheDocument()
+  })
+})
+
 describe('a library workflow (/agents/workflows/:workflowId)', () => {
   it('trails Agents › Workflows (to the library) › the workflow, named once loaded', () => {
     renderWithRouter(['/agents/workflows/wf_1'], (client) => {
       client.setQueryData(workflowsKeys.detail('wf_1'), { workflow: { name: 'Research flow' }, revisions: [] })
     })
     const nav = screen.getByRole('navigation', { name: /breadcrumb/i })
-    expect(within(nav).getByRole('link', { name: 'Workflows' })).toHaveAttribute('href', '/agents?tab=workflows')
+    expect(within(nav).getByRole('link', { name: 'Workflows' })).toHaveAttribute('href', '/agents/workflows')
     expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent('Research flow')
     expect(within(nav).queryByText('Agent')).not.toBeInTheDocument()
   })

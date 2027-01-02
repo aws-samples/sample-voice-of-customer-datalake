@@ -24,7 +24,12 @@ sys.path.insert(0, plugins_dir)
 os.environ.setdefault('WATERMARKS_TABLE', 'test-watermarks')
 os.environ.setdefault('PROCESSING_QUEUE_URL', 'https://sqs.us-east-1.amazonaws.com/123456789/test-queue')
 os.environ.setdefault('RAW_DATA_BUCKET', '')
+# The deployment-wide runs' and webhooks' shared secret; a run or a delivery in a workspace reads its own plugin's
+# parameter, `{WORKSPACE_PARAMETER_PREFIX}/{ws}/credentials/{plugin}`, and config row (decision 19).
+# (WORKSPACES_TABLE, the scheduled tick's, is not set here: the users and workspaces APIs read it too in the same
+# session; the tick's tests patch base_ingestor's.)
 os.environ.setdefault('SECRETS_ARN', 'arn:aws:secretsmanager:us-east-1:123456789:secret:test')
+os.environ.setdefault('WORKSPACE_PARAMETER_PREFIX', '/voc/ws')
 os.environ.setdefault('BRAND_NAME', 'TestBrand')
 os.environ.setdefault('SOURCE_PLATFORM', 'test_source')
 os.environ.setdefault('AWS_DEFAULT_REGION', 'us-east-1')
@@ -73,7 +78,7 @@ def no_real_aws_calls():
     the runner was credentialed for, invisibly. `AccessDeniedException` is the
     BENIGN outcome; a laptop or a CI role that does grant DynamoDB gets a genuine
     query and `put_item` against a live `test-watermarks`, and at the breaker's
-    threshold a genuine `events:DisableRule`.
+    threshold a genuine `TRIPPED` row put.
 
     Enforced at `botocore`'s single choke point rather than by patching each
     `get_*_client` accessor, because the accessors are what a test forgets to patch
@@ -132,6 +137,78 @@ def no_real_aws_calls():
         '`base_ingestor.CircuitBreaker.record_failure` or '
         '`_shared.circuit_breaker.get_dynamodb_resource` as well.'
     )
+
+
+@pytest.fixture(autouse=True)
+def workspace_parameters_through_get_secret(monkeypatch):
+    """A run in a workspace reads its plugin's own credentials parameter and config row (decision 19,
+    `_shared/base_ingestor.py` `read_workspace_values`); the plugin tests feed every run's credentials and configs
+    through ONE double, the patched `_shared.plugin_secrets.get_secret`, as `scoped_secret(...)` payloads. So here a
+    workspace run's read asks that same double for its credentials parameter's NAME
+    (`/voc/ws/{ws}/credentials/{plugin}`: what a test asserts it was called with) and keeps only the plugin's own
+    `<plugin>_` keys, bare (its `configs` among them, as the real read merges its row in): another plugin's keys in
+    the payload are not there, and nothing of the plugin's is "nothing saved". A payload that is not an object is a
+    parameter that is not a JSON object (MalformedCredentials). The real read, over an SSM double and a table, is
+    tested in `_shared/test/test_base_ingestor_workspace_parameters.py`."""
+    from _shared import base_ingestor, plugin_secrets
+    from shared.workspace_credentials import MalformedCredentials
+    from shared.workspace_ids import credentials_parameter_name
+    from shared.ws_repo import WorkspaceScope
+
+    def an_object(payload: object) -> dict:
+        # A test's double may return anything, whatever get_secret's annotation says.
+        if not isinstance(payload, dict):
+            raise MalformedCredentials('a credentials parameter is not a JSON object')
+        return payload
+
+    def read(scope: WorkspaceScope, plugin: str, _configs_table: object) -> dict:
+        name = credentials_parameter_name(base_ingestor.WORKSPACE_PARAMETER_PREFIX, scope.ws, plugin)
+        payload = an_object(plugin_secrets.get_secret(name))
+        prefix = f'{plugin}_'
+        return {key[len(prefix):]: value for key, value in payload.items()
+                if isinstance(key, str) and key.startswith(prefix) and len(key) > len(prefix)}
+
+    monkeypatch.setattr(base_ingestor, 'read_workspace_values', read)
+
+
+@pytest.fixture(autouse=True)
+def every_workspace_is_active(monkeypatch):
+    """Every workspace a run or the tick names is active, and a watermark's directory row (`BaseIngestor.
+    _list_watermark`, in voc-aggregates, which these suites do not configure) is taken as written, unless a test
+    restores the real ones (`_shared/test/test_base_ingestor_workspace_status.py`): there is no voc-workspaces table
+    here, and both have their own tests."""
+    from _shared import base_ingestor
+
+    monkeypatch.setattr(base_ingestor, 'workspace_active', lambda _scope: True)
+    monkeypatch.setattr(base_ingestor.BaseIngestor, '_list_watermark', lambda _self, _scope, _key: None)
+
+
+@pytest.fixture(autouse=True)
+def workspace_brands_are_unset(monkeypatch):
+    """A run or a delivery in a workspace carries the workspace's own brand (8.00.00, G22: shared/workspace_brand.py,
+    a voc-aggregates read these suites do not configure): here none is set, unless a test restores the real read
+    (`_shared/test/test_workspace_brand_on_messages.py`)."""
+    from _shared import base_ingestor, base_webhook
+
+    monkeypatch.setattr(base_ingestor, 'workspace_brand_name', lambda _scope: '')
+    monkeypatch.setattr(base_webhook, 'workspace_brand_name', lambda _scope: '')
+
+
+@pytest.fixture(autouse=True)
+def the_deployment_is_not_frozen(monkeypatch):
+    """The migration's freeze is not set and the deployment has not moved, so a tick runs its deployment-wide run as
+    before and no other deployment-wide run is refused (`_shared/base_ingestor.py` `_deployment_frozen`, which reads
+    voc-workspaces: none here), unless a test restores the real one
+    (`_shared/test/test_base_ingestor_freeze.py`)."""
+    from _shared import base_ingestor
+
+    monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: None)
+    # The webhooks' and the API's write refusals (shared/deployment_freeze.py) read "not frozen" too, without a
+    # voc-workspaces read, unless a test puts its own FreezeCache there (_shared/test/test_base_webhook_freeze.py).
+    from shared import deployment_freeze
+
+    monkeypatch.setattr(deployment_freeze, 'FREEZE', deployment_freeze.FreezeCache(
+        lambda: False, read_mark=lambda: None, read_guard=lambda: None))
 
 
 @pytest.fixture(autouse=True)

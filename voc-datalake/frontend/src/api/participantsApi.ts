@@ -61,7 +61,10 @@ export interface AskInput {
   readonly link: AskLinkInput
 }
 
-export type SettingsInput = Omit<EngagementSettings, 'updated_at' | 'updated_by'>
+/** What a save may send. `workspace_daily_max` only on the deployment's row (a workspace's save is refused with it);
+ *  `daily_send_max` is read-only. */
+export type SettingsInput = Omit<EngagementSettings, 'updated_at' | 'updated_by' | 'workspace_daily_max' | 'daily_send_max'>
+  & { workspace_daily_max?: number }
 
 /** Route bounds, mirrored so the forms refuse before the server does. */
 export const MAX_SUBJECT_CHARS = 160

@@ -16,8 +16,13 @@
  *  - A `custom_fields` key length is not modelled: draft 4 has no `propertyNames`, and a `{1,64}` regex in
  *    `patternProperties` (ECMA 262) counts UTF-16 units where the handler counts code points. Only the empty
  *    key, which the handler refuses, is refused here too.
+ *  - The widget's funnel beacons (`POST …/events`) share the submission's model (7.556.00): their strict one is
+ *    gone, a resource back in VocApiStack (api-engagement-budget.test.ts). The handler (`_validated_event`)
+ *    refuses every body that strict model refused, which it already checked for the widget's text/plain beacons
+ *    (test_public_body_models_parity.py holds the old model word for word).
  *
- * Every bound below is lockstepped with the Python constant of the same name by api-request-models.test.ts.
+ * Every bound below is lockstepped with the Python constant of the same name by api-request-validation.test.ts;
+ * api-request-models.test.ts holds the beacons' fold (7.556.00) to this model.
  */
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 
@@ -61,7 +66,7 @@ const feedbackFormSubmission: apigateway.JsonSchema = {
   title: 'FeedbackFormSubmission',
   type: OBJECT,
   // No field is required: a version 1 body's absent, null or blank `text` is "Feedback text is required" (400) in
-  // the handler; a version 2 response (schema v2, 7.04.00) sends `answers` instead, and a beacon `event`.
+  // the handler; a version 2 response (schema v2, 7.55.00) sends `answers` instead, and a beacon `event`.
   properties: {
     text: { type: STRING, minLength: 1 },
     // A version 2 response (lambda/shared/forms_v2_responses.py check_envelope): its answers keyed by question id
@@ -83,8 +88,8 @@ const feedbackFormSubmission: apigateway.JsonSchema = {
     ending_id: optionalString(formBounds.MAX_FORM_ID_CHARS),
     // The widget's random id of the visit (closes the funnel's dedupe row of its `left`): no person's data.
     session: { type: [STRING, NULL], pattern: SESSION_ID },
-    // Where it was answered (7.04.00): the API's own page, that page framed, or a script embed; a widget from before
-    // 7.04.00 sends none.
+    // Where it was answered (7.55.01): the API's own page, that page framed, or a script embed; a widget from before
+    // 7.55.01 sends none.
     channel: { type: [STRING, NULL], pattern: `^(${FORM_CHANNELS.join('|')})$` },
     form_id: optionalString(formBounds.FORM_ID_MAX_LENGTH),
     // The form's test token (the test link's `test=`), checked against the form by the handler.
@@ -106,33 +111,6 @@ const feedbackFormSubmission: apigateway.JsonSchema = {
   },
 };
 
-/** `POST /feedback-forms/{form_id}/events`: the widget's funnel beacons (`_validated_event`, 7.04.00). STRICT, unlike
- *  the submission: no older widget sends anything else here, so an unknown field is refused at the gateway. The
- *  handler also requires `question_id` on a `left` and refuses it on an `opened`: draft 4 says that only with a
- *  `oneOf`, so the event stays one shape, looser there (test_public_body_models_parity.py lists both cases). The
- *  widget sends it with navigator.sendBeacon as text/plain, which this `application/json` model does not judge
- *  (api-request-validation.ts): the handler checks every field before any read. */
-const feedbackFormEvent: apigateway.JsonSchema = {
-  schema: DRAFT4,
-  title: 'FeedbackFormEvent',
-  type: OBJECT,
-  required: ['event'],
-  additionalProperties: false,
-  properties: {
-    event: {
-      type: OBJECT, required: ['kind', 'session'], additionalProperties: false,
-      properties: {
-        kind: { type: STRING, enum: ['left', 'opened'] },
-        question_id: { type: STRING, pattern: QUESTION_ID },
-        session: { type: STRING, pattern: SESSION_ID },
-        revision: { type: INTEGER, minimum: 1 },
-      },
-    },
-    // The form's test token (the test link's `test=`), checked against the form by the handler.
-    test: optionalString(formBounds.MAX_TEST_TOKEN_CHARS),
-  },
-};
-
 /** `POST /voting-sessions/{session_id}/submit`: `json_object_body` + `_validated_note`. */
 const ballotSubmission: apigateway.JsonSchema = {
   schema: DRAFT4,
@@ -144,7 +122,6 @@ const ballotSubmission: apigateway.JsonSchema = {
 /** The model of each validated route, by the API Gateway model name it is created under. */
 export const PUBLIC_BODY_MODELS = {
   FeedbackFormSubmission: feedbackFormSubmission,
-  FeedbackFormEvent: feedbackFormEvent,
   BallotSubmission: ballotSubmission,
 } as const;
 

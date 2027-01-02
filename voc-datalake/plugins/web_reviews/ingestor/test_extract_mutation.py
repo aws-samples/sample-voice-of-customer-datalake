@@ -78,7 +78,7 @@ class TestTheHandlerCallsTheModelWithItsBudget:
             assert handler._model_completion('the prompt', 'the system') == 'answer'
         converse.assert_called_once_with(
             prompt='the prompt', system_prompt='the system', max_tokens=32000, temperature=None,
-            surface='enrichment', step_name='web_reviews', max_continuations=0,
+            surface='enrichment', step_name='web_reviews', max_continuations=0, never_refused=True,
         )
 
 

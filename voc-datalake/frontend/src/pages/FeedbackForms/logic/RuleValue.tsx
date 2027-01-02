@@ -11,6 +11,7 @@ import { X } from 'lucide-react'
 import type { FormV2, Question, Rule } from '../model/formsV2'
 import { isScale } from '../model/formsV2'
 import { opTakesCodes, opTakesValue, ruleCodes, scaleValues, valueCodes } from '../model/rules'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import { codeLabel } from './ruleSentence'
 import { scoreLabel } from './ruleControls'
 
@@ -70,10 +71,12 @@ function CodesValue({ form, question, rule, label, id, describedBy, controlRef, 
         return (
           <span key={code} className="inline-flex items-center gap-0.5 rounded-full border border-border bg-bg-hover px-2 py-0.5 text-[12px] text-text">
             {text}
-            <button title={remove} type="button" className="icon-btn p-0.5" aria-label={remove}
-              onClick={() => onChange(withValue(rule, chosen.filter((c) => c !== code)))}>
-              <X size={12} aria-hidden="true" />
-            </button>
+            <Tooltip kind="label" content={remove}>
+              <button type="button" className="icon-btn p-0.5" aria-label={remove}
+                onClick={() => onChange(withValue(rule, chosen.filter((c) => c !== code)))}>
+                <X size={12} aria-hidden="true" />
+              </button>
+            </Tooltip>
           </span>
         )
       })}

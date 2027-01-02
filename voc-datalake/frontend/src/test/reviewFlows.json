@@ -1,0 +1,122 @@
+[
+  {
+    "name": "the PR review template, version 3: its input, a map by pr_files",
+    "reviews": true,
+    "pr_pages_review_maps": [],
+    "definition": {
+      "inputs": {"pull_request": {"type": "pull_request_ref", "required": true}},
+      "nodes": [
+        {"id": "start", "type": "start", "data": {"params": {}}},
+        {"id": "map", "type": "map", "data": {"params": {"shard_by": "pr_files", "shard_cap": 50}}},
+        {"id": "review", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "reduce", "type": "reduce", "data": {"params": {}}},
+        {"id": "comment", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "end", "type": "end", "data": {"params": {"status": "completed"}}}
+      ],
+      "edges": [
+        {"source": "start", "target": "map"}, {"source": "map", "target": "review"},
+        {"source": "review", "target": "reduce"}, {"source": "reduce", "target": "comment"},
+        {"source": "comment", "target": "end"}
+      ]
+    }
+  },
+  {
+    "name": "a copy saved from version 2: its input, a map by pr_pages for the PR reviewer",
+    "reviews": true,
+    "pr_pages_review_maps": ["map"],
+    "definition": {
+      "inputs": {"pull_request": {"type": "pull_request_ref", "required": true}},
+      "nodes": [
+        {"id": "start", "type": "start", "data": {"params": {}}},
+        {"id": "map", "type": "map", "data": {"params": {"shard_by": "pr_pages", "shard_cap": 50}}},
+        {"id": "review", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "reduce", "type": "reduce", "data": {"params": {}}},
+        {"id": "comment", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "end", "type": "end", "data": {"params": {"status": "completed"}}}
+      ],
+      "edges": [
+        {"source": "start", "target": "map"}, {"source": "map", "target": "review"},
+        {"source": "review", "target": "reduce"}, {"source": "reduce", "target": "comment"},
+        {"source": "comment", "target": "end"}
+      ]
+    }
+  },
+  {
+    "name": "a copy saved before 7.52.00: no input, a memory step, a map by pr_pages for the PR reviewer",
+    "reviews": true,
+    "pr_pages_review_maps": ["map"],
+    "definition": {
+      "nodes": [
+        {"id": "start", "type": "start", "data": {"params": {}}},
+        {"id": "memory", "type": "memory", "data": {"params": {"mode": "read", "scope": "repo", "limit": 10}}},
+        {"id": "map", "type": "map", "data": {"params": {"shard_by": "pr_pages", "shard_cap": 50}}},
+        {"id": "review", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "reduce", "type": "reduce", "data": {"params": {}}},
+        {"id": "comment", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "end", "type": "end", "data": {"params": {"status": "completed"}}}
+      ],
+      "edges": [
+        {"source": "start", "target": "memory"}, {"source": "memory", "target": "map"},
+        {"source": "map", "target": "review"}, {"source": "review", "target": "reduce"},
+        {"source": "reduce", "target": "comment"}, {"source": "comment", "target": "end"}
+      ]
+    }
+  },
+  {
+    "name": "a map by pr_pages for the mapper: the repository's pull requests, no review",
+    "reviews": false,
+    "pr_pages_review_maps": [],
+    "definition": {
+      "nodes": [
+        {"id": "start", "type": "start", "data": {"params": {}}},
+        {"id": "map", "type": "map", "data": {"params": {"shard_by": "pr_pages", "shard_cap": 20}}},
+        {"id": "mapper", "type": "agent", "data": {"params": {"role": "mapper"}}},
+        {"id": "reduce", "type": "reduce", "data": {"params": {}}},
+        {"id": "end", "type": "end", "data": {"params": {"status": "completed"}}}
+      ],
+      "edges": [
+        {"source": "start", "target": "map"}, {"source": "map", "target": "mapper"},
+        {"source": "mapper", "target": "reduce"}, {"source": "reduce", "target": "end"}
+      ]
+    }
+  },
+  {
+    "name": "a map by pr_pages with a PR reviewer and a mapper before its reduce: no review",
+    "reviews": false,
+    "pr_pages_review_maps": [],
+    "definition": {
+      "nodes": [
+        {"id": "start", "type": "start", "data": {"params": {}}},
+        {"id": "map", "type": "map", "data": {"params": {"shard_by": "pr_pages", "shard_cap": 20}}},
+        {"id": "review", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "mapper", "type": "agent", "data": {"params": {"role": "mapper"}}},
+        {"id": "reduce", "type": "reduce", "data": {"params": {}}},
+        {"id": "end", "type": "end", "data": {"params": {"status": "completed"}}}
+      ],
+      "edges": [
+        {"source": "start", "target": "map"}, {"source": "map", "target": "review"},
+        {"source": "review", "target": "mapper"}, {"source": "mapper", "target": "reduce"},
+        {"source": "reduce", "target": "end"}
+      ]
+    }
+  },
+  {
+    "name": "a map by packages for the PR reviewer: a commit's run",
+    "reviews": false,
+    "pr_pages_review_maps": [],
+    "definition": {
+      "inputs": {"issue": {"type": "issue_ref"}},
+      "nodes": [
+        {"id": "start", "type": "start", "data": {"params": {}}},
+        {"id": "map", "type": "map", "data": {"params": {"shard_by": "packages", "shard_cap": 20}}},
+        {"id": "review", "type": "agent", "data": {"params": {"role": "pr-reviewer"}}},
+        {"id": "reduce", "type": "reduce", "data": {"params": {}}},
+        {"id": "end", "type": "end", "data": {"params": {"status": "completed"}}}
+      ],
+      "edges": [
+        {"source": "start", "target": "map"}, {"source": "map", "target": "review"},
+        {"source": "review", "target": "reduce"}, {"source": "reduce", "target": "end"}
+      ]
+    }
+  }
+]

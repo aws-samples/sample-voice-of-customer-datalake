@@ -1,25 +1,20 @@
 /**
  * @fileoverview A ready item's extracted text, one page at a time (a PDF's page or a slide; a long text without pages
- * in parts of 20,000 characters), with Previous / Next. Markdown renders as the assistant's answers do (an uploaded
- * file is nobody's approved text: only safe links, `SafeLink`, and its images never fetched, `NoImage`); every other
- * format reads as written.
+ * in parts of 20,000 characters), with Previous / Next. Markdown reads through the shared light reader with the
+ * `model` policy (an uploaded file is nobody's approved text: its links are checked and its images never fetched);
+ * every other format reads as written.
  *
  * @module pages/Library/ItemText
  */
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import { NoImage, SafeLink } from '../../assistant/components/SafeLink'
+import ReadView from '../../components/Document/read/ReadView'
+import { markdownPolicy } from '../../components/Document/read/markdownPolicy'
+import { READING_COLUMN_CLASS, READING_TEXT_CLASS } from '../../components/Document/readingColumn'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { libraryApi, libraryKeys } from '../../api/libraryApi'
 import type { LibraryItem } from '../../api/librarySchema'
-
-/** Uploaded markdown: only safe links, never images (assistant/components/SafeLink.tsx). */
-const MARKDOWN_COMPONENTS = { a: SafeLink, img: NoImage }
-/** A comfortable line length for reading a document's text. */
-const READING_COLUMN_CLASS = 'min-w-0 max-w-[70ch]'
 
 function PageNav({ page, parts, paged, onPage }: Readonly<{
   page: number; parts: number; paged: boolean; onPage: (page: number) => void
@@ -43,11 +38,7 @@ function Body({ text, item }: Readonly<{ text: string; item: LibraryItem }>) {
   const { t } = useTranslation('library')
   if (text.trim() === '') return <p className="text-sm text-muted">{t('text.empty')}</p>
   if (item.format === 'md') {
-    return (
-      <div className="md-content break-words text-sm leading-7">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>
-      </div>
-    )
+    return <ReadView source={text} policy={markdownPolicy.model} title={item.title} className={`${READING_TEXT_CLASS} md-content-compact`} headingIds={false} />
   }
   return <p className="whitespace-pre-wrap break-words text-sm text-text">{text}</p>
 }

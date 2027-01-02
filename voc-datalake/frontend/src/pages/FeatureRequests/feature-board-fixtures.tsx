@@ -63,6 +63,8 @@ export interface FakeBoard {
 export interface FakeBoards {
   readonly board?: Board
   readonly boards?: readonly Board[]
+  /** The brand the boards list answers (its scope's: 8.00.00), '' by default. */
+  readonly brandName?: string
 }
 
 /** A board API over in-memory rows, answering as the given viewer. */
@@ -75,7 +77,7 @@ export function fakeBoard(viewer: BoardViewer, requests: FeatureRequest[], suppo
     return found
   }
   const api: FeatureRequestsApi = {
-    listBoards: vi.fn(() => Promise.resolve({ boards: [...boards], viewer })),
+    listBoards: vi.fn(() => Promise.resolve({ boards: [...boards], viewer, brand_name: setup.brandName ?? '' })),
     getBoard: vi.fn((ref: string) => Promise.resolve(boards.find((board) => board.slug === ref || board.board_id === ref) ?? SEEDED_BOARD)),
     createBoard: vi.fn(() => Promise.resolve(SEEDED_BOARD)),
     updateBoard: vi.fn(() => Promise.resolve(SEEDED_BOARD)),

@@ -2,12 +2,13 @@
  * @fileoverview Tests for Projects page component.
  * @module pages/Projects
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TestRouter } from '../../test/TestRouter'
 import { navigateSpy as mockNavigate } from '../../test/page-mocks'
+import { ApiError } from '../../lib/errors'
 
 // Mock API
 const mockGetProjects = vi.fn<(...args: unknown[]) => unknown>()
@@ -35,6 +36,10 @@ vi.mock('../../components/ConfirmModal/ConfirmModal', () => import('@test/page-m
 
 import Projects from './Projects'
 import { at } from '@test/defined'
+import { workspacesApi } from '../../api/workspacesApi'
+import type { ServerWorkspace } from '../../api/workspacesApi'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '../../test/workspaceFixtures'
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -302,6 +307,71 @@ describe('Projects', () => {
           visibility: 'private',
         })
       })
+    })
+
+    it("says the server's refusal of the create by its code (projects_in_deployment), in the projects' sentence", async () => {
+      mockCreateProject.mockRejectedValueOnce(new ApiError(400, 'server text', 'projects_in_deployment'))
+      const user = await openCreateModal()
+      await typeProjectName(user, 'Test Project')
+      await submitCreateForm(user)
+      expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+        /^Projects are this deployment's until it moves into its default workspace/)
+    })
+
+    describe("in a workspace that still shows the deployment's projects (the projects' switch off)", () => {
+      beforeEach(() => {
+        setCurrentWorkspace(ACME)
+        // (the other stores are the workspace's own since 8.00.00: only the projects' answer refuses)
+        const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, projects_shared: true }
+        vi.spyOn(workspacesApi, 'current').mockResolvedValue(shared)
+      })
+      afterEach(() => {
+        setCurrentWorkspace(null)
+        vi.restoreAllMocks()
+      })
+
+      it('says why as the dialog opens and keeps Create disabled whatever is typed, sending nothing', async () => {
+        const user = await openCreateModal()
+        const dialog = screen.getByRole('dialog')
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+          /^Projects are this deployment's until it moves into its default workspace/)
+        await typeProjectName(user, 'Test Project{Enter}')
+        expect(within(dialog).getByRole('button', { name: /Create Project$/i })).toBeDisabled()
+        expect(mockCreateProject).not.toHaveBeenCalled()
+      })
+
+      it('says nothing and keeps Create off while the answer is coming', async () => {
+        vi.spyOn(workspacesApi, 'current').mockReturnValue(new Promise<ServerWorkspace>(() => { /* never answers */ }))
+        const user = await openCreateModal()
+        const dialog = screen.getByRole('dialog')
+        await typeProjectName(user, 'Test Project')
+        expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: /Create Project$/i })).toBeDisabled()
+      })
+
+      it('says the check could not be made, and keeps Create off, when the answer cannot be read', async () => {
+        vi.spyOn(workspacesApi, 'current').mockRejectedValue(new Error('offline'))
+        const user = await openCreateModal()
+        const dialog = screen.getByRole('dialog')
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^Could not check whether this workspace/)
+        await typeProjectName(user, 'Test Project')
+        expect(within(dialog).getByRole('button', { name: /Create Project$/i })).toBeDisabled()
+      })
+
+      it("says Public means everyone in the deployment there, not the workspace", async () => {
+        await openCreateModal()
+        const dialog = screen.getByRole('dialog')
+        expect(await within(dialog).findByText(/^Everyone in the deployment can view and edit it/)).toBeInTheDocument()
+        expect(within(dialog).queryByText('Everyone in this workspace can view and edit it.')).not.toBeInTheDocument()
+      })
+    })
+
+    it('says Public means everyone in the workspace, and offers Create, outside one', async () => {
+      const user = await openCreateModal()
+      await typeProjectName(user, 'Test Project')
+      expect(screen.getByText('Everyone in this workspace can view and edit it.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Create Project$/i })).toBeEnabled()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     it('disables create button when name is empty', async () => {

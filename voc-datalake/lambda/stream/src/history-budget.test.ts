@@ -106,3 +106,12 @@ describe('clampHistoryToBudget', () => {
     expect(clampHistoryToBudget(history).at(-1)?.content).toBe('newest');
   });
 });
+
+describe('clampHistoryToBudget with a smaller budget', () => {
+  it('replays only the newest turns that fit, each cut to its budget', () => {
+    const turns = [{ content: 'a'.repeat(20_000) }, { content: 'b'.repeat(20_000) }, { content: 'c'.repeat(40_000) }];
+    const kept = clampHistoryToBudget(turns, { total: 32_000, entry: 32_000 });
+    expect(kept.map((turn) => [turn.content[0], turn.content.length])).toStrictEqual([['c', 32_000]]);
+    expect(kept[0]?.content.endsWith(TRUNCATION_MARKER)).toBe(true);
+  });
+});

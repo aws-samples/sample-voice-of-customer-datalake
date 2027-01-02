@@ -12,7 +12,9 @@ import { wizardApiClientMock, wizardConfigStoreMock } from '../../components/Dat
 import type { AiMode } from '../../api/aiModeApi'
 import type { DocToolConfig } from './types'
 
-interface HandWritten { readonly document_type: string; readonly title: string; readonly create_id: string }
+interface HandWritten {
+  readonly document_type: string; readonly title: string; readonly create_id: string; readonly content?: string
+}
 const startHandWrittenDocument = vi.fn<(projectId: string, data: HandWritten) => Promise<unknown>>()
 const aiMode: { current: AiMode } = vi.hoisted(() => ({ current: { mode: 'ai_driven', ai_writing_prfaq: false, ai_writing_prd: false } }))
 
@@ -67,10 +69,13 @@ describe('DocWizard, Human-driven', () => {
     await user.click(screen.getByRole('button', { name: /Start writing/ }))
 
     await waitFor(() => expect(props.onOpenDocument).toHaveBeenCalledWith('doc_prfaq'))
-    const sent = startHandWrittenDocument.mock.calls.map(([projectId, data]) => ({ projectId, ...data }))
+    const sent = startHandWrittenDocument.mock.calls.map(([projectId, data]) => ({
+      projectId, ...data, outline: data.content?.split('\n')[0],
+    }))
+    // Each with its outline in the reader's language (G188), never left to the server's English one.
     expect(sent).toMatchObject([
-      { projectId: 'proj-1', document_type: 'prfaq', title: 'Faster refunds' },
-      { projectId: 'proj-1', document_type: 'prd', title: 'Faster refunds' },
+      { projectId: 'proj-1', document_type: 'prfaq', title: 'Faster refunds', outline: '# Press release' },
+      { projectId: 'proj-1', document_type: 'prd', title: 'Faster refunds', outline: '# Overview' },
     ])
     // One click id for the pair, a distinct create_id per type (a retry files each once).
     expect(sent.map((call) => call.create_id.replace(/_(prfaq|prd)$/, ''))).toSatisfy(

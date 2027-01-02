@@ -44,6 +44,7 @@ from moto import mock_aws
 
 from agents import store
 from agents.test.conftest import AGENT_ID, RUN_ID, _create_table, partition, run_row, seed_agent, seed_run
+from shared.test.clock import held_now
 
 RUN_KEY = {'pk': f'AGENT#{AGENT_ID}', 'sk': f'RUN#{RUN_ID}'}
 AGENT_KEY = {'pk': f'AGENT#{AGENT_ID}', 'sk': 'META'}
@@ -83,7 +84,7 @@ def _mock_table(**methods: Any) -> MagicMock:
 
 
 @contextmanager
-def _update_item_raising_boom() -> Generator[None]:
+def _update_item_raising_boom() -> Generator[None, None, None]:
     """A table whose ``update_item`` raises a NON-conditional error, around a call that must let it through.
 
     The writers swallow only ``ConditionalCheckFailedException``; anything else has to reach the caller
@@ -242,6 +243,13 @@ class TestDefinitionOf:
 
 
 class TestLoadWorkflow:
+    @pytest.fixture(autouse=True)
+    def _deployments_scope(self) -> Generator[None, None, None]:
+        """These read the deployment's keys: no scope bound, whatever a test before left (7.617.00's leak)."""
+        store.bind_scope(None)
+        yield
+        store.bind_scope(None)
+
     def _pointer(self, table, **attrs: Any) -> None:
         table.put_item(Item={'pk': 'WORKFLOW#wf_1', 'sk': 'CURRENT', **attrs})
 
@@ -289,12 +297,11 @@ class TestLoadWorkflow:
 class TestStartRun:
     def test_queued_becomes_running_with_the_runtime_attributes(self, agents):
         seed_run(agents)
-        before = datetime.now(UTC)
-        returned = store.start_run(AGENT_ID, RUN_ID, 3)
+        with held_now() as now:
+            returned = store.start_run(AGENT_ID, RUN_ID, 3)
         row = store.plain(run_row(agents))
         assert returned == row
-        started = _parse_iso(row['started_at'])
-        assert timedelta(0) <= started - before < timedelta(seconds=5)
+        assert row['started_at'] == now.isoformat()
         assert row == {
             'pk': f'AGENT#{AGENT_ID}', 'sk': f'RUN#{RUN_ID}', 'run_id': RUN_ID, 'agent_id': AGENT_ID,
             'trigger': 'manual', 'status': 'running', 'started_at': row['started_at'],
@@ -545,10 +552,10 @@ class TestAppendEvent:
 
     def test_the_minimal_row(self, agents):
         seed_run(agents, 'running')
-        before = datetime.now(UTC)
-        assert store.append_event(AGENT_ID, RUN_ID, 'message', 'hello') == 1
+        with held_now() as now:
+            assert store.append_event(AGENT_ID, RUN_ID, 'message', 'hello') == 1
         [row] = partition(agents, 'EVT#')
-        assert timedelta(0) <= _parse_iso(row['at']) - before < timedelta(seconds=5)
+        assert row['at'] == now.isoformat()
         assert row == {'pk': f'RUN#{RUN_ID}', 'sk': 'EVT#00000001', 'seq': Decimal('1'), 'at': row['at'],
                        'kind': 'message', 'summary': 'hello'}
 
@@ -608,10 +615,10 @@ class TestListEvents:
 class TestAppendMate:
     def test_the_row(self, agents):
         seed_run(agents, 'running')
-        before = datetime.now(UTC)
-        assert store.append_mate(AGENT_ID, RUN_ID, 'builder', 'n2', 'to_mate', 'Build it') == 1
+        with held_now() as now:
+            assert store.append_mate(AGENT_ID, RUN_ID, 'builder', 'n2', 'to_mate', 'Build it') == 1
         [row] = partition(agents, 'MATE#')
-        assert timedelta(0) <= _parse_iso(row['at']) - before < timedelta(seconds=5)
+        assert row['at'] == now.isoformat()
         assert row == {'pk': f'RUN#{RUN_ID}', 'sk': 'MATE#builder#000001', 'seq': Decimal('1'), 'at': row['at'],
                        'role': 'builder', 'node_id': 'n2', 'direction': 'to_mate', 'text': 'Build it'}
 
@@ -703,15 +710,16 @@ class TestReserveModelCall:
     def test_month_counting_is_called_with_the_table_the_agent_and_one(self, agents):
         agent = self._agent(agents)
         seed_run(agents, 'running')
-        with patch.object(store.shared_store, 'count_month_calls') as count:
+        with patch.object(store.shared_store, 'count_month_calls') as count, held_now() as held:
             store.reserve_model_call(agent, RUN_ID, 10)
         count.assert_called_once()
         assert count.call_args.args[0].name == 'test-agents'
         assert count.call_args.args[1:] == (agent, 1)
         now = count.call_args.kwargs['now']
-        assert set(count.call_args.kwargs) == {'now'}
+        assert set(count.call_args.kwargs) == {'now', 'workspace'}
+        assert count.call_args.kwargs['workspace'] is None  # the deployment's run
         assert now.tzinfo is UTC
-        assert timedelta(0) <= datetime.now(UTC) - now < timedelta(seconds=5)
+        assert now == held
 
     def test_other_errors_propagate_uncounted(self):
         with _update_item_raising_boom(), patch.object(store.shared_store, 'count_month_calls') as count:

@@ -1,7 +1,8 @@
 /**
  * @fileoverview The preview drawer of one library item (opened by a row, and by `?item=<id>&page=<n>`, the
  * assistant's citation chips): its status, its details or their editor, a 5-minute link to download the original,
- * Retry for a failed item, Delete behind a confirmation, and its extracted text, page by page.
+ * Retry for a failed item or one whose extraction outlived the worker (`stale`, 16 minutes or more: no longer
+ * polled), Delete behind a confirmation, and its extracted text, page by page.
  *
  * Who may do what, as the server decides it (lambda/shared/library_routes.py): every member reads; an editor or an
  * admin edits, retries and uploads; an admin or the person who uploaded it deletes. The drawer offers the writes to
@@ -10,37 +11,41 @@
  * @module pages/Library/PreviewDrawer
  */
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Download, FileText, Loader2, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import BusyIcon from '../../components/BusyIcon/BusyIcon'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { NewTabLink } from '../../components/NewTabLink/NewTabLink'
 import SideSheet from '../../components/SideSheet/SideSheet'
 import { libraryApi, libraryKeys } from '../../api/libraryApi'
 import type { LibraryDetail, LibraryItem } from '../../api/librarySchema'
-import { failureText, libraryFailure } from './libraryErrors'
+import { libraryFailureText, libraryFailure } from './libraryErrors'
 import ItemDetails from './ItemDetails'
 import ItemEditor from './ItemEditor'
 import ItemText from './ItemText'
 import StatusBadge from './StatusBadge'
 import type { ProjectOption } from './libraryFilters'
-import { IN_FLIGHT_REFETCH_MS, isItemInFlight } from './useLibraryList'
+import { IN_FLIGHT_REFETCH_MS, isItemInFlight, isItemRetryable } from './useLibraryList'
 
-function StatusLine({ item }: Readonly<{ item: LibraryItem }>) {
+/** The item's status and note; on a failed read, Read it again beside it (where the failure is said). */
+function StatusLine({ item, retry }: Readonly<{ item: LibraryItem; retry: ReactNode }>) {
   const { t } = useTranslation('library')
   const note = (() => {
     switch (item.status) {
       case 'pending': return t('preview.pending')
-      case 'extracting': return t('preview.extracting')
+      case 'extracting': return item.stale === true ? t('preview.stale') : t('preview.extracting')
       case 'failed': return item.error ?? t('preview.failed')
       case 'ready': return null
     }
   })()
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <StatusBadge status={item.status} />
+      <StatusBadge status={item.status} stale={item.stale === true} />
       {note === null ? null : <p className={item.status === 'failed' ? 'text-sm text-danger' : 'text-sm text-muted'}>{note}</p>}
+      {retry}
     </div>
   )
 }
@@ -65,11 +70,13 @@ function useItemWrites(itemId: string, onDeleted: () => void) {
   return { retry, remove }
 }
 
-function Actions({ detail, canWrite, onEdit, onRetry, retrying, onDelete }: Readonly<{
-  detail: LibraryDetail; canWrite: boolean; onEdit: () => void; onRetry: () => void; retrying: boolean; onDelete: () => void
-}>) {
+/**
+ * Download and Edit details. Read it again sits on the status line and Delete in its own region at the end, so a row
+ * holds two buttons (docs/kiro-design-system.md rule 10).
+ */
+function Actions({ detail, canWrite, onEdit }: Readonly<{ detail: LibraryDetail; canWrite: boolean; onEdit: () => void }>) {
   const { t } = useTranslation('library')
-  const { item, originalUrl } = detail
+  const { originalUrl } = detail
   return (
     <div className="flex flex-wrap gap-2">
       {originalUrl === null ? null : (
@@ -77,17 +84,8 @@ function Actions({ detail, canWrite, onEdit, onRetry, retrying, onDelete }: Read
           <Download size={14} aria-hidden="true" />{t('preview.download')}
         </NewTabLink>
       )}
-      {canWrite && item.status === 'failed' ? (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry} disabled={retrying}>
-          {retrying ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
-          {t('preview.retry')}
-        </button>
-      ) : null}
       {canWrite ? (
-        <>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}><Pencil size={14} aria-hidden="true" />{t('preview.edit')}</button>
-          <button type="button" className="btn btn-danger btn-sm" onClick={onDelete}><Trash2 size={14} aria-hidden="true" />{t('preview.delete')}</button>
-        </>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}><Pencil size={14} aria-hidden="true" />{t('preview.edit')}</button>
       ) : null}
     </div>
   )
@@ -110,20 +108,33 @@ function DrawerBody({ detail, page, onPage, canWrite, projects, onDeleted, onRel
   const projectName = item.project_id === undefined ? null : projects?.find((project) => project.id === item.project_id)?.name ?? item.project_id
   return (
     <>
-      <StatusLine item={item} />
-      {writes.retry.isError ? <p role="alert" className="text-sm text-danger">{failureText(t, libraryFailure(writes.retry.error))}</p> : null}
-      <Actions detail={detail} canWrite={canWrite} onEdit={() => setEditing(true)} onRetry={() => writes.retry.mutate()}
-        retrying={writes.retry.isPending} onDelete={() => { writes.remove.reset(); setConfirming(true) }} />
+      <StatusLine item={item} retry={canWrite && isItemRetryable(item)
+        ? (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => writes.retry.mutate()} disabled={writes.retry.isPending}>
+            <BusyIcon busy={writes.retry.isPending} Icon={RotateCcw} size={14} />
+            {t('preview.retry')}
+          </button>
+        )
+        : null} />
+      {writes.retry.isError ? <p role="alert" className="text-sm text-danger">{libraryFailureText(t, libraryFailure(writes.retry.error))}</p> : null}
+      <Actions detail={detail} canWrite={canWrite} onEdit={() => setEditing(true)} />
       {editing
         ? <ItemEditor key={item.version} item={item} projects={projects} onDone={() => setEditing(false)} onReload={onReload} />
         : <ItemDetails item={item} projectName={projectName} />}
       <p className="text-[12px] text-muted">{t('preview.mentionHint', { slug: `#${item.slug}` })}</p>
       {item.status === 'ready' ? <ItemText item={item} parts={detail.textParts} page={page} onPage={onPage} /> : null}
+      {canWrite ? (
+        <div className="border-t border-border pt-3">
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => { writes.remove.reset(); setConfirming(true) }}>
+            <Trash2 size={14} aria-hidden="true" />{t('preview.delete')}
+          </button>
+        </div>
+      ) : null}
       <ConfirmModal isOpen={confirming} title={t('delete.title')} message={t('delete.message', { title: item.title })}
         confirmLabel={t('delete.confirm')} variant="danger" isLoading={writes.remove.isPending}
         onConfirm={() => writes.remove.mutate()} onCancel={() => setConfirming(false)}>
         {writes.remove.isError
-          ? <p role="alert" className="mt-3 text-sm text-danger">{failureText(t, libraryFailure(writes.remove.error, 'delete'))}</p>
+          ? <p role="alert" className="mt-3 text-sm text-danger">{libraryFailureText(t, libraryFailure(writes.remove.error, 'delete'))}</p>
           : null}
       </ConfirmModal>
     </>

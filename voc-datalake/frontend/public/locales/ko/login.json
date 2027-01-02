@@ -9,7 +9,7 @@
     "loginFailed": "로그인 실패",
     "passwordResetSuccess": "비밀번호가 재설정되었습니다. 다시 로그인해 주세요.",
     "passwordsDoNotMatch": "비밀번호가 일치하지 않습니다",
-    "passwordTooShort": "비밀번호는 8자 이상이어야 합니다",
+    "passwordTooShort": "비밀번호는 15자 이상이어야 합니다",
     "sessionExpired": "세션이 만료되었습니다. 다시 로그인해 주세요.",
     "verificationCodeSent": "이메일로 인증 코드가 전송되었습니다"
   },
@@ -72,6 +72,27 @@
       "no_passkey": "이 기기에 이 계정의 패스키가 설정되어 있지 않습니다. 비밀번호로 로그인한 후 패스키를 추가하세요.",
       "unsupported": "이 브라우저에서는 패스키를 사용할 수 없습니다. 비밀번호로 로그인하세요.",
       "unknown": "패스키 단계에서 오류가 발생했습니다. 다시 시도하거나 비밀번호로 로그인하세요."
+    }
+  },
+  "totp": {
+    "setup": {
+      "title": "인증 앱 설정",
+      "description": "이 사이트는 로그인할 때마다 인증 앱의 코드를 요구합니다. 휴대폰의 인증 앱에 {{issuer}}을(를) 추가한 다음 앱에 표시되는 6자리 코드를 입력하세요.",
+      "scan": "인증 앱으로 이 QR 코드를 스캔하거나 아래 키를 앱에 입력하세요.",
+      "keyLabel": "설정 키",
+      "qrTitle": "이 계정을 인증 앱에 추가하는 QR 코드"
+    },
+    "code": {
+      "title": "로그인 코드 입력",
+      "description": "인증 앱을 열고 {{issuer}}에 표시되는 6자리 코드를 입력하세요."
+    },
+    "codeLabel": "6자리 코드",
+    "codePlaceholder": "123456",
+    "submit": "확인",
+    "verifying": "확인 중...",
+    "errors": {
+      "codeFormat": "인증 앱에 표시되는 6자리 숫자를 입력하세요.",
+      "codeRejected": "이 코드가 작동하지 않았습니다. 휴대폰 시계가 정확한지 확인하고 새 코드가 나오면 다시 시도하거나, 돌아가서 다시 로그인하세요."
     }
   }
 }

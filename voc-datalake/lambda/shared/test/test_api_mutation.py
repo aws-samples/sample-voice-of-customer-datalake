@@ -35,6 +35,8 @@ from shared.api import (
     CATEGORIES_CACHE_TTL,
     DEFAULT_CATEGORIES,
     MAX_PERSONAS_PER_GENERATION,
+    MAX_SELECTION_ENTRIES,
+    MAX_SELECTION_ENTRY_CHARS,
     SEARCH_QUERY_MIN_LENGTH,
     api_handler,
     clear_categories_cache,
@@ -47,7 +49,9 @@ from shared.api import (
     require_admin,
     validate_bool,
     validate_int,
+    validate_string_list,
 )
+from shared.category_config import MAX_CATEGORIES
 from shared.exceptions import (
     ApiError,
     AuthorizationError,
@@ -60,13 +64,15 @@ from shared.exceptions import (
     TooManyRequestsError,
     ValidationError,
 )
+from shared.ingest_schemas import MAX_CATEGORY_LENGTH, MAX_SOURCE_PLATFORM_LENGTH
 
 ORIGIN = 'https://app.example'
 
 CORS_HEADERS = {
     'Access-Control-Allow-Origin': [ORIGIN],
     'Access-Control-Allow-Headers': [
-        'Authorization,Content-Type,X-Amz-Date,X-Amz-Security-Token,X-Api-Key,X-Requested-With',
+        ('Authorization,Content-Type,X-Amz-Date,X-Amz-Security-Token,X-Api-Key,X-Board-Workspace,X-Requested-With,'
+         'X-Workspace-Id'),
     ],
     'Access-Control-Expose-Headers': ['Content-Type,ETag'],
     'Access-Control-Max-Age': ['300'],
@@ -167,6 +173,50 @@ class TestValidateBool:
         assert exc.value.message == 'value must be true or false, got str'
 
 
+class TestValidateStringList:
+    """7.618.00: a research's selection lists, at the route and in step_initialize."""
+
+    def test_absent_or_null_is_an_empty_list(self):
+        assert validate_string_list(None, 'sources') == []
+
+    def test_a_list_of_strings_is_returned_as_a_new_list(self):
+        sent = ['app', '']
+        kept = validate_string_list(sent, 'sources')
+        assert (kept, kept is sent) == (['app', ''], False)
+
+    @pytest.mark.parametrize(('value', 'type_name'), [('app', 'str'), ({}, 'dict'), (1, 'int'), (True, 'bool')])
+    def test_a_value_that_is_no_list_is_refused_naming_its_type(self, value, type_name):
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list(value, 'categories')
+        assert exc.value.message == f'categories must be a list of strings, got {type_name}'
+
+    @pytest.mark.parametrize('value', [['app', 1], [None], [['app']]])
+    def test_a_list_holding_anything_but_strings_is_refused(self, value):
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list(value, 'sentiments')
+        assert exc.value.message == 'sentiments must be a list of strings'
+
+    def test_the_caps_are_named_against_what_a_selection_can_hold(self):
+        # 7.619.00: twice the most categories a deployment configures; the longest stored source or category.
+        assert MAX_SELECTION_ENTRIES == 2 * MAX_CATEGORIES
+        assert max(MAX_SOURCE_PLATFORM_LENGTH, MAX_CATEGORY_LENGTH) == MAX_SELECTION_ENTRY_CHARS
+
+    def test_a_list_at_both_caps_is_kept(self):
+        at_caps = ['x' * MAX_SELECTION_ENTRY_CHARS] * MAX_SELECTION_ENTRIES
+        assert validate_string_list(at_caps, 'sources') == at_caps
+
+    def test_one_entry_past_the_count_cap_is_refused_before_any_entry_is_read(self):
+        # Not strings: the count is checked first, so the type of the entries is never reached.
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list([None] * (MAX_SELECTION_ENTRIES + 1), 'categories')
+        assert exc.value.message == f'categories must hold at most {MAX_SELECTION_ENTRIES} entries'
+
+    def test_an_entry_one_character_past_the_size_cap_is_refused(self):
+        with pytest.raises(ValidationError) as exc:
+            validate_string_list(['app', 'x' * (MAX_SELECTION_ENTRY_CHARS + 1)], 'sources')
+        assert exc.value.message == f'sources entries must be at most {MAX_SELECTION_ENTRY_CHARS} characters'
+
+
 class TestEveryRefusalNamesItsCause:
     def test_missing_identity(self):
         with pytest.raises(AuthorizationError) as exc:
@@ -190,7 +240,7 @@ class TestCorsContract:
         assert config._allowed_origins == [ORIGIN]
         assert config.allow_headers == {
             'Authorization', 'Content-Type', 'X-Amz-Date', 'X-Api-Key', 'X-Amz-Security-Token',
-            'X-Requested-With',
+            'X-Requested-With', 'X-Workspace-Id', 'X-Board-Workspace',
         }
         assert config.expose_headers == ['Content-Type', 'ETag']
         assert config.max_age == 300
@@ -374,53 +424,63 @@ class TestCategoriesCache:
 
     def test_reads_the_settings_row_by_its_exact_key(self):
         table = _table_with([{'name': 'a'}])
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#categories', 'sk': 'config'})
 
     def test_a_load_is_logged_with_its_count(self):
         with patch('shared.api.logger') as logger:
-            get_raw_categories_config(_table_with([{'name': 'a'}, {'name': 'b'}, {'name': 'c'}]))
+            get_raw_categories_config(_table_with([{'name': 'a'}, {'name': 'b'}, {'name': 'c'}]), workspace=None)
         logger.info.assert_called_once_with('Loaded 3 categories from settings')
 
     def test_a_failure_is_logged_with_its_text(self):
         table = MagicMock()
         table.get_item.side_effect = RuntimeError('DynamoDB error')
         with patch('shared.api.logger') as logger:
-            assert get_raw_categories_config(table) == []
+            assert get_raw_categories_config(table, workspace=None) == []
         logger.exception.assert_called_once_with('Could not fetch categories from settings: DynamoDB error')
 
     def test_an_empty_result_is_cached_too(self):
         table = _table_with(None)
-        assert get_configured_categories(table) == DEFAULT_CATEGORIES
-        assert get_configured_categories(table) == DEFAULT_CATEGORIES
+        assert get_configured_categories(table, workspace=None) == DEFAULT_CATEGORIES
+        assert get_configured_categories(table, workspace=None) == DEFAULT_CATEGORIES
         assert table.get_item.call_count == 1
 
     def test_the_cache_is_fresh_just_under_the_ttl_and_stale_at_it(self, clock):
         table = _table_with([{'name': 'a'}])
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         clock.return_value = 1_000.0 + CATEGORIES_CACHE_TTL - 0.001
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         assert table.get_item.call_count == 1
         clock.return_value = 1_000.0 + CATEGORIES_CACHE_TTL
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         assert table.get_item.call_count == 2
 
     def test_an_expired_empty_cache_picks_up_newly_saved_categories(self, clock):
         table = _table_with(None)
-        assert get_configured_categories(table) == DEFAULT_CATEGORIES
+        assert get_configured_categories(table, workspace=None) == DEFAULT_CATEGORIES
         table.get_item.return_value = {'Item': {'categories': [{'name': 'fresh'}]}}
         clock.return_value = 1_000.0 + CATEGORIES_CACHE_TTL
-        assert get_configured_categories(table) == ['fresh']
+        assert get_configured_categories(table, workspace=None) == ['fresh']
         assert table.get_item.call_count == 2
 
-    def test_clearing_resets_both_cache_slots_to_none(self):
-        get_raw_categories_config(_table_with([{'name': 'a'}]))
+    def test_clearing_empties_every_workspace_s_entry(self):
+        get_raw_categories_config(_table_with([{'name': 'a'}]), workspace=None)
+        assert api_module._categories_cache != {}
         clear_categories_cache()
-        assert api_module._categories_cache is None
-        assert api_module._categories_cache_time is None
+        assert api_module._categories_cache == {}
 
     def test_a_fresh_import_starts_with_an_empty_cache(self):
-        get_raw_categories_config(_table_with([{'name': 'a'}]))
+        get_raw_categories_config(_table_with([{'name': 'a'}]), workspace=None)
         importlib.reload(api_module)
-        assert api_module._categories_cache is None
-        assert api_module._categories_cache_time is None
+        assert api_module._categories_cache == {}
+
+    def test_each_workspace_reads_and_caches_its_own_row(self):
+        from shared.ws_repo import WorkspaceScope
+
+        ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+        table = _table_with([{'name': 'a'}])
+        get_raw_categories_config(table, workspace=None)
+        get_raw_categories_config(table, workspace=WorkspaceScope(ws))
+        get_raw_categories_config(table, workspace=WorkspaceScope(ws))
+        assert [call.kwargs['Key'] for call in table.get_item.call_args_list] == [
+            {'pk': 'SETTINGS#categories', 'sk': 'config'}, {'pk': f'WS#{ws}#SETTINGS#categories', 'sk': 'config'}]

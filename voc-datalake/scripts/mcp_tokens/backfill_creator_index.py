@@ -24,6 +24,11 @@ re-running writes nothing new. It never updates or deletes a token row.
 Run it AFTER the release is fully deployed (an old Lambda still minting would
 create rows without pointers after the marker).
 
+Since 8.00.00 (G113) the list route completes the index itself while the marker is
+missing (lambda/shared/mcp_creator_index.py): no operator needs to run this script. It
+stays usable by hand; unlike the route's pass, it withholds the marker while a malformed
+token row is there.
+
 Usage:
     python scripts/mcp_tokens/backfill_creator_index.py [--stack VocCoreStack] [--region eu-west-1]
     python scripts/mcp_tokens/backfill_creator_index.py --projects-table NAME --apply
@@ -46,6 +51,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from operator_common import stack_output
 from shared import mcp_global_tokens as gt
+from shared.dynamo_paging import iter_query
+from shared.mcp_creator_index import pointer_for
+from shared.mcp_oauth_grants import is_grant
 
 FRESH_SORT_KEY = 'attribute_not_exists(sk)'
 
@@ -59,6 +67,8 @@ class Report:
     # Written by a concurrent mint between the read and the conditional put.
     pointers_raced: int = 0
     skipped_malformed: int = 0
+    # OAuth grants, which share the tokens' layout: never a personal token's pointer, and no reason to hold the mark.
+    skipped_grants: int = 0
     marker_present: bool = False
     marker_written: bool = False
 
@@ -67,17 +77,10 @@ def _token_rows(table: Any) -> Iterator[dict]:
     """Every ``TOKEN#`` row of the global partition, following pagination."""
     from boto3.dynamodb.conditions import Key  # deferred: importable without boto3 config
 
-    kwargs: dict[str, Any] = {
+    return iter_query(table, {
         'KeyConditionExpression': Key('pk').eq(gt.GLOBAL_TOKEN_PK) & Key('sk').begins_with(gt.token_sk('')),
         'ConsistentRead': True,
-    }
-    while True:
-        response = table.query(**kwargs)
-        yield from (item for item in response.get('Items', []) if isinstance(item, dict))
-        last_key = response.get('LastEvaluatedKey')
-        if not last_key:
-            return
-        kwargs['ExclusiveStartKey'] = last_key
+    })
 
 
 def _put_if_absent(table: Any, item: dict) -> bool:
@@ -91,21 +94,14 @@ def _put_if_absent(table: Any, item: dict) -> bool:
     return True
 
 
-def _pointer_for(row: dict) -> dict | None:
-    token_id, subject = row.get('token_id'), row.get('created_by')
-    if not gt.is_path_id(token_id) or not isinstance(subject, str):
-        return None
-    try:
-        return gt.creator_index_item(subject, str(token_id), str(row.get('created_at') or ''))
-    except ValueError:
-        return None
-
-
 def run(table: Any, apply: bool, now: datetime | None = None) -> Report:
     report = Report()
     for row in _token_rows(table):
         report.token_rows += 1
-        pointer = _pointer_for(row)
+        pointer = pointer_for(row)
+        if is_grant(row):
+            report.skipped_grants += 1
+            continue
         if pointer is None:
             report.skipped_malformed += 1
             continue
@@ -160,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f'  pointers missing:       {report.pointers_missing} (written {report.pointers_written},'
           f' raced {report.pointers_raced})')
     print(f'  skipped (malformed):    {report.skipped_malformed}')
+    print(f'  skipped (OAuth grants): {report.skipped_grants}')
     marker = 'present' if report.marker_present else ('written' if report.marker_written else 'not written')
     print(f'  completion marker:      {marker}')
     return 0

@@ -14,6 +14,8 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import { boardSchema } from '../../../api/featureBoardsSchema'
 import { BETA_BOARD, SALES_BOARD, boardRoutes, refusal } from './board-fixtures'
 import { parsedJson } from '@test/jsonText'
+import { ACME } from '../../../test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
 
 const { default: BoardEditor } = await import('./BoardEditor')
 
@@ -40,19 +42,59 @@ beforeEach(() => {
 })
 
 describe('basics', () => {
-  it('previews the share link of an edited slug and copies the saved one', async () => {
-    const user = userEvent.setup()
-    renderEditor()
+  /** Press Copy link: the spy on what it wrote (user-event installs its own clipboard; the spy is on that one). */
+  async function copyLink(user: ReturnType<typeof userEvent.setup>) {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    await user.click(screen.getByRole('button', { name: 'Copy link' }))
+    return writeText
+  }
+
+  /** Type "sales" over the board's link name. */
+  async function renameSlugToSales(user: ReturnType<typeof userEvent.setup>) {
     const slug = await screen.findByRole('textbox', { name: 'Link name' })
     await user.clear(slug)
     await user.type(slug, 'sales')
+  }
+
+  it('previews the share link of an edited slug and copies the saved one', async () => {
+    const user = userEvent.setup()
+    renderEditor()
+    await renameSlugToSales(user)
     expect(screen.getByText('https://voc.example.com/board/sales')).toBeInTheDocument()
     expect(screen.getByText('(after saving)')).toBeInTheDocument()
-    // user-event installs its own clipboard; spy on that one.
-    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    await user.click(screen.getByRole('button', { name: 'Copy link' }))
+    const writeText = await copyLink(user)
     expect(writeText).toHaveBeenCalledWith(SALES_BOARD.share_url)
     expect(await screen.findByText('Copied.')).toBeInTheDocument()
+  })
+
+  it("offers the workspace's own share link in a workspace, an edited slug previewed under it (7.515.00)", async () => {
+    const user = userEvent.setup()
+    const shareUrl = `https://voc.example.com/board/${ACME.slug}/sales-feature-requests`
+    routeFetchApi(boardRoutes({ 'GET /feature-requests/boards/brd_sales': () => ({ board: { ...SALES_BOARD, share_url: shareUrl } }) }))
+    setCurrentWorkspace(ACME)
+    try {
+      renderEditor()
+      expect(await screen.findByText(shareUrl)).toBeInTheDocument()
+      await renameSlugToSales(user)
+      expect(screen.getByText(`https://voc.example.com/board/${ACME.slug}/sales`)).toBeInTheDocument()
+      const writeText = await copyLink(user)
+      expect(writeText).toHaveBeenCalledWith(shareUrl)
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it('offers no share link in a workspace while the API gives it none (the public /board/<slug> is the deployment’s)', async () => {
+    routeFetchApi(boardRoutes({ 'GET /feature-requests/boards/brd_sales': () => ({ board: { ...SALES_BOARD, share_url: '' } }) }))
+    setCurrentWorkspace(ACME)
+    try {
+      renderEditor()
+      await screen.findByRole('textbox', { name: 'Link name' })
+      expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/\/board\//)).not.toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 
   it('refuses to save an invalid slug or an empty name', async () => {

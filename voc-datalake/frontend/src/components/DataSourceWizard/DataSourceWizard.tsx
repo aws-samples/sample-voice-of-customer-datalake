@@ -13,6 +13,7 @@ import { ItemSelectionStep } from './ItemSelectionStep'
 import type { ExtraDataSource } from './DataSourceSteps'
 import { useWizardState } from './useWizardState'
 import ModalShell from '../ModalShell/ModalShell'
+import { Tooltip } from '../Tooltip/Tooltip'
 
 interface DataSourceWizardProps {
   readonly title: string
@@ -35,6 +36,11 @@ interface DataSourceWizardProps {
   readonly feedbackStepFooter?: React.ReactNode
   /** Offer feedback-board requests as their own evidence (personas, research, PRD / PR/FAQ). */
   readonly offerFeatureRequests?: boolean
+  /**
+   * The job reads only the items ticked (the merge wizard's, 7.622.00): the persona step says so, never "Leave empty to
+   * use all". The other wizards leave it off.
+   */
+  readonly selectedOnly?: boolean
 }
 
 // Every wizard is the brand accent: progress bar `bg-accent`, Next/Submit `btn-primary`,
@@ -61,6 +67,7 @@ export default function DataSourceWizard({
   extraDataSources = [],
   feedbackStepFooter,
   offerFeatureRequests = false,
+  selectedOnly,
 }: DataSourceWizardProps) {
   const {
     step,
@@ -134,6 +141,7 @@ export default function DataSourceWizard({
             otherDocs={otherDocs}
             researchDocs={researchDocs}
             combineDocuments={combineDocuments}
+            selectedOnly={selectedOnly}
           />
         )}
 
@@ -226,16 +234,17 @@ function WizardFooter({
   const { t } = useTranslation('components')
   return (
     <div className="dialog-footer justify-between">
-      <button
-        onClick={onBack}
-        disabled={step === 1}
-        className="btn btn-ghost"
-        aria-label={t('dataSourceWizard.back')}
-        title={t('dataSourceWizard.back')}
-      >
-        <ChevronLeft size={16} className="flex-shrink-0" />
-        <span className="hidden sm:inline">{t('components:dataSourceWizard.back')}</span>
-      </button>
+      <Tooltip kind="label" content={t('dataSourceWizard.back')}>
+        <button
+          onClick={onBack}
+          disabled={step === 1}
+          className="btn btn-ghost"
+          aria-label={t('dataSourceWizard.back')}
+        >
+          <ChevronLeft size={16} className="flex-shrink-0" />
+          <span className="hidden sm:inline">{t('components:dataSourceWizard.back')}</span>
+        </button>
+      </Tooltip>
       
       {step < totalSteps ? (
         <button

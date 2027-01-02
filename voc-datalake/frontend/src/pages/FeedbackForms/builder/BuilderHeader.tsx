@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ChevronLeft, FlaskConical, Pencil, PowerOff, Radio } from 'lucide-react'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import StickyActionBar from '../../../components/StickyActionBar/StickyActionBar'
 import { saveIgnoringFailure } from '../../../components/UnsavedChangesGuard/useSnapshotGuard'
 import { useDraft } from './formDraftContext'
@@ -48,9 +49,11 @@ function FormName() {
   return (
     <div className="flex min-w-0 items-center gap-1">
       <h1 className="truncate text-2xl font-bold tracking-tight text-text-strong">{name}</h1>
-      <button title={t('builder.name.rename')} type="button" className="icon-btn" aria-label={t('builder.name.rename')} onClick={() => setEditing(form.name)}>
-        <Pencil size={16} aria-hidden="true" />
-      </button>
+      <Tooltip kind="label" content={t('builder.name.rename')}>
+        <button type="button" className="icon-btn" aria-label={t('builder.name.rename')} onClick={() => setEditing(form.name)}>
+          <Pencil size={16} aria-hidden="true" />
+        </button>
+      </Tooltip>
     </div>
   )
 }
@@ -81,7 +84,7 @@ function savedText(t: TFunction<'feedbackForms'>, message: Extract<FormDraft['st
 
 /**
  * A failed save in words: the server's reason, its refusal of an unreadable theme, of a removed question's id taken
- * again (with the id) or of a live form's unresolved placeholder, or the generic message.
+ * again (with the id), of a recall it cannot fill or of a live form's unresolved placeholder, or the generic message.
  */
 function failedText(t: TFunction<'feedbackForms'>, failed: Extract<FormDraft['status'], { kind: 'failed' }>): string {
   const { reason } = failed

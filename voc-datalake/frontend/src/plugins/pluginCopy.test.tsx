@@ -44,10 +44,10 @@ describe('plugin copy', () => {
   it.each(manifests.map((manifest) => manifest.id))('%s has a translated name and description in every locale', (id) => {
     const keys = pluginCopyKeys(id)
     expect(keys).toBeDefined()
-    const missing = supportedLanguages.flatMap((lang) => [keys?.nameKey, keys?.descriptionKey].filter((key) => {
-      const value = valueAt(LOCALES[`../../public/locales/${lang}/settings.json`], (key ?? '').replace('settings:', ''))
+    const missing = supportedLanguages.flatMap((lang) => [keys.nameKey, keys.descriptionKey].filter((key) => {
+      const value = valueAt(LOCALES[`../../public/locales/${lang}/settings.json`], key.replace('settings:', ''))
       return typeof value !== 'string' || value.trim() === ''
-    }).map((key) => `${lang}:${key ?? ''}`))
+    }).map((key) => `${lang}:${key}`))
     expect(missing).toStrictEqual([])
   })
 

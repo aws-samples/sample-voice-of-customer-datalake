@@ -5,12 +5,13 @@
  * when someone opens it.
  * @module components/PrototypePins/PrototypePinsPanel
  */
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { RefObject } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle } from 'lucide-react'
 import { prototypePinsApi, prototypePinsQueryKey } from '../../api/prototypePinsApi'
+import { useCursorPages } from '../../hooks/useCursorPages'
 import { hideMessage, postToWidget, showMessage } from './pinMessages'
 import PinCard from './PinCard'
 
@@ -47,11 +48,11 @@ export default function PrototypePinsPanel({
   projectId, documentId, widgetPortRef, showMarkers, onShowMarkersChange, refreshToken, frameEpoch,
 }: PrototypePinsPanelProps) {
   const { t } = useTranslation('projectDetail')
-  const pinsQuery = useQuery({
-    queryKey: [...prototypePinsQueryKey(projectId, documentId), refreshToken],
-    queryFn: () => prototypePinsApi.list(projectId, documentId),
-  })
-  const pins = pinsQuery.data
+  // A page at a time (G233): past the first 200 pins, Show more reads on from the last one listed.
+  const { query: pinsQuery } = useCursorPages([...prototypePinsQueryKey(projectId, documentId), refreshToken],
+    (cursor) => prototypePinsApi.list(projectId, documentId, cursor))
+  // One array per answer, so the markers are sent again only when the pins change.
+  const pins = useMemo(() => pinsQuery.data?.pages.flatMap((page) => page.rows), [pinsQuery.data])
   const { reply, status, busy, failed } = usePinMutations(projectId, documentId)
 
   useEffect(() => {
@@ -70,7 +71,9 @@ export default function PrototypePinsPanel({
           {t('prototypePins.showOnPrototype')}
         </label>
       </div>
-      {pinsQuery.isError ? <p className="text-xs text-danger">{t('prototypePins.loadFailed')}</p> : null}
+      {pinsQuery.isError && !pinsQuery.isFetchNextPageError ? (
+        <p className="text-xs text-danger">{t('prototypePins.loadFailed')}</p>
+      ) : null}
       {failed ? (
         <p role="alert" className="text-xs text-danger inline-flex items-center gap-1">
           <AlertCircle size={12} /> {t('prototypePins.actionFailed')}
@@ -89,6 +92,15 @@ export default function PrototypePinsPanel({
           />
         ))}
       </ul>
+      {pinsQuery.hasNextPage ? (
+        <div className="space-y-1">
+          <button type="button" className="btn btn-secondary text-xs" disabled={pinsQuery.isFetchingNextPage}
+            onClick={() => { void pinsQuery.fetchNextPage() }}>
+            {t('prototypePins.more')}
+          </button>
+          {pinsQuery.isFetchNextPageError ? <p role="alert" className="text-xs text-danger">{t('prototypePins.moreFailed')}</p> : null}
+        </div>
+      ) : null}
     </aside>
   )
 }

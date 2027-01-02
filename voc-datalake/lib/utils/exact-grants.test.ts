@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { cmkTableReadWriteKms, grantActions, GrantStatementSchema, kmsGrants, type GrantStatement } from '../test-support/exact-grant-statements';
 import { byCodeUnit } from './compare';
-import { applyExactGrants } from './exact-grants';
+import { applyExactGrants, EXACT_ACTIONS } from './exact-grants';
 
 const env = { account: '111111111111', region: 'us-east-1' };
 
@@ -52,6 +52,16 @@ function statements(stack: cdk.Stack, rolePrefix: string): Statement[] {
   return match[1].Properties.PolicyDocument.Statement;
 }
 
+/** Grants `job` 60 SQS statements, each kept apart by its own condition (so minimization merges none), together
+ *  past IAM's inline size: what is granted after them is moved by CDK to the role's overflow policy. */
+function pastInlineSize(job: lambda.Function): void {
+  for (let n = 0; n < 60; n += 1) {
+    job.addToRolePolicy(new iam.PolicyStatement({ actions: ['sqs:SendMessage'],
+      resources: [`arn:aws:sqs:us-east-1:111111111111:q${n}-${'x'.repeat(150)}`],
+      conditions: { StringEquals: { 'aws:ResourceTag/lane': `lane-${n}` } } }));
+  }
+}
+
 const actionsOf = grantActions;
 const allActions = (list: readonly Statement[]) => list.flatMap(actionsOf);
 
@@ -75,6 +85,77 @@ describe('applyExactGrants', () => {
     expect(allActions(list).filter((action) => action.includes('*'))).toStrictEqual([]);
   });
 
+  it('a grant CDK moves to the role\'s overflow policy at synthesis keeps its exact actions (7.618.00)', () => {
+    // A role past IAM's inline size: CDK's own aspect splits its default policy at synthesis, after applyExactGrants,
+    // into `<role>/OverflowPolicy<n>` managed policies. The CMK grant comes last, so it is the one moved.
+    const { app, consumer, table, fn } = fixture();
+    const job = fn(consumer, 'Big');
+    for (let n = 0; n < 60; n += 1) {
+      job.addToRolePolicy(new iam.PolicyStatement({ actions: [`dynamodb:GetItem`],
+        resources: [`arn:aws:dynamodb:us-east-1:111111111111:table/t${n}-${'x'.repeat(150)}`],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`P${n}#*`] } } }));
+    }
+    table.grantReadWriteData(job);
+    applyExactGrants(app);
+    const managed = PoliciesSchema.parse(Template.fromStack(consumer).findResources('AWS::IAM::ManagedPolicy'));
+    const overflow = Object.entries(managed).filter(([id]) => /^BigServiceRoleOverflowPolicy\d+/.test(id))
+      .flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement);
+    expect(overflow.some((statement) => actionsOf(statement).some((action) => action.startsWith('kms:')))).toBe(true);
+    expect(allActions(overflow).filter((action) => Object.hasOwn(EXACT_ACTIONS, action))).toStrictEqual([]);
+    expect(kmsGrants(overflow)).toStrictEqual(cmkTableReadWriteKms('us-east-1'));
+  });
+
+  it('a role\'s DynamoDB-only KMS actions follow its KMS grant into an overflow that holds no DynamoDB action (7.619.00)', () => {
+    // The table's grant first (it stays inline), then statements of another service past IAM's inline size, then the
+    // key's grant: CDK moves the key's statement to the overflow with no `dynamodb:` action beside it. The role uses
+    // DynamoDB all the same, so the overflow keeps what DynamoDB needs of the key, through DynamoDB only.
+    const { app, consumer, table, fn } = fixture();
+    const job = fn(consumer, 'Split');
+    table.grant(job, 'dynamodb:GetItem', 'dynamodb:PutItem');
+    pastInlineSize(job);
+    table.encryptionKey?.grantEncryptDecrypt(job);
+    applyExactGrants(app);
+    const managed = PoliciesSchema.parse(Template.fromStack(consumer).findResources('AWS::IAM::ManagedPolicy'));
+    const overflow = Object.entries(managed).filter(([id]) => /^SplitServiceRoleOverflowPolicy\d+/.test(id))
+      .flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement);
+    // (the split this case is about: the key's grant overflowed, and no DynamoDB action with it)
+    expect(allActions(overflow).filter((action) => action.startsWith('dynamodb:'))).toStrictEqual([]);
+    const kms = kmsGrants(overflow);
+    expect(kms.map(([actions]) => actions)).toContainEqual(['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey']);
+    expect(kms).toContainEqual(cmkTableReadWriteKms('us-east-1')[1]);
+  });
+
+  it('a role that uses no DynamoDB gets no DynamoDB-only KMS actions, beside one that does', () => {
+    const { app, consumer, table, fn } = fixture();
+    table.grant(fn(consumer, 'Reader'), 'dynamodb:GetItem');   // (another role of the stack: it lends nothing)
+    const job = fn(consumer, 'NoTable');
+    pastInlineSize(job);
+    table.encryptionKey?.grantEncryptDecrypt(job);
+    applyExactGrants(app);
+    const template = Template.fromStack(consumer);
+    const all = [template.findResources('AWS::IAM::ManagedPolicy'), template.findResources('AWS::IAM::Policy')]
+      .flatMap((found) => Object.entries(PoliciesSchema.parse(found)))
+      .filter(([id]) => id.startsWith('NoTableServiceRole'))
+      .flatMap(([, policy]) => policy.Properties.PolicyDocument.Statement);
+    expect(allActions(all).filter((action) => action.startsWith('kms:'))).toContain('kms:Decrypt');
+    expect(allActions(all).filter((action) => /WithoutPlaintext|ReEncrypt/.test(action))).toStrictEqual([]);
+  });
+
+  it('a policy document another aspect writes at synthesis is wrapped after it (the READONLY priority, 7.619.00)', () => {
+    // An aspect of the app's own, at the default priority and added after the call, writes the role's policy document
+    // anew with a CDK grant wildcard: the wrap's aspect runs after every other on that node, so the wildcard is rewritten.
+    const { app, producer, bucket, fn } = fixture();
+    bucket.grantRead(fn(producer, 'Late'));
+    applyExactGrants(app);
+    cdk.Aspects.of(app).add({ visit: (node) => {
+      if (node instanceof iam.CfnPolicy && node.node.path.startsWith('Producer/Late/')) {
+        node.policyDocument = { Version: '2012-10-17',
+          Statement: [{ Effect: 'Allow', Action: 's3:GetObject*', Resource: bucket.arnForObjects('raw/*') }] };
+      }
+    } });
+    expect(statements(producer, 'LateServiceRoleDefaultPolicy').map(actionsOf)).toStrictEqual([['s3:GetObject']]);
+  });
+
   it('a raw-bucket read grant: GetObject and ListBucket only, KMS Decrypt', () => {
     const { app, producer, bucket, fn } = fixture();
     bucket.grantRead(fn(producer, 'Reader'), 'raw/*');
@@ -90,9 +171,19 @@ describe('applyExactGrants', () => {
     const list = statements(producer, 'WriterServiceRoleDefaultPolicy');
     expect(allActions(list).sort(byCodeUnit)).toStrictEqual([
       'kms:Decrypt', 'kms:DescribeKey', 'kms:Encrypt', 'kms:GenerateDataKey', 's3:DeleteObject', 's3:GetObject', 's3:ListBucket',
-      's3:PutObject', 's3:PutObjectLegalHold', 's3:PutObjectRetention', 's3:PutObjectTagging', 's3:PutObjectVersionTagging',
-    ]);
+      's3:PutObject', 's3:PutObjectLegalHold', 's3:PutObjectRetention', 's3:PutObjectTagging',
+    ]);   // (7.594.00) never s3:PutObjectVersionTagging: no role tags a version (D1, core-buckets.ts)
     expect(list.some((statement) => statement.Condition !== undefined)).toBe(false);
+  });
+
+  it('drops an explicit grant of a version\'s tagging too (D1: no role tags a version)', () => {
+    const { app, producer, bucket } = fixture();
+    const role = new iam.Role(producer, 'Tagger', { assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
+    role.addToPrincipalPolicy(new iam.PolicyStatement({
+      actions: ['s3:PutObjectTagging', 's3:PutObjectVersionTagging'], resources: [bucket.arnForObjects('raw/*')],
+    }));
+    applyExactGrants(app);
+    expect(statements(producer, 'TaggerDefaultPolicy').map(actionsOf)).toStrictEqual([['s3:PutObjectTagging']]);
   });
 
   it('keeps a Deny wildcard and explicit delete actions as they are (the retention pattern)', () => {

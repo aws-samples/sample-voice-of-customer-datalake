@@ -9,22 +9,31 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
-import { IamPolicySchema, managedPolicies, statementActions } from '../test-support/iam-statements';
+import {
+  FREEZE_REFUSAL_READS, IamPolicySchema, managedPolicies, statementActions,
+} from '../test-support/iam-statements';
 import type { IamStatement } from '../test-support/iam-statements';
-import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
+import { claudeRoleGrantOf, missingModelGrants, statementsWithoutStream } from '../test-support/bedrock-grants';
 import { MODELS_PER_POLICY } from '../utils/claude-model-grant';
 import { ALLOWED_MODEL_IDS, IMAGE_MODEL_MARKETPLACE_PRODUCT_ID, imageModelArn } from '../utils/model-allowlist';
 import { allowedActions as allowedActionsOf, roleStatements as readRoleStatements } from '../test-support/iam-statements';
 import {
   LambdaEnvSchema, apiMethods, apiTemplate, apiTemplateDev, apiTemplatePrefixed, buildApiStack, functionIdForHandler, nonOptions,
   resolveMethod, methodThrottles, policyStatementsOf, serviceEnvironment, unwiredMethodKeys,
-  actionsWithPrefix, RefSchema,
+  actionsWithPrefix, RefSchema, rolePermissionsOf,
 } from '../test-support/api-stack-template';
 import { acknowledgementCovering } from '../utils/nag-ack';
 import type { IConstruct } from 'constructs';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
+import { WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-grants';
 import { itemAt } from '../test-support/guards';
+import { attributeReadCondition } from '../test-support/iam-conditions';
+import { corePolicyIdsOf, coreTemplateOf } from '../test-support/core-held-policies';
+import { sourceStringConstant } from '../test-support/cross-language-invariants';
+import { DESIGN_TOOLS_PARAMETER, RESERVED_NAME_MARK } from '../utils/workspace-secrets';
+import { DESIGN_INTEGRATIONS_PARAMETER_PATH } from '../utils/deployment-parameters';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** A role construct's DefaultPolicy CloudFormation resource. */
 function defaultPolicyResource(role: IConstruct): IConstruct {
@@ -152,9 +161,10 @@ describe('feedback edit Lambda (PUT /feedback/{id}/category, PUT /feedback/{id}/
 
   it('reads aggregates (category config + CATEGORY_ACCESS rows) and bumps only the cache version row', () => {
     // UpdateItem is the data_version bump, pinned to the METRIC#meta partition by
-    // api-stack-cache-versions.test.ts.
+    // api-stack-cache-versions.test.ts; PutItem (8.00.00, G139) an edit's write audit row, AUDIT#write#* alone
+    // (lib/utils/write-audit-grants.test.ts).
     expect(allowedActions(apiTemplate(), ROLE, 'dynamodb:', 'Aggregates'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
   });
 
   it('cannot reach projects, conversations, the processing queue or S3 beyond keeping Silver versions', () => {
@@ -163,15 +173,277 @@ describe('feedback edit Lambda (PUT /feedback/{id}/category, PUT /feedback/{id}/
       ['Projects', 'Conversations', 'Jobs'].some((t) => s.resource.includes(t))
       || s.actions.some((a) => a.startsWith('sqs:') || a.startsWith('bedrock:')));
     expect(offenders).toStrictEqual([]);
-    // Its one S3 grant: a write-once PutObject of the review as it was (lambda/shared/silver_provenance.py).
+    // Its S3 grants: a write-once PutObject of the review as it was (lambda/shared/silver_provenance.py), under
+    // silver/ and, for a workspace's review, under one workspace's ws/{ws}/silver/ (one id: `ws_` and 26 `?`).
     const s3 = statements.filter((s) => s.actions.some((a) => a.startsWith('s3:')));
-    expect(s3.map((s) => s.actions)).toStrictEqual([['s3:PutObject']]);
-    expect(s3.every((s) => s.resource.includes('/silver/*'))).toBe(true);
+    expect(s3.map((s) => s.actions)).toStrictEqual([['s3:PutObject'], ['s3:PutObject']]);
+    expect(s3.map((s) => (s.resource.includes(`/ws/ws_${'?'.repeat(26)}/silver/*`) ? 'ws' : 'deployment')).sort(byCodeUnit))
+      .toStrictEqual(['deployment', 'ws']);
+    expect(s3.every((s) => s.resource.includes('silver/*'))).toBe(true);
   });
 
   it('is handed both table names and the raw bucket', () => {
     expect(Object.keys(lambdaEnv(apiTemplate(), 'feedback_edit_handler.lambda_handler')))
       .toStrictEqual(expect.arrayContaining(['FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'RAW_DATA_BUCKET']));
+  });
+});
+
+/** Every action the users Lambda's role is granted. */
+const usersRoleActions = () => roleStatements(apiTemplate(), 'UsersLambdaRole').flatMap((s) => s.actions);
+
+/** The stack's workspace-resolution managed policies, and `role`'s template (as JSON), which attaches the first. */
+function resolutionPolicyAttachment(role: string): { policies: string[]; attached: string } {
+  const policies = Object.keys(apiTemplate().findResources('AWS::IAM::ManagedPolicy'))
+    .filter((id) => id.startsWith(WORKSPACE_RESOLUTION_POLICY_ID));
+  const attached = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Role'))
+    .find(([id]) => id.startsWith(role))?.[1]);
+  return { policies, attached };
+}
+
+// ── X-Workspace-Id on the data path (docs/multi-workspace.md, lib/utils/workspace-resolution-grants.ts) ───────
+// The metrics API, the feedback edits and the operator APIs (integrations, scrapers) resolve a request's workspace
+// (lambda/shared/workspace_request.py) through the stack's one workspace-resolution policy, as the settings API does
+// (platform-admin-writes.test.ts pins what that policy allows: GetItem on WS#* and AUDIT#WS#*, PutItem on AUDIT#WS#*
+// only), and run the live platform-admin check in Cognito; nothing else of the control plane.
+// The operator APIs also read, from their own policy, a PLUGIN# row's key (pk and sk: DynamoDB counts the request's
+// Key in dynamodb:Attributes): a run in a workspace starts only a plugin the workspace enabled (7.14.00,
+// lambda/shared/workspace_plugin_settings.py require_plugin_enabled); a read naming no attributes is refused (Null).
+const PLUGIN_KEY_READ = [{ actions: ['dynamodb:GetItem'], condition: attributeReadCondition(['PLUGIN#*'], ['pk', 'sk']) }];
+// The S3 import is deployment-only (8.00.00, lib/utils/plugin-pause-grants.ts): no PLUGIN# row says a workspace has it
+// on, so its check reads the workspace's META, its keys, status and trial alone (on while active, not a paused trial).
+const PAUSE_READ = [{
+  actions: ['dynamodb:GetItem'], condition: attributeReadCondition(['WS#*'], ['pk', 'sk', 'status', 'trial']),
+}];
+describe.each([
+  ['MetricsLambdaRole', []], ['FeedbackEditLambdaRole', []],
+  ['IntegrationsLambdaRole', PLUGIN_KEY_READ], ['ScrapersLambdaRole', PLUGIN_KEY_READ],
+  // The manual import (7.67.00, the import wizard): an import in a workspace.
+  ['ManualImportLambdaRole', []],
+  // The S3 import: its files under ws/{ws}/ and its runs in WS#{ws}#SOURCE_RUN#s3_import; an import there only with
+  // the s3_import plugin on (the PR #606 review): the workspace active and not a paused trial.
+  ['S3ImportLambdaRole', PAUSE_READ],
+])('%s resolves X-Workspace-Id', (role, own) => {
+  it('attaches the one workspace-resolution policy and writes nothing in voc-workspaces from its own', () => {
+    const { policies, attached } = resolutionPolicyAttachment(role);
+    expect(policies).toHaveLength(1);
+    expect(attached).toContain(JSON.stringify({ Ref: policies[0] }));
+    expect(policyStatementsOf(apiTemplate(), role)
+      .filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:')))
+      .map((s) => ({ actions: s.actions, condition: s.condition })))
+      .toStrictEqual(own);
+  });
+});
+
+// Every API that resolves X-Workspace-Id, the feedback forms included: the live check and the resolver's environment.
+describe.each([
+  ['MetricsLambdaRole', 'metrics_handler.lambda_handler'],
+  ['FeedbackEditLambdaRole', 'feedback_edit_handler.lambda_handler'],
+  ['IntegrationsLambdaRole', 'integrations_handler.lambda_handler'],
+  ['ScrapersLambdaRole', 'scrapers_handler.lambda_handler'],
+  ['FeedbackFormLambdaRole', 'feedback_form_handler.lambda_handler'],
+  ['ManualImportLambdaRole', 'manual_import_handler.lambda_handler'],
+  ['S3ImportLambdaRole', 's3_import_handler.lambda_handler'],
+])('%s runs the live platform-admin check', (role, handler) => {
+  it('may run the live platform-admin check and nothing else in Cognito', () => {
+    expect(actionsWithPrefix(roleStatements(apiTemplate(), role), 'cognito-idp:').sort(byCodeUnit))
+      .toStrictEqual(['cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser']);
+  });
+
+  it('is handed the workspaces table and the user pool', () => {
+    expect(Object.keys(lambdaEnv(apiTemplate(), handler)))
+      .toStrictEqual(expect.arrayContaining(['WORKSPACES_TABLE', 'USER_POOL_ID']));
+  });
+});
+
+// The settings API's erasure routes (lambda/shared/erasure_scope.py) resolve X-Workspace-Id for a member admin only,
+// never elevating a platform admin. They read the membership through the stack's one workspace-resolution policy,
+// which the role holds since 6.18.00 for its other workspace routes (platform-admin-writes.test.ts pins both): the
+// role's own policy names voc-workspaces for nothing; its VocCoreStack policy holds the workspaces' listing Query
+// (8.00.00, review retention-06 #1: whether any workspace exists, for PUT /settings/retention-windows).
+describe('SettingsLambdaRole reads a workspace membership for the erasure routes', () => {
+  const role = 'SettingsLambdaRole';
+
+  it('writes and reads nothing in voc-workspaces from its own policy (the listing Query is in its VocCoreStack policy)', () => {
+    expect(policyStatementsOf(apiTemplate(), role)
+      .filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:'))))
+      .toStrictEqual([]);
+  });
+
+  it('is handed the workspaces table', () => {
+    expect(Object.keys(lambdaEnv(apiTemplate(), 'settings_handler.lambda_handler')))
+      .toStrictEqual(expect.arrayContaining(['WORKSPACES_TABLE']));
+  });
+});
+
+// The operator APIs keep a workspace's plugin credentials in its own SSM parameters (decision 19,
+// lambda/shared/workspace_plugin_store.py, lib/utils/workspace-secrets.ts): Get and Put on
+// `voc/ws/{one workspace id}/credentials/*`, GetParametersByPath on that path, the key through SSM for those names
+// only, never a Delete; no `voc/ws/*` secret; the prefix and the key in the environment. (Their config lists are
+// voc-aggregates rows, under the PutItem these roles already hold there.)
+const ONE_WORKSPACE = `ws_${'?'.repeat(26)}`;
+/** The names of a workspace's credentials path no plugin id can be (`_design_tools`, `_radar_exa`): denied (G15). */
+const RESERVED_NAMES = `:parameter/voc/ws/${ONE_WORKSPACE}/credentials/${RESERVED_NAME_MARK}*`;
+/** The role's grants on the workspaces' parameters (its Allows: the Denies on {@link RESERVED_NAMES} left out). */
+const onWorkspaceParameters = (role: string) => policyStatementsOf(apiTemplate(), role)
+  .filter((s) => s.resource.includes(':parameter/voc/ws/') || JSON.stringify(s.condition ?? {}).includes(':parameter/voc/ws/'))
+  .filter((s) => !`${s.resource}${JSON.stringify(s.condition ?? {})}`.includes(RESERVED_NAMES));
+/** The role's Deny statements on the workspaces' parameters or their key use, as the template holds them (G15). */
+const parameterDenies = (role: string) => Object.entries(apiTemplate().findResources('AWS::IAM::Policy'))
+  .filter(([id]) => id.startsWith(role))
+  .flatMap(([, resource]) => IamPolicySchema.parse(resource).Properties.PolicyDocument.Statement)
+  .filter((s) => s.Effect === 'Deny' && JSON.stringify(s).includes(':parameter/voc/ws/'));
+/** A statement's actions (sorted) and whether its resource or condition names `fragment`. */
+const shapeOf = (s: { actions: string[]; resource: string; condition?: unknown }, fragment: string) => ({
+  actions: [...s.actions].sort(byCodeUnit),
+  names: s.resource.includes(fragment) || JSON.stringify(s.condition ?? {}).includes(fragment),
+});
+
+describe.each([
+  ['IntegrationsLambdaRole', 'integrations_handler.lambda_handler'],
+  ['ScrapersLambdaRole', 'scrapers_handler.lambda_handler'],
+])('%s reads and writes a workspace\'s parameters', (role, handler) => {
+  it('may Get and Put every plugin\'s credentials parameter of one workspace id, and list that path', () => {
+    const ssm = onWorkspaceParameters(role).filter((s) => s.actions.some((a) => a.startsWith('ssm:')))
+      .map((s) => ({ ...shapeOf(s, `:parameter/voc/ws/${ONE_WORKSPACE}/credentials`), resource: s.resource }))
+      .sort((a, b) => byCodeUnit(a.actions.join(), b.actions.join()));
+    expect(ssm.map(({ actions, names }) => ({ actions, names }))).toStrictEqual([
+      { actions: ['ssm:GetParameter', 'ssm:PutParameter'], names: true },
+      { actions: ['ssm:GetParametersByPath'], names: true }]);
+    expect(ssm.map((s) => [s.resource.includes('/credentials/*"'), s.resource.includes('/configs')]))
+      .toStrictEqual([[true, false], [false, false]]);
+    expect(actionsWithPrefix(policyStatementsOf(apiTemplate(), role), 'ssm:')).toStrictEqual([
+      'ssm:GetParameter', 'ssm:GetParametersByPath', 'ssm:PutParameter']);
+  });
+
+  it('decrypts and encrypts with the deployment key only through SSM, for those parameters only', () => {
+    const kms = onWorkspaceParameters(role).filter((s) => s.actions.some((a) => a.startsWith('kms:')));
+    const condition = JSON.stringify(kms[0]?.condition);
+    expect({
+      statements: kms.length, actions: [...(kms[0]?.actions ?? [])].sort(byCodeUnit),
+      onTheKey: /Key/.test(kms[0]?.resource ?? ''), throughSsm: condition.includes('"kms:ViaService"') && condition.includes('ssm.'),
+      forTheNames: condition.includes('"kms:EncryptionContext:PARAMETER_ARN"')
+        && condition.includes(`:parameter/voc/ws/${ONE_WORKSPACE}/credentials/*`),
+    }).toStrictEqual({ statements: 1, actions: ['kms:Decrypt', 'kms:Encrypt'], onTheKey: true, throughSsm: true,
+      forTheNames: true });
+  });
+
+  it('is denied the workspace\'s names no plugin id can be, and the key\'s use for them (G15, 8.00.00)', () => {
+    // `credentials/*` matches `_design_tools` and `_radar_exa` too, the settings and Radar APIs' alone: an explicit
+    // Deny keeps them out of this role in IAM, not only in its code.
+    const denies = parameterDenies(role).map((s) => ({
+      actions: [...statementActions(s)].sort(byCodeUnit),
+      reserved: JSON.stringify(s).includes(RESERVED_NAMES),
+      everyPlugin: JSON.stringify(s).includes('/credentials/*'),
+      byEncryptionContext: JSON.stringify(s.Condition ?? {}).includes('"kms:EncryptionContext:PARAMETER_ARN"'),
+    })).sort((a, b) => byCodeUnit(a.actions.join(), b.actions.join()));
+    expect(denies).toStrictEqual([
+      { actions: ['kms:Decrypt', 'kms:Encrypt'], reserved: true, everyPlugin: false, byEncryptionContext: true },
+      { actions: ['ssm:GetParameter', 'ssm:PutParameter'], reserved: true, everyPlugin: false, byEncryptionContext: false },
+    ]);
+  });
+
+  it('holds no secret of a workspace any more, only the shared one\'s Get, Put and (8.00.00) Describe', () => {
+    const secrets = policyStatementsOf(apiTemplate(), role).filter((s) => s.actions.some((a) => a.startsWith('secretsmanager:')));
+    expect(actionsWithPrefix(secrets, 'secretsmanager:'))
+      .toStrictEqual(['secretsmanager:DescribeSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+    expect(secrets.some((s) => s.resource.includes('voc/ws'))).toBe(false);
+    expect(actionsWithPrefix(policyStatementsOf(apiTemplate(), role), 'ssm:DeleteParameter')).toStrictEqual([]);
+  });
+
+  it('is handed the workspaces\' parameter prefix and the key, and no secret prefix', () => {
+    const env = lambdaEnv(apiTemplate(), handler);
+    expect({
+      prefix: env.WORKSPACE_PARAMETER_PREFIX, key: /Key/.test(JSON.stringify(env.WORKSPACE_PARAMETER_KEY_ARN)),
+      secretPrefix: 'WORKSPACE_SECRET_PREFIX' in env,
+    }).toStrictEqual({ prefix: '/voc/ws', key: true, secretPrefix: false });
+  });
+});
+
+// The feedback forms (docs/multi-workspace.md, "Public and non-user entry points"): the signed-in routes resolve
+// X-Workspace-Id, and a workspace form's FORM#{id} lookup row is read, put and deleted (lambda/shared/workspace_routing.py).
+describe('FeedbackFormLambdaRole routes a workspace\'s forms', () => {
+  const role = 'FeedbackFormLambdaRole';
+  const onWorkspaces = () => policyStatementsOf(apiTemplate(), role)
+    .filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:')));
+
+  it('reads, puts and deletes FORM#* only from its own policy, and resolves through the one resolution policy', () => {
+    // WS#* and AUDIT#WS#* (the membership reads, the entry and form_deleted audit rows) come with the stack's
+    // workspace-resolution policy (lib/utils/workspace-resolution-grants.ts), as for every API that resolves.
+    const shapes = onWorkspaces().map((s) => ({ actions: [...s.actions].sort(byCodeUnit), condition: s.condition }));
+    const keys = (keys: string[]) => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': keys } });
+    expect(shapes).toStrictEqual(expect.arrayContaining([
+      { actions: ['dynamodb:GetItem'], condition: keys(['FORM#*']) },
+      { actions: ['dynamodb:DeleteItem', 'dynamodb:PutItem'], condition: keys(['FORM#*']) },
+      // A form put live in a workspace checks its trial in the write's own transaction (7.71.00, review round 1 S5):
+      // a ConditionCheck of META, which writes nothing.
+      { actions: ['dynamodb:ConditionCheckItem'], condition: keys(['WS#*']) },
+    ]));
+    expect(shapes).toHaveLength(3);
+    const { policies, attached } = resolutionPolicyAttachment(role);
+    expect(attached).toContain(JSON.stringify({ Ref: policies[0] }));
+  });
+
+  it('deletes only the deployment\'s and one workspace\'s form rows and test responses in aggregates', () => {
+    const deletes = policyStatementsOf(apiTemplate(), role)
+      .filter((s) => s.actions.includes('dynamodb:DeleteItem') && s.resource.includes('Aggregates'));
+    expect(deletes.map((s) => s.condition)).toStrictEqual([{ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+      'FEEDBACK_FORM', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM`,
+      'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`] } }]);
+  });
+});
+
+// 3h-S7 (the owner's decision on 7.355.00's Open): a workspace prototype version's save claims its pin form's lookup row,
+// which the public pin submit finds the form by (lambda/shared/workspace_routing.py hold_lookup): a conditional put,
+// and on a replay one consistent read of it. In a customer-managed policy of its own, so the role's inline policy keeps
+// its size (api-stack-mcp.test.ts). VocCoreStack's since 8.00.00 (the table's stack: VocApiStack's resource budget).
+describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
+  const pinForms = { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`FORM#pf_${'?'.repeat(16)}`] } };
+  const corePolicies = () => coreTemplateOf(apiTemplate()).findResources('AWS::IAM::ManagedPolicy');
+  const policyEntry = () => Object.entries(corePolicies()).find(([id]) => id.startsWith('PinFormLookupPolicy'));
+
+  it('puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role', () => {
+    const entry = policyEntry();
+    expect(entry, 'no PinFormLookupPolicy').toBeDefined();
+    const allows = IamPolicySchema.parse(entry?.[1]).Properties.PolicyDocument.Statement
+      .filter((s) => (s.Effect ?? 'Allow') === 'Allow')
+      .map((s) => ({ actions: [...statementActions(s)].sort(byCodeUnit), resource: s.Resource, condition: s.Condition }));
+    // The workspaces table itself, never `*`, another table or an index.
+    const workspacesTable = { 'Fn::GetAtt': [expect.stringMatching(/^Workspaces[0-9A-F]{8}$/), 'Arn'] };
+    // The put held to the attributes the claim writes (7.372.00): an overwrite IAM allows carries routing fields only.
+    const putHeld = { ...pinForms, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id', 'created_at'] } };
+    expect(allows).toStrictEqual([
+      { actions: ['dynamodb:PutItem'], resource: workspacesTable, condition: putHeld },
+      { actions: ['dynamodb:GetItem'], resource: workspacesTable, condition: pinForms },
+    ]);
+    expect(corePolicyIdsOf(apiTemplate(), 'ProjectsLambdaRole')).toContain(entry?.[0]);
+    // Nothing of voc-workspaces in the role's inline policy (its size check): no put, read or delete of a FORM# row.
+    const inline = policyStatementsOf(apiTemplate(), 'ProjectsLambdaRoleDefaultPolicy');
+    expect(inline.filter((s) => s.resource.includes('Workspaces'))).toStrictEqual([]);
+  });
+
+  it('is the document generator\'s too, for a workspace build, with the table named and nothing inline (7.397.00)', () => {
+    const entry = policyEntry();
+    // One policy for both roles: no second copy, and none in VocApiStack (the stack's resource headroom).
+    const copies = (policies: Record<string, unknown>) => Object.keys(policies)
+      .filter((id) => id.startsWith('PinFormLookupPolicy')).length;
+    expect({ core: copies(corePolicies()), api: copies(apiTemplate().findResources('AWS::IAM::ManagedPolicy')) })
+      .toStrictEqual({ core: 1, api: 0 });
+    expect(corePolicyIdsOf(apiTemplate(), 'DocumentGeneratorRole')).toContain(entry?.[0]);
+    const inline = policyStatementsOf(apiTemplate(), 'DocumentGeneratorRoleDefaultPolicy');
+    expect(inline.filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:'))))
+      .toStrictEqual([]);
+    const generator = Object.entries(apiTemplate().findResources('AWS::Lambda::Function'))
+      .find(([id]) => id.startsWith('DocumentGeneratorJob'));
+    expect(LambdaEnvSchema.parse(generator?.[1]).Properties.Environment?.Variables).toHaveProperty('WORKSPACES_TABLE');
+  });
+});
+
+describe('the integrations API clears a workspace\'s breaker row', () => {
+  it('may delete only CIRCUIT#* and one workspace\'s WS#{ws}#CIRCUIT#* rows in aggregates', () => {
+    const deletes = policyStatementsOf(apiTemplate(), 'IntegrationsLambdaRole')
+      .filter((s) => s.actions.includes('dynamodb:DeleteItem'));
+    expect(deletes.map((s) => s.condition)).toStrictEqual([{ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+      'CIRCUIT#*', `WS#ws_${'?'.repeat(26)}#CIRCUIT#*`] } }]);
   });
 });
 
@@ -188,12 +460,16 @@ describe('category access wiring', () => {
       .toStrictEqual(expect.arrayContaining(['dynamodb:GetItem', 'dynamodb:Query']));
   });
 
-  it('gives the users Lambda exactly GetItem/PutItem/BatchGetItem (+ the version bump) on aggregates, and its name', () => {
+  it('gives the users Lambda exactly GetItem/PutItem/BatchGetItem (+ the version bumps) on aggregates, and its name', () => {
     // GET/PUT /users/{username}/category-access read and write ONE row per user;
     // GET /users batch-reads every listed user's USERFLAGS row (shared/user_flags.py).
     // UpdateItem: the config_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts).
+    // UpdateItem also: a workspace's own version bump after a save inside it (7.456.00). No delete.
+    // Query (8.00.00, G64): the accounts an address named, read back for an erasure (lambda/shared/identity_rows.py),
+    // on the IDENTITY# partitions alone (api-users-identity-grant.test.ts).
     expect(allowedActions(apiTemplate(), 'UsersLambdaRole', 'dynamodb:', 'Aggregates'))
-      .toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query',
+        'dynamodb:UpdateItem']);
     expect(allowedActions(apiTemplate(), 'UsersLambdaRole', 'dynamodb:', 'Feedback')).toStrictEqual([]);
     expect(lambdaEnv(apiTemplate(), 'users_handler.lambda_handler')).toHaveProperty('AGGREGATES_TABLE');
   });
@@ -209,13 +485,18 @@ describe('category access wiring', () => {
   it('lets the users Lambda list group memberships per group for GET /users (E2E F10)', () => {
     // users_handler._groups_by_username: ListGroups + ListUsersInGroup instead of
     // one AdminListGroupsForUser per user. Without them GET /users is a 500.
-    const cognitoActions = roleStatements(apiTemplate(), 'UsersLambdaRole').flatMap((s) => s.actions);
-    expect(cognitoActions).toStrictEqual(expect.arrayContaining(['cognito-idp:ListGroups', 'cognito-idp:ListUsersInGroup']));
+    expect(usersRoleActions()).toStrictEqual(expect.arrayContaining(['cognito-idp:ListGroups', 'cognito-idp:ListUsersInGroup']));
   });
 
   it('keeps cognito-idp:AdminGetUser on the users Lambda (username → sub)', () => {
-    const cognitoActions = roleStatements(apiTemplate(), 'UsersLambdaRole').flatMap((s) => s.actions);
-    expect(cognitoActions).toContain('cognito-idp:AdminGetUser');
+    expect(usersRoleActions()).toContain('cognito-idp:AdminGetUser');
+  });
+
+  it('gives the users Lambda the group reads and writes of PUT /users/{username}/platform-admin', () => {
+    // Grant = AdminAddUserToGroup, revoke = AdminRemoveUserFromGroup; the target's groups and the last enabled
+    // platform admin are read with AdminListGroupsForUser and ListUsersInGroup (users_handler.py).
+    expect(usersRoleActions()).toStrictEqual(expect.arrayContaining(['cognito-idp:AdminAddUserToGroup',
+      'cognito-idp:AdminRemoveUserFromGroup', 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:ListUsersInGroup']));
   });
 });
 
@@ -229,22 +510,28 @@ describe('category reprocess is started by the settings Lambda', () => {
 
   /** The settings role's ONE lambda:InvokeFunction statement's resource. */
   function settingsInvokeResource(): string {
-    const invokes = roleStatements(apiTemplate(), 'SettingsLambdaRole')
+    // (8.00.00: in the role's customer-managed policy in VocCoreStack, api-data-lambdas.ts SETTINGS_API_CORE_POLICY_ID)
+    const invokes = rolePermissionsOf(apiTemplate(), 'SettingsLambdaRole')
       .filter((s) => s.actions.includes('lambda:InvokeFunction'));
     expect(invokes, 'expected exactly one lambda:InvokeFunction statement').toHaveLength(1);
     return itemAt(invokes, 0).resource;
   }
 
-  it('may invoke exactly that worker, the retention worker, the design capture and its assist twin (never itself)', () => {
+  it('may invoke exactly that worker, the retention worker, the design capture, the forms API and its assist twin (never itself)', () => {
     // The twin only (never itself): a design-reference refresh and every settings
     // assist job run on voc-settings-assist (api-assist-workers.ts).
     // The retention worker: POST /settings/erasure starts an erasure job.
     // voc-design-capture (VocIngestionStack): a live-website design reference.
+    // (8.00.00, G135) voc-aggregates-rebuild: POST /settings/aggregates/rebuild starts the counters' rebuild.
+    // (8.00.00) voc-feedback-form-api: a form report's AI summary reads the stored answers as its starter.
     const resource = settingsInvokeResource();
-    const names = [`${WORKER}-`, 'voc-retention-', 'voc-settings-assist-', 'voc-design-capture-'];
+    const names = [`${WORKER}-`, 'voc-retention-', 'voc-settings-assist-', 'voc-design-capture-', 'voc-aggregates-rebuild-',
+      'voc-feedback-form-api-'];
     expect(names.filter((name) => !resource.includes(`:function:${name}`)), 'missing invoke targets').toStrictEqual([]);
     expect(resource.match(/:function:/g)).toHaveLength(names.length);
     expect(resource, 'settings must not invoke itself').not.toContain(':function:voc-settings-api-');
+    expect(JSON.stringify(lambdaEnv(apiTemplate(), 'settings_handler.lambda_handler').FEEDBACK_FORM_FUNCTION))
+      .toContain('voc-feedback-form-api-');
   });
 
   it('names the retention worker in RETENTION_FUNCTION (prefix-aware, like the processing stack)', () => {
@@ -277,6 +564,12 @@ describe('the settings Lambda can test models and read their quotas', () => {
     expect(missingModelGrants([grant], ALLOWED_MODEL_IDS, 'global')).toStrictEqual([]);
   });
 
+  it('may stream every model it may invoke (Check tools on the chat surface calls ConverseStream, 7.66.00)', () => {
+    // shared/model_capacity.py _streamed_tool_call: without InvokeModelWithResponseStream every tools check of a
+    // model that may serve chat answers no_access.
+    expect(statementsWithoutStream(claudeRoleGrantOf('Api', apiTemplate().toJSON(), ROLE))).toStrictEqual([]);
+  });
+
   it('holds ListServiceQuotas on * and GetServiceQuota on Bedrock quotas only, no other Service Quotas action', () => {
     const quotaStatements = roleStatements(apiTemplate(), ROLE)
       .filter((s) => s.actions.some((action) => action.startsWith('servicequotas:')));
@@ -306,6 +599,49 @@ describe('the settings Lambda can test models and read their quotas', () => {
     const resources = z.array(z.unknown()).parse(JSON.parse(itemAt(reads, 0).resource));
     const bucketLevel = resources.filter((r) => !JSON.stringify(r).includes('/'));
     expect(bucketLevel).toHaveLength(1);
+  });
+
+  // ws/{one id}/company-context/design/*: one workspace id per pattern (26 `?`), never `ws/*`. Read and put on the
+  // whole design prefix (part 2a); every version's delete on a reference's preview and icons only (part 2b).
+  const design = `ws/ws_${'?'.repeat(26)}/company-context/design/`;
+  const workspaceDesign = () => roleStatements(apiTemplate(), ROLE).filter((s) => s.resource.includes(design));
+
+  it("reads and writes a workspace's design objects, and deletes only its read copies, under one workspace id's prefix", () => {
+    expect(workspaceDesign().map((s) => s.actions)).toStrictEqual([
+      ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucketVersions'], ['s3:GetObject', 's3:PutObject'],
+    ]);
+    expect(roleStatements(apiTemplate(), ROLE).some((s) => s.resource.includes('ws/*/company-context'))).toBe(false);
+  });
+
+  /** The role's SSM statements (its inline ones and those of its customer-managed policy in VocCoreStack). */
+  const ssmStatements = () => rolePermissionsOf(apiTemplate(), ROLE).filter((s) => s.actions.some((a) => a.startsWith('ssm:')));
+
+  it("reads and writes the deployment's design-tool tokens parameter alone, its only other SSM statement (8.00.00, G151)", () => {
+    // One SecureString in place of a secret (lib/utils/deployment-parameters.ts `/voc/design/integrations`).
+    expect(ssmStatements().filter((s) => s.resource.includes(DESIGN_INTEGRATIONS_PARAMETER_PATH)).map((s) => s.actions))
+      .toStrictEqual([['ssm:GetParameter', 'ssm:PutParameter']]);
+  });
+
+  it("reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)", () => {
+    const ssm = ssmStatements().filter((s) => !s.resource.includes(DESIGN_INTEGRATIONS_PARAMETER_PATH));
+    expect(ssm.map((s) => s.actions)).toStrictEqual([['ssm:GetParameter', 'ssm:PutParameter']]);
+    expect(ssm[0]?.resource).toContain(`/ws_${'?'.repeat(26)}/credentials/_design_tools"`);
+    expect(ssm[0]?.resource).not.toContain('credentials/*');
+    expect(Object.keys(serviceEnvironment(apiTemplate(), 'voc-settings-api'))).toStrictEqual(
+      expect.arrayContaining(['WORKSPACE_PARAMETER_PREFIX', 'WORKSPACE_PARAMETER_KEY_ARN']));
+  });
+
+  it("names the design-tool tokens parameter as the settings API builds it", () => {
+    expect(DESIGN_TOOLS_PARAMETER)
+      .toBe(sourceStringConstant('DESIGN_TOOLS_NAME', 'lambda', 'shared', 'workspace_ids.py'));
+  });
+
+  it("deletes a workspace's reference previews and icons only, and reads and puts its whole design prefix", () => {
+    const [deletes, readWrite] = workspaceDesign();
+    expect(deletes?.resource).toContain(`${design}logo_preview_*"`);
+    expect(deletes?.resource).toContain(`${design}icons_*"`);
+    expect(deletes?.resource).not.toContain(`${design}*"`);
+    expect(readWrite?.resource).toContain(`${design}*"`);
   });
 });
 
@@ -361,10 +697,23 @@ describe('the data explorer never deletes customer data', () => {
   });
 
   it('reads the aggregates table (the categories config a category edit is validated against) and bumps only the version row', () => {
-    // UpdateItem: the data_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts).
+    // UpdateItem: the data_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts); PutItem (8.00.00,
+    // G139) a write's audit row, AUDIT#write#* alone (lib/utils/write-audit-grants.test.ts).
     expect(allowedActions(apiTemplate(), ROLE, 'dynamodb:', 'Aggregates'))
-      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:UpdateItem']);
+      .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
     expect(lambdaEnv(apiTemplate(), 'data_explorer_handler.lambda_handler').AGGREGATES_TABLE).toBeDefined();
+  });
+
+  it('resolves a request\'s workspace: the resolver\'s environment and the live platform-admin check', () => {
+    // lambda/api/data_explorer_handler.py `ResolvedRoutes` (lambda/shared/workspace_request.py): the workspaces table
+    // and the user pool the platform admin's live check reads (lib/utils/workspace-resolution-grants.ts).
+    expect(Object.keys(lambdaEnv(apiTemplate(), 'data_explorer_handler.lambda_handler')))
+      .toStrictEqual(expect.arrayContaining(['WORKSPACES_TABLE', 'USER_POOL_ID']));
+    const cognito = roleStatements(apiTemplate(), ROLE)
+      .filter((s) => s.effect === 'Allow' && s.actions.some((a) => a.startsWith('cognito-idp:')))
+      .flatMap((s) => s.actions)
+      .sort(byCodeUnit);
+    expect(cognito).toStrictEqual(['cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser']);
   });
 
   it('can keep the Silver version of an edit: a put that covers silver/*, the raw bucket and the app release', () => {
@@ -422,6 +771,33 @@ describe('ballots Lambda IAM grants', () => {
     const actions = new Set(onProjects.flatMap((s) => s.actions));
 
     expect([...actions]).toStrictEqual(['dynamodb:GetItem']);
+  });
+
+  it('reads only a workspace\'s membership and status in voc-workspaces, and writes there only a room vote\'s audit row', () => {
+    // A room vote in a workspace (7.301.00): the facilitator routes resolve the caller's membership (the projects seam,
+    // no platform-admin entry), and a phone's routed vote checks its workspace is active. Its VOTE#{id} routing row is
+    // in voc-aggregates, under the three actions above. (8.00.00) An open or a close of a workspace's room vote puts
+    // one audit row in AUDIT#WS#{ws} (lambda/shared/write_audit.py): PutItem on that partition alone.
+    const onWorkspaces = policyStatementsOf(apiTemplate(), 'BallotsLambdaRole')
+      .filter((s) => s.resource.includes('Workspaces'))
+      .map((s) => ({ actions: s.actions, condition: s.condition }));
+    expect(onWorkspaces.filter((s) => s.actions.includes('dynamodb:PutItem'))).toStrictEqual([{
+      actions: ['dynamodb:PutItem'],
+      condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#WS#*'] } },
+    }]);
+    expect(onWorkspaces.filter((s) => !s.actions.includes('dynamodb:PutItem'))).toStrictEqual([{
+      actions: ['dynamodb:GetItem'],
+      condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status', 'name', 'slug'] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      },
+    // And M3's freeze row, its keys only (M3-2, 7.551.00): a ballot or an open on the deployment's board is refused
+    // while it stands; and the cut-over's mark and the default slug's guard, a ballot on default's board too. Still
+    // GetItem alone, so the three actions above are unchanged.
+    }, ...FREEZE_REFUSAL_READS]);
+    expect(lambdaEnv(apiTemplate(), 'ballots_handler.lambda_handler')).toHaveProperty('WORKSPACES_TABLE');
   });
 
   it('cannot reach the feedback table or the processing queue', () => {
@@ -506,90 +882,57 @@ function allowedOriginOf(template: Template, serviceName: string): unknown {
 }
 
 
-describe('the two public sets get OPPOSITE origins, on purpose', () => {
-  // Both functions serve unauthenticated routes and they answer the CORS question
-  // differently — the forms Lambda takes '*', the ballots Lambda takes the site
-  // origin. That difference is a DECISION, not an oversight, so it is pinned from
-  // both sides: changing either value alone fails here, and whoever changes one
-  // has to say why the other stayed.
+describe('the public routes answer their own origin, the signed-in routes the site origin (8.00.00)', () => {
+  // Both functions serve unauthenticated routes beside signed-in ones. ALLOWED_ORIGIN is per FUNCTION, so it is the
+  // site origin on both: a '*' there would publish the signed-in routes' answers to any origin. The forms Lambda's
+  // four widget routes answer PUBLIC_ALLOWED_ORIGIN instead (shared/public_route_cors.py), '*', because the widget
+  // (lambda/api/static/feedback-widget.js) is embedded on CUSTOMER sites this stack cannot enumerate. The ballot page
+  // is a route of THIS SPA, so it needs no public origin at all.
   //
-  // Forms: the widget (lambda/api/static/feedback-widget.js) is embedded on
-  // CUSTOMER sites, so the Origin is a domain this stack cannot enumerate and no
-  // single value would work.
-  //
-  // Ballots: the ballot page is a route of THIS SPA served from its own
-  // CloudFront domain, so a phone opening it sends the same Origin every other
-  // page does — and '*' there would also loosen the three facilitator routes that
-  // share that function.
-  it('gives the feedback-form Lambda the deliberate wildcard', () => {
-    expect(allowedOriginOf(apiTemplate(), 'voc-feedback-form-api')).toBe('*');
+  // `https://app.example.invalid` is this fixture's `frontendDomainName` interpolated by `allowedOrigin`, i.e. the
+  // RESOLVED form of a value a real deploy carries as an Fn::Join over the CloudFront domain.
+  it('gives the feedback-form Lambda the site origin for its signed-in routes', () => {
+    expect(allowedOriginOf(apiTemplate(), 'voc-feedback-form-api')).toBe('https://app.example.invalid');
   });
 
-  it('gives the ballots Lambda the site origin', () => {
-    // `https://app.example.invalid` is this fixture's `frontendDomainName`
-    // interpolated by `allowedOrigin`, i.e. the RESOLVED form of a value a real
-    // deploy carries as an Fn::Join over the CloudFront domain. The assertion
-    // pins the derivation, not a literal any deployment ever sees.
-    expect(allowedOriginOf(apiTemplate(), 'voc-ballots-api')).toBe('https://app.example.invalid');
+  it('gives the feedback-form Lambda the wildcard for its public widget routes only', () => {
+    expect(serviceEnvironment(apiTemplate(), 'voc-feedback-form-api').PUBLIC_ALLOWED_ORIGIN).toBe('*');
   });
 
-  it('states the wildcard in the STACK, not in the handler default', () => {
-    // feedback_form_handler.py falls back to '*' when the variable is absent, so
-    // the effective value was already '*' before this was set — from a Python
-    // default, where no reader of the CDK could see it. Asserting the variable is
-    // PRESENT is therefore the whole point of this case: a value equal to the
-    // handler's fallback is indistinguishable from an omission unless presence is
-    // checked on its own.
-    expect(allowedOriginOf(apiTemplate(), 'voc-feedback-form-api')).toBeDefined();
+  it('gives the ballots Lambda the site origin and no public origin', () => {
+    const env = serviceEnvironment(apiTemplate(), 'voc-ballots-api');
+    expect(env.ALLOWED_ORIGIN).toBe('https://app.example.invalid');
+    expect(env.PUBLIC_ALLOWED_ORIGIN).toBeUndefined();
   });
 
-  it('keeps the two values distinct, so neither can be "fixed" into the other', () => {
-    // TRUE OF THE DEFAULT (PRODUCTION) SHAPE ONLY, and that is not a weakness of
-    // the test but a fact about the stack worth stating here: the ballots value
-    // comes from `allowedOrigin`, which is `isDev ? '*' : https://<frontend>`, so
-    // under `-c environment=dev` it also becomes '*' and the two coincide. The
-    // forms value is hardcoded and moves for neither context (see its comment in
-    // api-stack.ts). Asserting distinctness under `environment=dev` would
-    // therefore be asserting something false.
-    const template = apiTemplate();
-    const forms = allowedOriginOf(template, 'voc-feedback-form-api');
-    const ballots = allowedOriginOf(template, 'voc-ballots-api');
-
-    expect(forms).not.toBe(ballots);
-  });
-
-  it('leaves the forms wildcard unmoved by environment=dev, unlike every other Lambda', () => {
-    // The divergence the case above describes, asserted rather than only noted.
-    // This is the one API Lambda no deployment-time control can tighten: the dev
-    // switch that loosens every OTHER API Lambda (each takes
-    // `ALLOWED_ORIGIN: allowedOrigin`) reaches everything BUT this value, which is
-    // already at its loosest and stays there in both contexts. No count is stated
-    // here on purpose — a number drifts as Lambdas are added, and one of those
-    // others is not even a CORS consumer (the MCP Lambda uses ALLOWED_ORIGIN as
-    // its DNS-rebinding allowlist, see its comment in api-stack.ts).
-    const dev = apiTemplateDev();
-
-    expect(allowedOriginOf(dev, 'voc-feedback-form-api')).toBe('*');
-
-    // A FOIL, not a requirement of this change: it shows the switch does move a
-    // sibling on the same fixture, which is what makes the line above meaningful.
-    // This PR does not own dev-mode CORS, so a future decision to stop loosening
-    // `allowedOrigin` to '*' in dev should just update this line — it is not the
-    // asymmetry the describe block exists to protect.
-    expect(allowedOriginOf(dev, 'voc-ballots-api')).toBe('*');
+  it('moves the forms site origin with environment=dev, never the public one', () => {
+    // `-c environment=dev` loosens `allowedOrigin` to '*' for every API Lambda, the forms one now included; the
+    // public widget origin is '*' in both contexts.
+    const dev = serviceEnvironment(apiTemplateDev(), 'voc-feedback-form-api');
+    expect([dev.ALLOWED_ORIGIN, dev.PUBLIC_ALLOWED_ORIGIN]).toStrictEqual(['*', '*']);
   }, SYNTH_TIMEOUT_MS);
 });
 
 describe('document generator: prototype pin forms (§6.2)', () => {
   // Each built prototype gets ONE prototype_pin feedback form, written by a
   // conditional put. The generator otherwise only READS aggregates (model picker,
-  // company context), so its only write there is PutItem — it can create a form,
-  // never change or delete one (feedback forms share that table).
-  it('writes aggregates with PutItem only', () => {
+  // company context), so it can create a form and never delete one (feedback forms share that table). Its one
+  // update (G185, 8.00.00) closes the Validate card on the version a build left: in the forms partitions, naming
+  // only that update's attributes (lambda/shared/prototype_validation.py CLOSE_CARD_ATTRIBUTES), no values returned.
+  it('writes aggregates with PutItem, and one UpdateItem held to closing a moved card', () => {
     const actions = allowedActions(apiTemplate(), 'DocumentGeneratorRole', 'dynamodb:', 'Aggregates');
 
     expect(actions).toContain('dynamodb:PutItem');
-    expect(actions.filter((a) => /(Update|Delete|BatchWrite)/.test(a))).toStrictEqual([]);
+    expect(actions.filter((a) => /(Update|Delete|BatchWrite)/.test(a))).toStrictEqual(['dynamodb:UpdateItem']);
+    const updates = policyStatementsOf(apiTemplate(), 'DocumentGeneratorRole')
+      .filter((s) => s.actions.includes('dynamodb:UpdateItem') && s.resource.includes('Aggregates'));
+    expect(updates.map((s) => s.condition)).toStrictEqual([{
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FEEDBACK_FORM', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM`] },
+      'ForAllValues:StringEquals': {
+        'dynamodb:Attributes': ['form_type', 'pk', 'sk', 'updated_at', 'updated_by', 'validation_open', 'write_count'],
+      },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    }]);
   });
 
   it('gives the publicly reachable feedback-form Lambda no projects-table access', () => {

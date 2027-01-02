@@ -159,7 +159,7 @@ def test_analyze_url_uses_the_one_shared_policy():
 
 def test_analyze_url_pins_through_the_one_shared_connect():
     """The connect-time pin is url_policy's, also used by the ingestor — no copy here."""
-    assert scrapers_handler.connect_to_validated_address is url_policy.connect_to_validated_address
+    assert scrapers_handler.PinnedConnectionMixin is url_policy.PinnedConnectionMixin
     assert not hasattr(scrapers_handler, '_connect_to_validated_address')
     assert not hasattr(scrapers_handler, '_require_validated_peer')
     connection = scrapers_handler._PinnedHTTPConnection('public.example', 80)

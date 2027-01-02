@@ -9,7 +9,7 @@
  * | Button label on primary (`readableOn`: white or #19161d) | 4.5:1 | a warning |
  * | Option edge (the text at 55 % over the background, raised until 3:1) | 3:1 | a warning (derived) |
  *
- * A live form kept on the theme it already has (saved before 7.04.00 with unreadable text) is only warned about
+ * A live form kept on the theme it already has (saved before 7.55.01 with unreadable text) is only warned about
  * ({@link keptLiveTheme}), as the server (shared/forms_v2.py `validate_publishable`) only warns: its other edits go
  * through, a colour change must be readable.
  *

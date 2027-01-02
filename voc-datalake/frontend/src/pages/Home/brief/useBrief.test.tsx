@@ -14,11 +14,14 @@ vi.mock('../../../api/client', async (importOriginal) => {
   const { clientWithMockedFetchApi } = await import('@test/fetchApiRoutes')
   return clientWithMockedFetchApi(importOriginal)
 })
-vi.mock('../../../store/authStore', () => ({ useAuthStore: () => ({ user: { sub: 'sub-ana' } }) }))
+vi.mock('../../../store/authStore', async () => ({
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => ({ user: { sub: 'sub-ana' } })),
+}))
 
 const { useBrief } = await import('./useBrief')
 const { deliverNotice } = await import('../../../realtime/hub')
 const { useBriefPreferences } = await import('./useBriefPreferences')
+const { currentWorkspace, setCurrentWorkspace } = await import('../../../workspace/currentWorkspace')
 
 const CARD = { id: 'whats_new_0123456789abcdef', kind: 'whats_new', title: '12 reviews' }
 const READY = { status: 'ready', day: '2026-10-17', generated_at: '2026-10-17T08:00:00+00:00', cards: [CARD], card_state: {} }
@@ -150,5 +153,26 @@ describe('the brief follows the app language', () => {
 
   it('leaves an unsubscribed reader to Refresh (no PUT on page load)', async () => {
     expect(await preferencePutsIn('pl', { enabled: false, language: 'en' })).toStrictEqual([])
+  })
+})
+
+describe('a brief per workspace', () => {
+  afterEach(() => { setCurrentWorkspace(null) })
+
+  it("never shows one workspace's cached brief in another", async () => {
+    const client = createTestQueryClient()
+    const shared = ({ children }: Readonly<{ children: ReactNode }>) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    routeFetchApi({
+      'GET /settings/my-briefing/brief': () => ({ ...READY, headline: `brief of ${currentWorkspace()?.id ?? 'none'}` }),
+    })
+    setCurrentWorkspace({ id: 'ws_a', slug: 'example-air', name: 'Example Air', role: 'editor' })
+    const first = renderHook(() => useBrief(), { wrapper: shared })
+    await waitFor(() => expect(first.result.current.brief.headline).toBe('brief of ws_a'))
+    first.unmount()
+    setCurrentWorkspace({ id: 'ws_b', slug: 'example-rail', name: 'Example Rail', role: 'viewer' })
+    const second = renderHook(() => useBrief(), { wrapper: shared })
+    await waitFor(() => expect(second.result.current.brief.headline).toBe('brief of ws_b'))
   })
 })

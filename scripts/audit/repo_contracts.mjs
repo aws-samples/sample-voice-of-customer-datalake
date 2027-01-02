@@ -13,7 +13,7 @@
  *   - `flag-module-unused` [`flag:<flag>`]: a `voc-datalake/cdk.json` feature flag for a module the app never
  *     imports (`@aws-cdk/aws-ecs:*` with no `aws-cdk-lib/aws-ecs`); 5.34 dropped six `cdk init` leftovers.
  *   - `script-missing-file` [`<package.json>::<script>`]: an npm script names a file that does not exist (after
- *     its `cd <dir> &&` prefixes).
+ *     its `cd <dir> &&` prefixes), other than one under an `--outDir` an earlier part of the same script builds into.
  *   - `script-uncalled` [`<package.json>::<script>`]: no CI workflow, doc, hook, shell/JS script or other npm script
  *     runs it (`npm run <name>`, `npm --prefix <dir> run <name>`), and it is not an npm lifecycle script. A gate
  *     step's second spelling drifts from the gate (5.34 removed `dead-code*`, `duplication*`, `typecheck:python`,
@@ -40,6 +40,8 @@ const CDK_TS = ['voc-datalake/lib', 'voc-datalake/bin', 'voc-datalake/scripts']
 const CORPUS_SUFFIXES = ['.json', '.sh', '.yml', '.yaml', '.md', '.mjs', '.cjs', '.js', '.ts', '.tsx', '.py', '.toml', '.txt']
 const LIFECYCLE = new Set(['install', 'prepare', 'test', 'start', 'build', 'publish', 'pack', 'version'])
 const SCRIPT_FILE = /\.(sh|mjs|cjs|js|ts|py)$/
+/** A build's output directory flag (`--outDir dist/x`, `--outdir=dist/x`, `--out-dir dist/x`). */
+const OUT_DIR = /--out-?dir(?:\s+|=)([^\s&|;]+)/gi
 const PATH_IN_SCRIPT = /(?<![\w@/.$-])((?:\.\.?\/)?[\w.-]+(?:\/[\w.-]+)+\.(?:json|mjs|cjs|sh|js|ts|py|yml|toml))(?![\w.])/g
 
 const read = (file) => readFileSync(file, 'utf8')
@@ -109,12 +111,18 @@ function flagFindings(root) {
 export function missingFiles(pkgDir, command) {
   let cwd = pkgDir
   const missing = []
+  // The directories earlier parts build into (`vite build --outDir dist/x && node dist/x/cli.js`): their files are the
+  // script's own output, absent on a clean tree.
+  const built = []
   for (const part of command.split(/&&|;|\|\|/).map((p) => p.trim())) {
     const cd = /^cd\s+(\S+)$/.exec(part)
     if (cd) { cwd = normalize(join(cwd, cd[1])); continue }
     for (const m of part.matchAll(PATH_IN_SCRIPT)) {
-      if (!existsSync(join(cwd, m[1])) && !existsSync(join(pkgDir, m[1]))) missing.push(m[1])
+      const path = normalize(join(cwd, m[1]))
+      if (built.some((dir) => path.startsWith(`${dir}/`))) continue
+      if (!existsSync(path) && !existsSync(join(pkgDir, m[1]))) missing.push(m[1])
     }
+    for (const out of part.matchAll(OUT_DIR)) built.push(normalize(join(cwd, out[1])))
   }
   return missing
 }

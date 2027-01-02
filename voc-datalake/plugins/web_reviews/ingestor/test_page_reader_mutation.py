@@ -32,7 +32,18 @@ PAGE = 'https://reviews.example.com/r'
 SECOND = 'https://reviews.example.com/r?page=2'
 
 
-class ScriptedBrowser:
+class ScriptedCdp:
+    """A DevTools connection double (``cdp``) whose every call its subclass's ``_answer`` answers."""
+
+    def __init__(self) -> None:
+        self.cdp = MagicMock()
+        self.cdp.call.side_effect = self._answer
+
+    def _answer(self, method: str, params: dict[str, Any] | None = None, **_options: object) -> dict[str, Any]:
+        raise NotImplementedError(method)
+
+
+class ScriptedBrowser(ScriptedCdp):
     """A DevTools peer that answers each command from a script and records every call.
 
     ``progress`` holds the raw values PROGRESS_JS returns, one per poll (exhaustible, so a
@@ -48,8 +59,7 @@ class ScriptedBrowser:
         self.location = location
         self.attach = {'sessionId': 'tab-7'} if attach is None else attach
         self.failing: set[str] = set()
-        self.cdp = MagicMock()
-        self.cdp.call.side_effect = self._answer
+        super().__init__()
 
     def _answer(self, method: str, params: dict[str, Any] | None = None, **_options: object) -> dict[str, Any]:
         if method in self.failing:

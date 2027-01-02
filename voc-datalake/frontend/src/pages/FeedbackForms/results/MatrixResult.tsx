@@ -1,5 +1,5 @@
 /**
- * @fileoverview A matrix question's results (docs/feedback-forms.md "Results and responses"): one chart per
+ * @fileoverview A matrix question's results (7.61.00, docs/feedback-forms.md "Results and responses"): one chart per
  * row, in the question's row order, with a bar per column (its count and share of those who rated the row) and,
  * when any column has a score, the row's average score. Rows and columns the current revision no longer has are listed
  * after, muted, "(removed)", as a choice's removed options are.

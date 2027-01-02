@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { PERSISTED_UI_KEYS, browserCreated, streamThreadId, withoutPersistedUi } from '../lib/context'
 import { SAFE_RUN_STEP_TYPES, journalEventOf, runProjectLabel, runProjects, runTargetProblems } from '../lib/agentRuns'
-import { avatarKeyOfUrl, avatarKeysOf, isAvatarKeyOf } from '../lib/avatars'
+import { avatarKeyOfUrl, avatarKeysOf, avatarPrefix, isAvatarKeyOf } from '../lib/avatars'
 import { boxOf, expectTravel, intersects, settledBoxOf, travelFrom } from '../lib/geometry'
 import { runConversations } from '../lib/runCleanup'
 import { stableProjectId } from '../lib/designRun'
@@ -90,6 +90,9 @@ test('saved sessions keep the login and drop the persisted UI state', () => {
         { name: 'voc-config', value: '{}' },
         { name: 'voc-assistant-ui', value: '{"state":{"open":true}}' },
         { name: 'voc-manual-import', value: '{}' },
+        // A workspace's own records (src/workspace/workspaceStorage.ts) go too.
+        { name: 'voc-assistant-ui:w/acme', value: '{"state":{"open":true}}' },
+        { name: 'voc-manual-import:w/juniper', value: '{}' },
       ],
     }],
   }
@@ -219,9 +222,12 @@ test('latency budgets: mode from E2E_BUDGETS, per-route overrides, and the slowe
   expect(endpointBudget('/projects/proj_1/members')).toEqual(ENDPOINT_DEFAULT)
   expect(screenDclBudget('login').p95Ms).toBeGreaterThan(screenDclBudget('dashboard').p95Ms)
   expect(screenSlowestCallBudget('dashboard').source).not.toBe('')
-  // The System errors screen waits on a Logs Insights search; no other admin screen inherits its budget.
+  // The Logs screen (System errors) waits on a Logs Insights search; no other admin screen inherits its budget. Its step
+  // is `admin-system-logs` again since 7.59.00 (`admin-logs` in 7.54.00, which no screen is called any more).
   expect(screenSlowestCallBudget('admin-system-logs').p95Ms).toBeGreaterThan(screenSlowestCallBudget('dashboard').p95Ms)
-  expect(screenSlowestCallBudget('admin-system')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-home')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-system-logsx')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-logs')).toEqual(screenSlowestCallBudget('dashboard'))
 
   const budget = { p95Ms: 100, source: 'unit' }
   expect(breachOf('x', 100, budget)).toBeNull()
@@ -334,6 +340,20 @@ test('the ledger keeps tokens and memories with their owner, and drops unknown k
     ['memory', 'mem_1', 'admin'],
   ])
   expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['agent', 'workflow', 'token', 'memory']))
+})
+
+test('the ledger keeps the workspace a review page lives in (cleanup acts in it), and drops a malformed one', () => {
+  const file = path.join(OUT_DIR, 'created.json')
+  fs.rmSync(file, { force: true })
+  recordCreated('workspace', 'ws_1', 'e2e-unit-1-workspace')
+  recordCreated('review-page', 'app_1', 'e2e-unit-1-review-page', undefined, 'ws_1')
+  const written: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.writeFileSync(file, JSON.stringify([...(Array.isArray(written) ? written : []), { kind: 'review-page', id: 'app_2', name: 'e2e-unit-1-x', workspace: 7 }]))
+  expect(readLedger().map((e) => [e.kind, e.id, e.workspace ?? null])).toStrictEqual([
+    ['workspace', 'ws_1', null],
+    ['review-page', 'app_1', 'ws_1'],
+  ])
+  expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['workspace', 'review-page']))
 })
 
 // ------------------------------------------------------ one mock switch ----
@@ -477,6 +497,21 @@ test('S3: cleanup takes every conversation of this run from the ledger, whatever
   ])
 })
 
+test('8.00.00: the avatar proof reads a workspace\'s ws/{ws}/avatars/ keys, and only that workspace\'s', () => {
+  const listed = [
+    'ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg', // the workspace's
+    'ws/ws_1/avatars/persona_1.png', // no flat keys in a workspace
+    'ws/ws_2/avatars/persona_1/aaaaaaaaaaaaaaaaaaaaaaaa.jpeg', // another workspace's
+    'avatars/persona_1/bbbbbbbbbbbbbbbbbbbbbbbb.png', // the deployment's
+  ]
+  expect(avatarKeysOf(['persona_1'], listed, 'ws_1')).toStrictEqual(['ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg'])
+  expect(avatarKeysOf(['persona_1'], listed)).toStrictEqual(['avatars/persona_1/bbbbbbbbbbbbbbbbbbbbbbbb.png'])
+  expect(avatarPrefix('ws_1')).toBe('ws/ws_1/avatars/')
+  // Step 12's pointedAt: a workspace persona's signed URL is an avatar key (it read as none, so the proof was vacuous).
+  expect(avatarKeyOfUrl('https://d1.cloudfront.net/ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg?Signature=x'))
+    .toBe('ws/ws_1/avatars/persona_1/0123456789abcdef01234567.jpeg')
+})
+
 test('S4: the avatar proof reads the content-addressed layout and sees a leftover', () => {
   const listed = [
     'avatars/persona_1/0123456789abcdef01234567.jpeg', // current layout
@@ -493,6 +528,7 @@ test('S4: the avatar proof reads the content-addressed layout and sees a leftove
   expect(avatarKeyOfUrl('https://d1.cloudfront.net/avatars/persona_1/0123456789abcdef01234567.jpeg?Expires=1&Signature=x'))
     .toBe('avatars/persona_1/0123456789abcdef01234567.jpeg')
   expect(avatarKeyOfUrl('https://d1.cloudfront.net/prototypes/x.html')).toBeNull()
+  expect(avatarKeyOfUrl('https://d1.cloudfront.net/ws/ws_1/prototypes/x.html')).toBeNull()
   expect(avatarKeyOfUrl('')).toBeNull()
 })
 
@@ -585,7 +621,11 @@ test('a spec that starts an agent run checks the target first and records what t
   expect(startsAgentRun("await apiCall('admin', 'POST', `/agents/${id}/run`, {})")).toBe(true)
   // A refused probe as the user starts nothing.
   expect(startsAgentRun("['POST', `/agents/${aid}/run`, {}]")).toBe(false)
-  const runners = specFiles().filter((file) => startsAgentRun(specSource(file)))
+  // A spec skipped everywhere but the dev mock runs the mock's agents, whose runs write no deployment's project.
+  const mockOnly = (source: string): boolean => /test\.skip\(!MOCK\b/.test(source)
+  expect(mockOnly("test.skip(!MOCK, 'dev mock only')")).toBe(true)
+  expect(mockOnly("test.skip(MOCK, 'not on the mock')")).toBe(false)
+  const runners = specFiles().filter((file) => startsAgentRun(specSource(file)) && !mockOnly(specSource(file)))
   expect(runners).toContain('s2-agents.spec.ts')
   for (const file of runners) {
     const source = specSource(file)
@@ -631,15 +671,16 @@ test('the 3.00.00 spec fixes stay in their specs (S1, S2, S4, S5, S6)', () => {
   // S6: the agent is reached in-app (so Back is a router POP), and a reload has its own native-prompt test.
   const guardSpec = specSource('unsaved-guard.spec.ts')
   const opener = /async function openAgentWithEdit[\s\S]*?\n {2}\}/.exec(guardSpec)?.[0] ?? ''
-  expect(opener).toMatch(/getByRole\('link', \{ name: 'Autonomous agents'/)
+  expect(opener).toMatch(/getByRole\('link', \{ name: 'Agent orchestration'/)
   expect(opener).not.toMatch(/page\.goto\(site\(`\/agents\//)
   expect(guardSpec).toMatch(/F6-a6[\s\S]*window\.location\.reload\(\)[\s\S]*toEqual\(\['beforeunload'\]\)/)
 })
 
-test('the design track picks a project no e2e run created, else the first one (6.04.03)', () => {
+test('the design track picks a project no e2e run created, never a run\'s own (6.04.03, 8.00.00)', () => {
   const run = { project_id: 'proj_run', name: 'e2e-1794308739827-share-public' }
   const real = { project_id: 'proj_real', name: 'Q1 Product Improvements' }
   expect(stableProjectId([run, real])).toBe('proj_real')
-  expect(stableProjectId([run])).toBe('proj_run')
+  // Another spec deletes a run's project while the screens are on it: resolveIds makes the track's own instead.
+  expect(stableProjectId([run])).toBeUndefined()
   expect(stableProjectId([])).toBeUndefined()
 })

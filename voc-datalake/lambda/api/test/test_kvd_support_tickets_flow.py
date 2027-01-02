@@ -32,8 +32,15 @@ from jobs.retention import handler as retention
 from processor import handler as processor
 from shared.api import clear_categories_cache
 from shared.category_access import access_key
+from shared.source_profiles import SourceSettings
 from shared.test.clock import today_utc
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import (
+    create_pk_sk_table,
+    create_projects_table_with_type_index,
+    create_workspaces_table_with_listing_index,
+    mark_review_registries_backfilled,
+)
+from shared.test.source_profile_fixtures import put_moved_windows
 
 SUPPORT = {'id': 'support_tickets', 'label': 'Support tickets', 'pii': 'redact', 'restricted': True,
            'retention_days': 365}
@@ -77,7 +84,7 @@ def _processed(message: dict) -> dict:
                         'problem_summary': 'Card declined', 'direct_customer_quote': 'Card declined'},
            'metadata': {}}
     processor._settings_cache.update({'dimensions': (float('inf'), DIMENSIONS),
-                                      'sources': (float('inf'), PROFILES_ROW['sources'])})
+                                      'sources': (float('inf'), SourceSettings(PROFILES_ROW['sources'], None))})
     try:
         with patch.object(processor, 'check_duplicate', return_value=False), \
                 patch.object(processor, 'detect_language', return_value='en'), \
@@ -132,7 +139,7 @@ def metrics_tables(stored_ticket) -> Iterator[tuple[MagicMock, MagicMock]]:
     def query(**kwargs):
         values = kwargs['KeyConditionExpression'].get_expression()['values']
         if kwargs.get('IndexName') == 'gsi4-by-feedback-id':
-            return {'Items': [i for i in items if i['feedback_id'] == values[1]]}
+            return {'Items': [i for i in items if f"FEEDBACK#{i['feedback_id']}" == values[1]]}
         return {'Items': list(items), 'ScannedCount': len(items)}
 
     feedback.query.side_effect = query
@@ -140,7 +147,7 @@ def metrics_tables(stored_ticket) -> Iterator[tuple[MagicMock, MagicMock]]:
     feedback.get_item.side_effect = lambda Key, **_: {'Item': next(i for i in items if i['sk'] == Key['sk'])}
     rows = {(r['pk'], r['sk']): r for r in [
         PROFILES_ROW, DIMENSIONS_ROW,
-        {**access_key(SUPPORT_LEAD['sub']), 'categories': ['*'], 'sources': ['support_tickets']},
+        {**access_key(SUPPORT_LEAD['sub'], workspace=None), 'categories': ['*'], 'sources': ['support_tickets']},
     ]}
     aggregates = MagicMock()
     aggregates.get_item.side_effect = lambda Key, **_: {'Item': rows[(Key['pk'], Key['sk'])]} \
@@ -206,11 +213,23 @@ def retention_tables() -> Iterator[dict]:
         tables = {'feedback': create_pk_sk_table(retention.FEEDBACK_TABLE, resource),
                   'aggregates': create_pk_sk_table(retention.AGGREGATES_TABLE, resource)}
         if retention.PROJECTS_TABLE:  # the lineage phase marks artifacts that cited a deleted item (6.00.00)
-            tables['projects'] = create_pk_sk_table(retention.PROJECTS_TABLE, resource)
+            # With gsi1-by-type, as core-stack.ts (7.48.00), and the review registries' backfill marker, which the
+            # lineage pass requires since 7.93.00.
+            tables['projects'] = mark_review_registries_backfilled(
+                create_projects_table_with_type_index(retention.PROJECTS_TABLE, resource))
+        if retention.WORKSPACES_TABLE:  # every deployment has voc-workspaces: the run reads whether default migrates
+            # (8.00.00, G210: and a retention window's quarantine pass walks its listing index, as the stack has it)
+            create_workspaces_table_with_listing_index(retention.WORKSPACES_TABLE, resource)
+        if retention.JOBS_TABLE:  # (8.00.00, G75) both lineage passes read each project's jobs partition
+            create_pk_sk_table(retention.JOBS_TABLE, resource)
         tables['aggregates'].put_item(Item=PROFILES_ROW)
+        # The window the run reads: the platform's row, as the 7.133.00 upgrade step leaves it.
+        put_moved_windows(tables['aggregates'], PROFILES_ROW['sources'])
         with patch.object(retention, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(retention, 'get_s3_client', return_value=s3), \
-                patch.object(retention, 'RAW_DATA_BUCKET', 'bkt'):
+                patch.object(retention, 'RAW_DATA_BUCKET', 'bkt'), \
+                patch.object(retention, 'CONVERSATIONS_TABLE', ''), patch.object(retention, 'MEMORY_TABLE', ''):
+            # (No voc-conversations or voc-memory in this world: their citation walk is test_review_reach.py's.)
             yield tables
 
 

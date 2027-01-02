@@ -18,7 +18,7 @@ from shared.source_profiles import profile_for
 
 
 def _profile(**overrides):
-    return {**profile_for([], 'support_tickets'), **overrides}
+    return {**profile_for([], 'support_tickets', default_pii=None), **overrides}
 
 
 def _message(**overrides):
@@ -38,6 +38,18 @@ def test_allow_passes_the_message_through_and_marks_it():
     out = apply_source_policy(message, _profile())
     assert out == {**message, 'pii_policy_applied': 'allow'}
     assert 'pii_policy_applied' not in message
+
+
+@pytest.mark.parametrize('pii', ['allow', 'redact', 'summary_only'])
+@pytest.mark.parametrize('named', ['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', None, 'ws_nope'])
+def test_the_workspace_field_is_never_returned(pii, named):
+    """Only an ingestor's run in a workspace sets `workspace_id`, after this policy (docs/multi-workspace.md):
+    whatever a producer's content says, the policy's output names no workspace, and the input keeps its own."""
+    message = _message(workspace_id=named)
+    out = apply_source_policy(message, _profile(pii=pii))
+    assert out is not None
+    assert 'workspace_id' not in out
+    assert message['workspace_id'] == named
 
 
 @pytest.mark.parametrize('pii', ['redact', 'summary_only'])
@@ -109,7 +121,7 @@ def test_an_allow_message_without_text_still_passes():
 def test_language_is_passed_to_the_redactor():
     with patch.object(source_policy, 'redact_text', wraps=source_policy.redact_text) as redact:
         apply_source_policy(_message(language='es', metadata=None, title=None), _profile(pii='redact'))
-    redact.assert_called_once_with(_message()['text'], 'es')
+    redact.assert_called_once_with(_message()['text'], 'es', strict=False)
 
 
 @pytest.mark.parametrize(('profile', 'mode', 'allowed'), [
@@ -125,6 +137,6 @@ def test_archive_mode(profile, mode, allowed):
 def test_policy_message_uses_the_cached_profile_of_the_source():
     with patch.object(source_policy, 'cached_source_profile_strict', return_value=_profile(pii='redact')) as cached:
         out, profile = policy_message(_message())
-    cached.assert_called_once_with('support_tickets')
+    cached.assert_called_once_with('support_tickets', None)  # no workspace: the deployment's profile
     assert (out or {}).get('pii_policy_applied') == 'redact'
     assert profile['pii'] == 'redact'

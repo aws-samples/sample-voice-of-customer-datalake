@@ -21,9 +21,9 @@ import DraftProvider from './DraftProvider'
 import { testTokenKey } from '../tabs/testToken'
 
 export const STORED_META: StoredFormMeta = {
-  form_id: 'f_test', revision: 3, write_count: 5, retired_ids: [], created_at: '2026-11-01T10:00:00Z',
-  updated_at: '2026-11-10T10:00:00Z', updated_by: 'ana', has_responses: false, can_delete_test_responses: true,
-  response_count: 0, migrated_from_v1: false, language_unconfirmed: false,
+  form_id: 'f_test', revision: 3, write_count: 5, retired_ids: [], created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-10T10:00:00Z',
+  updated_by: 'ana', has_responses: false, response_count: 0, can_delete_test_responses: true, migrated_from_v1: false,
+  language_unconfirmed: false,
 }
 
 /** A form in English with one long open question and one ending, both written. */
@@ -89,20 +89,20 @@ export function renderWithDraft(node: ReactNode, form: FormV2 = sampleForm(), op
   return { ...rendered, probe, go, openImprove, onCreated, leave }
 }
 
-/** Rename the draft once the harness holds it, so the save buttons offer Save (or Update live form). */
+/** Edit the draft once the provider gave it (rename it), so its save shows: Save, or Update live form. */
 export async function renameDraft(harness: Pick<DraftHarness, 'probe'>): Promise<void> {
   await waitFor(() => { expect(harness.probe.current).not.toBeNull() })
   harness.probe.current?.update((form) => ({ ...form, name: 'Renamed' }))
 }
 
-/** Wait until `saveForm` (a spy) saved the renamed stored form over the revision and save count it was read at. */
+/** Wait until `saveForm` (a spy) saved the renamed stored form over the save count it was read at, naming no removal. */
 export async function expectRenamedSaved(saveForm: unknown): Promise<void> {
   await waitFor(() => {
-    expect(saveForm).toHaveBeenCalledWith(STORED_META.form_id, expect.objectContaining({ name: 'Renamed' }), STORED_META.revision, null, STORED_META.write_count)
+    expect(saveForm).toHaveBeenCalledWith(STORED_META.form_id, expect.objectContaining({ name: 'Renamed' }), STORED_META.write_count, null)
   })
 }
 
-/** Wait until `saveForm` (a spy) saved the just-created form `f_new` Live over its first revision. */
+/** Wait until `saveForm` (a spy) saved the just-created form `f_new` Live over its first save count (0). */
 export async function expectNewFormPublished(saveForm: unknown): Promise<void> {
-  await waitFor(() => { expect(saveForm).toHaveBeenCalledWith('f_new', expect.objectContaining({ enabled: true }), 1, null, 0) })
+  await waitFor(() => { expect(saveForm).toHaveBeenCalledWith('f_new', expect.objectContaining({ enabled: true }), 0) })
 }

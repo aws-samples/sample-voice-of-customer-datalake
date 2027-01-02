@@ -49,7 +49,7 @@ def _feedback_table(items: list[dict] | None = None):
     def query(**kwargs):
         if kwargs.get('IndexName') == 'gsi4-by-feedback-id':
             wanted = kwargs['KeyConditionExpression'].get_expression()['values'][1]
-            return {'Items': [i for i in items if i['feedback_id'] == wanted]}
+            return {'Items': [i for i in items if f"FEEDBACK#{i['feedback_id']}" == wanted]}
         return {'Items': list(items)}
 
     wire_urgency_index(table, items)
@@ -87,7 +87,7 @@ class TestFeedbackAccessRoute:
         _, body = _call(api_gateway_event, lambda_context, '/feedback/access', aggregates_with(sources_row))
         assert (body['sources_all'], body['source_rule'], body['sources_denied']) == (
             False, 'deny', ['support_tickets'])
-        granted = aggregates_with({**access_key(RESTRICTED_CLAIMS['sub']), 'sources': ['web']}, sources_row)
+        granted = aggregates_with({**access_key(RESTRICTED_CLAIMS['sub'], workspace=None), 'sources': ['web']}, sources_row)
         _, body = _call(api_gateway_event, lambda_context, '/feedback/access', granted)
         assert (body['source_rule'], body['sources'], body['sources_denied']) == ('allow', ['web'], [])
 

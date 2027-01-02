@@ -10,6 +10,9 @@
  * - **Something else** (`another_round`): the admin's own instructions only.
  * - **Close the run** (`stop`), confirmed first: it cannot be undone.
  *
+ * When the AI judge recommends (8.00.00, `needs_human.judge`), its decision is pre-selected (one more round as
+ * "Something else", its rationale as the instructions) and the admin may change it.
+ *
  * @module pages/Agents/RunDecisionForm
  */
 import { useId, useMemo, useState } from 'react'
@@ -28,6 +31,14 @@ import type { PersonaObjections, PickableObjection } from './decisionNote'
 type Choice = 'fix' | 'accept' | 'other' | 'stop'
 
 const DECISION_OF: Record<Choice, RunDecisionKind> = { fix: 'another_round', accept: 'accept', other: 'another_round', stop: 'stop' }
+
+/** The choice the AI judge's recommendation pre-selects, when the server still allows it. */
+function recommendedChoice(run: AgentRun, choices: readonly Choice[]): Choice | null {
+  const judge = run.needs_human?.judge
+  if (judge?.status !== 'recommended' || judge.decision === undefined) return null
+  const choice: Choice = judge.decision === 'another_round' ? 'other' : judge.decision
+  return choices.includes(choice) ? choice : null
+}
 
 /** The choices the server's `actions` allow, in the order they are offered. */
 function choicesFor(actions: readonly RunDecisionKind[], hasObjections: boolean): Choice[] {
@@ -112,9 +123,10 @@ export function RunDecisionForm({ agentId, run }: Readonly<{ agentId: string; ru
   const objections = useMemo(() => objectionsOf(verdicts ?? []), [verdicts])
   const groups = useMemo(() => objectionsByPersona(verdicts ?? []), [verdicts])
   const choices = choicesFor(run.actions, objections.length > 0)
-  const [choice, setChoice] = useState<Choice | null>(null)
+  const recommended = recommendedChoice(run, choices)
+  const [choice, setChoice] = useState<Choice | null>(recommended)
   const [picked, setPicked] = useState<Set<string>>(() => blockingKeys(objections))
-  const [instructions, setInstructions] = useState('')
+  const [instructions, setInstructions] = useState(() => (recommended === 'other' ? run.needs_human?.judge?.rationale ?? '' : ''))
   const [confirmStop, setConfirmStop] = useState(false)
   const name = useId()
   const node = run.needs_human?.node_title ?? ''
@@ -143,6 +155,7 @@ export function RunDecisionForm({ agentId, run }: Readonly<{ agentId: string; ru
     <div className="space-y-3">
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold text-text-strong">{t('decision.form.question')}</legend>
+        {recommended !== null && <p className="text-[12px] text-muted">{t('decision.judge.preselected')}</p>}
         {choices.map((c) => (
           <ChoiceOption key={c} choice={c} chosen={choice === c} name={name} node={node} onChoose={() => setChoice(c)}>
             {fields[c]}

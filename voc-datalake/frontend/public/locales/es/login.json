@@ -9,7 +9,7 @@
     "loginFailed": "Error al iniciar sesión",
     "passwordResetSuccess": "Contraseña restablecida exitosamente. Inicie sesión.",
     "passwordsDoNotMatch": "Las contraseñas no coinciden",
-    "passwordTooShort": "La contraseña debe tener al menos 8 caracteres",
+    "passwordTooShort": "La contraseña debe tener al menos 15 caracteres",
     "sessionExpired": "Sesión expirada. Inicie sesión nuevamente.",
     "verificationCodeSent": "Código de verificación enviado a su correo"
   },
@@ -72,6 +72,27 @@
       "no_passkey": "No hay ninguna clave de acceso configurada para esta cuenta en este dispositivo. Inicia sesión con tu contraseña y luego añade una.",
       "unsupported": "Este navegador no puede usar claves de acceso. Inicia sesión con tu contraseña.",
       "unknown": "El paso de la clave de acceso ha fallado. Inténtalo de nuevo o inicia sesión con tu contraseña."
+    }
+  },
+  "totp": {
+    "setup": {
+      "title": "Configura tu aplicación de autenticación",
+      "description": "Este sitio pide un código de una aplicación de autenticación en cada inicio de sesión. Añade {{issuer}} a la aplicación de tu teléfono y luego escribe el código de 6 dígitos que muestra.",
+      "scan": "Escanea este código QR con tu aplicación de autenticación o escribe en ella la clave de abajo.",
+      "keyLabel": "Clave de configuración",
+      "qrTitle": "Código QR que añade esta cuenta a una aplicación de autenticación"
+    },
+    "code": {
+      "title": "Introduce tu código de inicio de sesión",
+      "description": "Abre tu aplicación de autenticación y escribe el código de 6 dígitos que muestra para {{issuer}}."
+    },
+    "codeLabel": "Código de 6 dígitos",
+    "codePlaceholder": "123456",
+    "submit": "Verificar",
+    "verifying": "Verificando...",
+    "errors": {
+      "codeFormat": "Escribe los 6 dígitos que muestra tu aplicación de autenticación.",
+      "codeRejected": "Ese código no ha funcionado. Comprueba que la hora de tu teléfono es correcta, espera a un código nuevo y vuelve a intentarlo, o vuelve atrás e inicia sesión de nuevo."
     }
   }
 }

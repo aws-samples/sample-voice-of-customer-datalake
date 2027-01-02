@@ -41,9 +41,18 @@ export async function openFloating(page: Page): Promise<Locator> {
   return box
 }
 
-/** "New chat" in the panel header; the /chat sidebar labels the same action "New conversation". */
+/**
+ * The /chat sidebar's "New conversation" when it is in view, else "New chat", the panel header More menu's first
+ * item (two actions beside the window's controls, design system rule 10).
+ */
 export async function newChat(page: Page): Promise<void> {
-  await visible(page.getByRole('button', { name: /^(New chat|New conversation)$/ })).click()
+  const sidebar = page.getByRole('button', { name: 'New conversation', exact: true }).filter({ visible: true })
+  if (await sidebar.count() > 0) {
+    await sidebar.first().click()
+  } else {
+    await visible(page.getByRole('button', { name: 'More actions', exact: true })).click()
+    await page.getByRole('menuitem', { name: 'New chat', exact: true }).click()
+  }
   // The click started the new conversation: reset before the assertion, so a failed composer check cannot
   // leave the old count on the page.
   resetRunCount(page)

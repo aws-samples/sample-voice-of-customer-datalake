@@ -25,12 +25,14 @@ describe('PersonaPDFContent', () => {
       expect(screen.getByText('Power user')).toBeInTheDocument()
     })
 
-    it('renders avatar image when URL provided', () => {
+    it('renders avatar image when URL provided, at its 80 px size and never lazily (the PDF capture draws it at once)', () => {
       const persona = createMinimalPersona({ avatar_url: 'https://example.com/avatar.png' })
       render(<PersonaPDFContent persona={persona} />)
 
       const img = screen.getByRole('img', { name: 'Test User' })
       expect(img).toHaveAttribute('src', 'https://example.com/avatar.png')
+      expect([img.getAttribute('width'), img.getAttribute('height'), img.getAttribute('loading')])
+        .toStrictEqual(['80', '80', null])
     })
 
     it('renders initial fallback when no avatar URL', () => {

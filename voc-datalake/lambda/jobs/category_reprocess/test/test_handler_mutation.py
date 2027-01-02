@@ -46,6 +46,7 @@ from jobs.category_reprocess.handler import (
     run_job,
     scan_page,
 )
+from jobs.category_reprocess.pii_replay import ReplayPolicy
 from shared import reprocess_jobs as jobs
 from shared.categorization import Enrichment
 from shared.converse import BedrockThrottlingError
@@ -488,6 +489,7 @@ class TestReprocessItemOutcomes:
         with patch.object(handler, 'processed_attributes', processed), \
                 patch.object(handler, 'raw_attributes', raw), \
                 patch.object(handler, 'raw_input_for', return_value=(self.RAW_INPUT, True)), \
+                patch.object(handler.pii_replay, 'replay_policy', return_value=ReplayPolicy('allow', tightened=False)), \
                 patch.object(handler, 'now_iso', return_value=self.NOW):
             yield table, processed, raw
 

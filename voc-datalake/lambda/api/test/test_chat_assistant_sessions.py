@@ -19,6 +19,7 @@ from boto3.dynamodb.conditions import ConditionBase, ConditionExpressionBuilder
 from botocore.exceptions import ClientError
 
 import chat_handler
+from shared.delete_audit import DeleteNotRecorded
 from shared.exceptions import PayloadTooLargeError, ValidationError
 from shared.test.repo_paths import repo_root
 
@@ -56,6 +57,9 @@ class FakeConversationsTable:
 
     @staticmethod
     def _revision_holds(stored: dict, condition, values) -> bool:
+        if condition == 'attribute_not_exists(pk)':
+            # A delete's record (shared/delete_audit.py, 8.00.00: written before the delete), a new key only.
+            return not stored
         if condition == 'attribute_not_exists(#rev)':
             return 'revision' not in stored
         if condition == '#rev = :rev':
@@ -187,7 +191,8 @@ class TestSaveAssistantSession:
         result = _save(USER_A, body)
         assert result == {'success': True, 'id': 'legacy-1'}
         item = table.items[(f'USER#{USER_A}', 'CONV#legacy-1')]
-        assert 'kind' not in item
+        # (8.00.00, W7b) its kind stored as it is listed, so the erasure's citation walk reaches it by Query
+        assert item['kind'] == 'chat'
         assert 'messages_json' not in item
         assert item['messages'] == [{'role': 'user', 'content': 'hi'}]
         assert item['filters'] == {}
@@ -286,6 +291,15 @@ class TestConversationIdOnGetAndDelete:
             assert chat_handler.get_conversations(conversation_id=legacy_id)['id'] == legacy_id
             chat_handler.delete_conversation(conversation_id=legacy_id)
         assert (f'USER#{USER_A}', f'CONV#{legacy_id}') not in table.items
+
+    def test_a_conversation_whose_delete_record_cannot_be_written_is_kept_with_the_503(self, table):
+        """8.00.00, G115 (TENETS.md D5): the record first; refused, the 503 and the conversation kept."""
+        _save(USER_A, _body())
+        table.put_item = MagicMock(side_effect=ClientError(
+            {'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem'))
+        with _as(USER_A), pytest.raises(DeleteNotRecorded):
+            chat_handler.delete_conversation(conversation_id='conv_1')
+        assert (f'USER#{USER_A}', 'CONV#conv_1') in table.items
 
 
 class TestListSessions:
@@ -448,7 +462,12 @@ class TestTheRoutesMatchARealApiGatewayProxyEvent:
         assert deleted == (200, {'success': True})
         assert gone[0] == 404
         assert gone[1]['message'] == chat_handler.CONVERSATION_NOT_FOUND
-        assert table.items == {}
+        # Only the delete's record stays (8.00.00, G115: recorded before the delete runs), naming the conversation
+        # and holding none of it.
+        [(key, record)] = table.items.items()
+        assert key[0] == 'AUDIT#delete'
+        assert (record['kind'], record['target']['conversation_id']) == ('conversation', 'conv_1')
+        assert 'Churn deep-dive' not in str(record)
 
     def test_the_legacy_save_is_reached_through_the_router(
         self, table, api_gateway_event, lambda_context,

@@ -10,9 +10,12 @@
 import {
   MANUAL_IMPORT_SOURCE, MAX_RETENTION_DAYS, MAX_SOURCE_PROFILES, MIN_RETENTION_DAYS, SOURCE_ID_RE, defaultSourceProfile,
 } from '../../api/sourceProfilesApi'
+import { SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
+import { sourceKey } from '@stream/tools/source-key'
 import { isLegalBasis } from '../../utils/legalBasis'
 import { DEFAULT_RETENTION_DAYS } from './piiPolicy'
 import type { SourceProfile } from '../../api/sourceProfilesApi'
+import type { PiiPolicy } from '../../api/types'
 
 export interface DraftProfile {
   profile: SourceProfile
@@ -55,24 +58,33 @@ export function toWire(draft: readonly DraftProfile[]): SourceProfile[] {
 }
 
 /**
- * The web scraper plugin's id is never an item's source: each scraper's reviews
- * carry the SCRAPER'S NAME as `source_platform` (docs/source-policies.md).
+ * The scraper list's plugin's id (its manifest's `capabilities.scraperConfigs`, `@stream/plugin-capabilities`: never a
+ * spelled id) is never an item's source: each scraper's reviews carry the SCRAPER'S NAME as `source_platform`
+ * (docs/source-policies.md).
  */
-const WEB_SCRAPER_PLUGIN_ID = 'webscraper'
+const WEB_SCRAPER_PLUGIN_ID = SCRAPER_CONFIGS_PLUGIN
 
 /**
  * Source ids items really carry: every enabled plugin except the web scraper,
- * `feedback_form`, `manual_import`, and each scraper name that is a valid
- * profile id (a name outside the id format cannot be profiled).
+ * `feedback_form`, `manual_import`, and each scraper name's key in the id format
+ * (`Shop Reviews` → `shop_reviews`, `@stream/tools/source-key`: the profile its
+ * reviews bind to, 8.00.00); a name with no key cannot be profiled.
  */
 export function knownSourceIds(pluginIds: readonly string[], scraperNames: readonly string[] = []): string[] {
   const plugins = pluginIds.filter((id) => id !== WEB_SCRAPER_PLUGIN_ID)
-  const scrapers = scraperNames.filter((name) => SOURCE_ID_RE.test(name))
+  const scrapers = scraperNames.flatMap((name) => sourceKey(name) ?? [])
   return [...new Set([...plugins, ...scrapers, 'feedback_form', MANUAL_IMPORT_SOURCE])]
 }
 
-export function newProfile(id: string): DraftProfile {
-  return { profile: defaultSourceProfile(id), keepForever: true, retentionText: String(DEFAULT_RETENTION_DAYS), tagsValid: true }
+/** The id a new profile is saved under for what was typed: the name's key when it is outside the id format
+ *  (`Shop Reviews` → `shop_reviews`), so a scraper's own name can be typed; the text as it is when it has none. */
+export function newProfileId(typed: string): string {
+  return sourceKey(typed) ?? typed
+}
+
+/** A new profile's draft row, at `pii` (the page passes the new-profile default, api/sourceProfilesApi.ts `newProfilePii`). */
+export function newProfile(id: string, pii: PiiPolicy = 'redact'): DraftProfile {
+  return { profile: defaultSourceProfile(id, id, pii), keepForever: true, retentionText: String(DEFAULT_RETENTION_DAYS), tagsValid: true }
 }
 
 export interface ProfileProblem {
@@ -87,6 +99,8 @@ const PROBLEMS = {
   tags: { messageKey: 'components:sourcesManager.problems.tags' },
   idFormat: { messageKey: 'components:sourcesManager.problems.idFormat' },
   idDuplicate: { messageKey: 'components:sourcesManager.problems.idDuplicate' },
+  idReserved: { messageKey: 'components:sourcesManager.problems.idReserved' },
+  idReservedRecords: { messageKey: 'components:sourcesManager.problems.idReservedRecords' },
   radarBrand: { messageKey: 'components:sourcesManager.problems.radarBrand' },
 } as const
 
@@ -105,9 +119,26 @@ export function draftProblem(draft: readonly DraftProfile[]): ProfileProblem | n
   return unnamedBrand === undefined ? null : { messageKey: PROBLEMS.radarBrand.messageKey, params: { name: unnamedBrand.profile.label } }
 }
 
+/**
+ * The ids a new profile cannot take: their raw folders hold whole-file uploads (the API refuses them too,
+ * lambda/shared/source_profiles.py `RESERVED_SOURCE_IDS`; a profile already saved under one may stay).
+ */
+const RESERVED_SOURCE_IDS: ReadonlySet<string> = new Set(['csv_upload', 'json_upload'])
+/**
+ * The ids the erasure, retention and delete jobs file their own records under (lambda/shared/source_profiles.py
+ * `RECORD_SOURCE_IDS`, which the API refuses; a profile already saved under one may stay). `feature_requests` and
+ * `feedback_form` are not here: they are an app's own source, whose profile an admin saves.
+ */
+const RECORD_SOURCE_IDS: ReadonlySet<string> = new Set([
+  'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
+  'workspace_members', 'prioritization', 'unknown',
+])
+
 /** Why a new id cannot be added (a translation key), or null. */
 export function newIdProblem(id: string, draft: readonly DraftProfile[]): string | null {
   if (!SOURCE_ID_RE.test(id)) return PROBLEMS.idFormat.messageKey
   if (draft.some((d) => d.profile.id === id)) return PROBLEMS.idDuplicate.messageKey
+  if (RESERVED_SOURCE_IDS.has(id)) return PROBLEMS.idReserved.messageKey
+  if (RECORD_SOURCE_IDS.has(id)) return PROBLEMS.idReservedRecords.messageKey
   return null
 }

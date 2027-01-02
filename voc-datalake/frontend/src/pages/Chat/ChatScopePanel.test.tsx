@@ -51,6 +51,14 @@ function header(): HTMLElement {
   return screen.getByRole('button', { name: /Feedback scope/ })
 }
 
+/** The panel for THREAD, unfolded: the user driving it. */
+async function openedPanel() {
+  const user = userEvent.setup()
+  render(<ChatScopePanel threadId={THREAD} />)
+  await user.click(header())
+  return user
+}
+
 describe('ChatScopePanel', () => {
   it('starts collapsed with the whole window counted and the over-cap warning', async () => {
     render(<ChatScopePanel threadId={THREAD} />)
@@ -93,10 +101,19 @@ describe('ChatScopePanel', () => {
     await waitFor(() => expect(getSentiment).toHaveBeenCalledWith(expect.anything(), undefined, {}, undefined))
   })
 
+  it('checks usefulness bands, not scored included, and counts them as the route takes them', async () => {
+    const user = await openedPanel()
+    await user.click(await screen.findByRole('checkbox', { name: 'High usefulness' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Not scored' }))
+    expect(useChatScopeStore.getState().byThread[THREAD]).toStrictEqual({ usefulness: 'high,unrated' })
+    await waitFor(() => expect(getSentiment).toHaveBeenLastCalledWith(expect.anything(), undefined,
+      { usefulness: 'high,unrated' }, undefined))
+    await user.click(screen.getByRole('checkbox', { name: 'High usefulness' }))
+    expect(useChatScopeStore.getState().byThread[THREAD]).toStrictEqual({ usefulness: 'unrated' })
+  })
+
   it('checks categories and clears every filter', async () => {
-    const user = userEvent.setup()
-    render(<ChatScopePanel threadId={THREAD} />)
-    await user.click(header())
+    const user = await openedPanel()
     await user.click(await screen.findByRole('checkbox', { name: 'delivery' }))
     await user.click(screen.getByRole('checkbox', { name: 'Urgent only' }))
     expect(useChatScopeStore.getState().byThread[THREAD]).toStrictEqual({ category: 'delivery', urgent: '1' })

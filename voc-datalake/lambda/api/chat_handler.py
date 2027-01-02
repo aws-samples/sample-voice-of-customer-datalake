@@ -4,8 +4,8 @@ Stores the AI assistant's conversation sessions. The assistant itself streams at
 POST /chat/stream (the TypeScript stream Lambda); the legacy non-streaming
 POST /chat route this module once served is gone.
 
-Two record shapes share ``voc-conversations`` (``pk USER#{sub}``,
-``sk CONV#{id}``), both strictly scoped to the caller's Cognito subject:
+Two record shapes share ``voc-conversations`` (``pk USER#{sub}``, or ``WS#{ws}#USER#{sub}`` inside a workspace the
+caller is a member of, ``sk CONV#{id}``), both strictly scoped to the caller's Cognito subject:
 
 - **assistant** sessions of the unified AI assistant (``kind: 'assistant'``):
   ``messages`` / ``page`` / ``pendingInterrupts`` are stored as JSON strings
@@ -15,6 +15,11 @@ Two record shapes share ``voc-conversations`` (``pk USER#{sub}``,
 - **legacy** chat-page records (no ``kind``) with a native ``messages`` list —
   written exactly as before so an old client keeps working, and listed as
   ``kind: 'chat'``.
+
+Inside a workspace each save first lists the caller among the workspace's conversation owners
+(``WS#{ws}#CONVERSANTS`` / ``{sub}``, put if absent; shared/conversations.py ``record_conversant``), as the stream
+Lambda does before its first write, so the workspace's export and delete find every member's partition, a former
+member's too, with one Query.
 
 The stream Lambda (``lambda/stream/src/assistant/session/``) writes the same
 assistant item while a run streams, adding ``run_id`` / ``run_status``
@@ -48,6 +53,8 @@ import json
 import os
 import sys
 import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -59,16 +66,35 @@ from aws_lambda_powertools.event_handler.exceptions import NotFoundError
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
+from shared import write_audit
 from shared.api import api_handler, create_api_resolver, get_caller_subject
 from shared.aws import get_dynamodb_resource
-from shared.conversations import ASSISTANT_KIND, CONVERSATION_SK_PREFIX
-from shared.delete_audit import actor_from_event, record_delete
+from shared.conversations import (
+    ASSISTANT_KIND,
+    CHAT_KIND,
+    CONVERSATION_SK_PREFIX,
+    SCOPE_KIND,
+    conversation_partition,
+    record_conversant,
+    scope_kind,
+)
+from shared.delete_audit import actor_from_event, record_before_delete
 from shared.dynamo_paging import iter_query
 from shared.exceptions import ConfigurationError, ConflictError, PayloadTooLargeError, ValidationError
+from shared.exceptions import NotFoundError as WorkspaceNotFoundError
+from shared.http_cache import request_header
+from shared.ingest_tables import table_view
 from shared.logging import logger, tracer
+from shared.platform_admin import is_platform_admin
+from shared.project_access import is_synthetic_subject
 from shared.request_body import json_body_value, validated_text
+from shared.request_workspace import is_live_workspace, request_workspace
 from shared.row_ids import LONG_OPAQUE_ID_RE, OPAQUE_ID_RE
 from shared.timestamps import now_iso
+from shared.workspace import NOT_FOUND as WORKSPACE_NOT_FOUND
+from shared.workspace import WORKSPACE_HEADER
+from shared.workspace_ids import is_workspace_id
+from shared.ws_repo import WorkspaceScope, scope_of, ws_table
 
 # AWS Clients
 dynamodb = get_dynamodb_resource()
@@ -79,13 +105,17 @@ CONVERSATIONS_TABLE = os.environ.get("CONVERSATIONS_TABLE", "")
 conversations_table = dynamodb.Table(CONVERSATIONS_TABLE) if CONVERSATIONS_TABLE else None
 
 app = create_api_resolver()
+# Every accepted conversation write gets its audit row, in the request's workspace or the deployment's
+# voc-conversations (D4, G139, shared/write_audit.py): ids and the actor only, never a message.
+audit_writes = write_audit.middleware(tables={'/': 'CONVERSATIONS_TABLE'})
+app.use(middlewares=[audit_writes])
 
 
 # ============================================
 # Chat Conversations Endpoints
 # ============================================
 
-LEGACY_KIND = 'chat'
+LEGACY_KIND = CHAT_KIND
 DEFAULT_ASSISTANT_TITLE = 'New conversation'
 MAX_TITLE_CHARS = 120
 MAX_MESSAGES = 300
@@ -153,8 +183,106 @@ def _conversations_store():
     return conversations_table
 
 
-def _caller_pk() -> str:
-    return f"USER#{get_caller_subject(app.current_event.raw_event)}"
+#: A request whose workspace could not be resolved (a DynamoDB fault).
+FAILED_WORKSPACE = 'Failed to open the conversations'
+
+
+@dataclass(frozen=True)
+class _Caller:
+    """Whose conversations a request reaches: the verified caller's own partition, inside the workspace the
+    request names when it names one (shared/conversations.py ``conversation_partition``)."""
+
+    pk: str
+    workspace: WorkspaceScope | None
+    #: The verified caller's Cognito subject (the partition's own), listed among the workspace's conversation owners.
+    sub: str = ''
+
+    def table(self) -> Any:
+        """The conversations table as this caller reaches it: the workspace's view (shared/ws_repo.py
+        ``ws_table``: a key outside it is refused before DynamoDB), or the table itself."""
+        return table_view(self.workspace, _conversations_store())
+
+    def list_as_owner(self, at: str) -> None:
+        """Inside a workspace, list the caller among its conversation owners (``WS#{ws}#CONVERSANTS`` / ``{sub}``,
+        put if absent: shared/conversations.py ``record_conversant``) BEFORE their conversation row or a run's Stop
+        marker is written, so no row of theirs there is ever unlisted; a fault here fails the write. Nothing outside a workspace. Sent on
+        every save (no warm-container memory, unlike the stream Lambda's many writes per run): a listed owner's put
+        is refused by its condition, which still bills one write; accepted for one save per turn."""
+        if self.workspace is not None:
+            record_conversant(ws_table(self.workspace, _conversations_store()), self.sub, at)
+
+
+def _caller(*, fresh: bool = False) -> _Caller:
+    """The caller's partition: ``USER#{sub}`` for a request that names no workspace (as before), else theirs inside
+    the workspace, which they must be a member of (shared/request_workspace.py, without a platform admin's elevation:
+    the stream Lambda, which writes the same rows, checks membership alone; ``fresh`` for a write, so a removed member
+    writes nothing there). A non-member, a malformed id, a workspace being deleted or a credential's or agent's
+    subject gets the one 404."""
+    event = app.current_event.raw_event
+    sub = get_caller_subject(event)
+    context = request_workspace(event, FAILED_WORKSPACE, fresh=fresh, elevate=False)
+    if context is not None and is_synthetic_subject(sub):
+        # A credential or an agent has no conversations of its own inside a workspace (as the stream Lambda refuses).
+        raise WorkspaceNotFoundError(WORKSPACE_NOT_FOUND)
+    workspace = None if context is None else scope_of(context)
+    return _Caller(pk=conversation_partition(sub, workspace), workspace=workspace, sub=sub)
+
+
+def _entered_workspace(event: dict) -> str | None:
+    """The workspace a platform admin (the token's ``platform-admins`` group) entered without being a member: the
+    request's well-formed, live ``X-Workspace-Id`` (its ``META``'s status, 7.614.00), for a person, not a service
+    subject. None for anyone else, and for a malformed, deleted, being deleted or unknown workspace."""
+    named = (request_header(event, WORKSPACE_HEADER) or '').strip()
+    if is_workspace_id(named) and not is_synthetic_subject(get_caller_subject(event)) and is_platform_admin(event) \
+            and is_live_workspace(named, FAILED_WORKSPACE):
+        return named
+    return None
+
+
+def _reading_caller(*, fresh: bool = False) -> _Caller | None:
+    """The caller of a read, as ``_caller``, except a platform admin (the token's ``platform-admins`` group) inside a
+    well-formed workspace they are not a member of: None, nothing of theirs is there. The stream Lambda, the other
+    writer of these rows, answers that caller's runs and saves nothing for them (session/workspace-member.ts
+    ``resolveSessionOwner``), so their list there is empty, not the one 404 (7.49.00: a platform admin who entered a
+    workspace, by the console or a direct link, reads its pages without an error). A malformed id, a workspace that is
+    deleted, being deleted or unknown (its ``META``'s status, 7.614.00), a service subject and anyone else stay the one
+    404, as the stream's ``resolveSessionOwner`` answers that caller's run there; writes keep ``_caller``'s membership
+    rule (``fresh`` as there: a write's read of the membership, Stop's)."""
+    try:
+        return _caller(fresh=fresh)
+    except WorkspaceNotFoundError:
+        if _entered_workspace(app.current_event.raw_event) is not None:
+            return None
+        raise
+
+
+def entered_cancel_key(sub: str, workspace: str, conversation_id: str) -> dict[str, str]:
+    """The Stop marker's key for a platform admin's run in a workspace they entered without being a member: their own
+    partition outside any workspace, ``RUNCANCEL#{ws}#{id}`` (LOCKSTEP with the stream's session/record.ts
+    ``enteredCancelKey``, through schemas/conversation-keys-cases.json)."""
+    return {'pk': conversation_partition(sub, None), 'sk': f'{CANCEL_SK_PREFIX}{workspace}#{conversation_id}'}
+
+
+def _stop_marker(conversation_id: str) -> tuple[_Caller, str]:
+    """Where Stop writes its marker, and its sort key: the caller's own partition (inside a workspace, theirs there,
+    ``_caller``) at ``RUNCANCEL#{id}``. For a platform admin who entered a workspace they are not a member of, whose
+    run saves nothing there, ``entered_cancel_key``: the marker names only their own run, so no row of theirs is
+    written inside a workspace they do not belong to. The workspace is resolved first (``_reading_caller``, the
+    membership read fresh), so anyone else gets the one 404 before anything is written."""
+    caller = _reading_caller(fresh=True)
+    if caller is not None:
+        return caller, f'{CANCEL_SK_PREFIX}{conversation_id}'
+    event = app.current_event.raw_event
+    entered = _entered_workspace(event)
+    if entered is None:   # (the workspace stopped being live between the two reads: the one 404, as for anyone)
+        raise WorkspaceNotFoundError(WORKSPACE_NOT_FOUND)
+    sub = get_caller_subject(event)
+    key = entered_cancel_key(sub, entered, conversation_id)
+    return _Caller(pk=key['pk'], workspace=None, sub=sub), key['sk']
+
+
+def _conversation_key(caller: _Caller, conversation_id: str) -> dict[str, str]:
+    return {'pk': caller.pk, 'sk': f'{CONVERSATION_SK_PREFIX}{conversation_id}'}
 
 
 def _is_iso_timestamp(value: object) -> bool:
@@ -241,10 +369,10 @@ def _require_fits(item: dict) -> None:
         )
 
 
-def _existing_state(caller_pk: str, conversation_id: str) -> dict:
+def _existing_state(caller: _Caller, conversation_id: str) -> dict:
     """The stored item's created_at and server-owned run fields ({} when absent)."""
-    response = _conversations_store().get_item(
-        Key={'pk': caller_pk, 'sk': f'CONV#{conversation_id}'},
+    response = caller.table().get_item(
+        _conversation_key(caller, conversation_id),
         ProjectionExpression='#created, #updated, #rid, #rs, #rev, #ct, #kind',
         ExpressionAttributeNames={
             '#created': 'created_at', '#updated': 'updated_at',
@@ -305,19 +433,19 @@ def _raise_conflict_if_revised(error: ClientError) -> None:
         raise ConflictError('The conversation has a newer saved revision; reload it first') from error
 
 
-def _put_unless_revised(item: dict, existing: dict) -> None:
+def _put_unless_revised(caller: _Caller, item: dict, existing: dict) -> None:
     """Put, conditional on the revision read still being the stored one."""
     try:
-        _conversations_store().put_item(Item=item, **_unrevised_condition(existing))
+        caller.table().put_item(item, **_unrevised_condition(existing))
     except ClientError as error:
         _raise_conflict_if_revised(error)
         raise
 
 
-def _save_assistant_conversation(caller_pk: str, proxy: str, body: dict) -> dict:
+def _save_assistant_conversation(caller: _Caller, proxy: str, body: dict) -> dict:
     fields = _validated_assistant_body(proxy, body)
     now = now_iso()
-    existing = _existing_state(caller_pk, fields['id'])
+    existing = _existing_state(caller, fields['id'])
     _require_no_newer_server_revision(existing, fields['base_revision'])
     stored_created = existing.get('created_at')
     created_at = (
@@ -328,10 +456,11 @@ def _save_assistant_conversation(caller_pk: str, proxy: str, body: dict) -> dict
     # first-message title, so the stored rename wins and is carried over.
     custom_title = _custom_title_of(existing)
     item = {
-        'pk': caller_pk,
-        'sk': f"CONV#{fields['id']}",
+        **_conversation_key(caller, fields['id']),
         'conversation_id': fields['id'],
         'kind': ASSISTANT_KIND,
+        # (8.00.00, decision #4) its kind in its own scope: the leadership view counts a scope's alone.
+        SCOPE_KIND: scope_kind(caller.workspace),
         'title': custom_title or fields['title'],
         **({CUSTOM_TITLE_FIELD: custom_title} if custom_title else {}),
         'messages_json': json.dumps(fields['messages'], ensure_ascii=False, separators=(',', ':')),
@@ -343,7 +472,8 @@ def _save_assistant_conversation(caller_pk: str, proxy: str, body: dict) -> dict
         **{field: existing[field] for field in _RUN_FIELDS if field in existing},
     }
     _require_fits(item)
-    _put_unless_revised(item, existing)
+    caller.list_as_owner(now)
+    _put_unless_revised(caller, item, existing)
     return {'success': True, 'id': fields['id'], 'updatedAt': now, 'revision': _revision_of(existing)}
 
 
@@ -421,23 +551,34 @@ def _conversation_summary(item: dict) -> dict:
     }
 
 
-def _list_conversations(caller_pk: str, kind: str | None) -> dict:
+def _list_conversations(caller: _Caller, kind: str | None) -> dict:
     """Every conversation of the caller (paginated Query), newest first.
 
     Sorted by ``updatedAt`` rather than by key: the sort key is the id, which
     says nothing about recency.
     """
     # The CONV# keys only: the partition also holds the RUNCANCEL# markers of stopped runs.
-    query_kwargs = {
-        'KeyConditionExpression': Key('pk').eq(caller_pk) & Key('sk').begins_with(CONVERSATION_SK_PREFIX),
-        'ProjectionExpression': _LIST_PROJECTION,
-        'ExpressionAttributeNames': _LIST_PROJECTION_NAMES,
-    }
-    summaries = [_conversation_summary(item) for item in iter_query(_conversations_store(), query_kwargs)]
+    summaries = [_conversation_summary(item) for item in _stored_conversations(caller)]
     if kind:
         summaries = [summary for summary in summaries if summary['kind'] == kind]
     summaries.sort(key=lambda summary: summary.get('updatedAt') or '', reverse=True)
     return {'conversations': summaries[:LIST_LIMIT]}
+
+
+def _stored_conversations(caller: _Caller) -> Iterator[dict]:
+    """Every ``CONV#`` row of the caller's partition, every page: the same query as before without a workspace,
+    through the workspace's view of the table inside one (it builds the key condition itself)."""
+    if caller.workspace is None:
+        yield from iter_query(_conversations_store(), {
+            'KeyConditionExpression': Key('pk').eq(caller.pk) & Key('sk').begins_with(CONVERSATION_SK_PREFIX),
+            'ProjectionExpression': _LIST_PROJECTION,
+            'ExpressionAttributeNames': _LIST_PROJECTION_NAMES,
+        })
+        return
+    yield from ws_table(caller.workspace, _conversations_store()).iter_query(
+        'pk', caller.pk, sort_condition='begins_with(#conv_sk, :conv)', ProjectionExpression=_LIST_PROJECTION,
+        ExpressionAttributeNames={**_LIST_PROJECTION_NAMES, '#conv_sk': 'sk'},
+        ExpressionAttributeValues={':conv': CONVERSATION_SK_PREFIX})
 
 
 # The routes name the segment `<conversation_id>`, not API Gateway's `{proxy+}`:
@@ -454,7 +595,7 @@ def get_conversations(conversation_id: str = ""):
     # is allowed to ask must not depend on whether the resource happens to be
     # configured. Reversing these two lines hands a 200 to a caller with no
     # subject claim whenever the table is unset.
-    caller_pk = _caller_pk()
+    caller = _reading_caller()
     if not conversations_table:
         # Deliberately softer than the write paths, which raise ConfigurationError:
         # a deployment without the conversations table has no history to show, and
@@ -463,10 +604,15 @@ def get_conversations(conversation_id: str = ""):
         # report success for data it silently dropped.
         return {'conversations': []}
     requested = conversation_id.strip() if conversation_id and conversation_id != '_list' else None
+    if caller is None:
+        # A platform admin outside their memberships: nothing of theirs is kept there (``_reading_caller``).
+        if requested:
+            raise NotFoundError(CONVERSATION_NOT_FOUND)
+        return {'conversations': []}
 
     if requested:
         _require_valid_conversation_id(requested)
-        response = conversations_table.get_item(Key={'pk': caller_pk, 'sk': f'CONV#{requested}'})
+        response = caller.table().get_item(_conversation_key(caller, requested))
         item = response.get('Item')
         if not item:
             raise NotFoundError(CONVERSATION_NOT_FOUND)
@@ -476,14 +622,14 @@ def get_conversations(conversation_id: str = ""):
     kind = params.get('kind')
     if kind is not None and kind not in (ASSISTANT_KIND, LEGACY_KIND):
         raise ValidationError(f"kind must be '{ASSISTANT_KIND}' or '{LEGACY_KIND}'")
-    return _list_conversations(caller_pk, kind)
+    return _list_conversations(caller, kind)
 
 
 @app.post("/chat/conversations/<conversation_id>")
 @tracer.capture_method
 def save_conversation(conversation_id: str = ""):
     """Save a chat conversation (assistant session when ``kind`` is set)."""
-    caller_pk = _caller_pk()
+    caller = _caller(fresh=True)
     if not conversations_table:
         raise ConfigurationError('Conversations not configured')
     body = json_body_value(app)
@@ -492,11 +638,11 @@ def save_conversation(conversation_id: str = ""):
     if 'kind' in body:
         if body.get('kind') != ASSISTANT_KIND:
             raise ValidationError(f"kind must be '{ASSISTANT_KIND}'")
-        return _save_assistant_conversation(caller_pk, conversation_id, body)
-    return _save_legacy_conversation(caller_pk, conversation_id, body)
+        return _save_assistant_conversation(caller, conversation_id, body)
+    return _save_legacy_conversation(caller, conversation_id, body)
 
 
-def _save_legacy_conversation(caller_pk: str, path_id: str, body: dict) -> dict:
+def _save_legacy_conversation(caller: _Caller, path_id: str, body: dict) -> dict:
     """The pre-assistant save, in its old item shape.
 
     Its id is held to the same pattern as an assistant save (or GET/DELETE could
@@ -511,34 +657,41 @@ def _save_legacy_conversation(caller_pk: str, path_id: str, body: dict) -> dict:
         conversation_id = _body_id_matching_path(body.get('id', path_id), path_id)
 
     item = {
-        'pk': caller_pk,
-        'sk': f'CONV#{conversation_id}',
+        **_conversation_key(caller, conversation_id),
         'conversation_id': conversation_id,
         'title': body.get('title', 'New Conversation'),
         'messages': body.get('messages', []),
         'filters': body.get('filters', {}),
+        # (8.00.00, W7b) its kind stored, so the erasure's citation walk reaches it by Query (shared/conversations.py).
+        'kind': LEGACY_KIND,
         'created_at': body.get('createdAt') or now_iso(),
         'updated_at': now_iso(),
     }
     _require_fits(item)
 
-    _conversations_store().put_item(Item=item)
+    caller.list_as_owner(item['updated_at'])
+    caller.table().put_item(item)
     return {'success': True, 'id': conversation_id}
 
 
 @app.delete("/chat/conversations/<conversation_id>")
 @tracer.capture_method
 def delete_conversation(conversation_id: str):
-    """Delete a chat conversation; a delete that removed one is recorded (``shared.delete_audit``)."""
-    caller_pk = _caller_pk()
+    """Delete a chat conversation; a delete of one that exists is recorded BEFORE it runs (``shared.delete_audit``,
+    in the deployment's audit partition, naming the workspace the conversation was in; 8.00.00, G115: a new row each
+    delete, as a conversation's id may be saved again, and a record that cannot be written deletes nothing, the 503).
+    An id that names no conversation records nothing and answers success, as before."""
+    caller = _caller(fresh=True)
     if not conversations_table:
         raise ConfigurationError('Conversations table not configured')
     _require_valid_conversation_id(conversation_id)
-    response = conversations_table.delete_item(
-        Key={'pk': caller_pk, 'sk': f'CONV#{conversation_id}'}, ReturnValues='ALL_OLD')
-    if response.get('Attributes'):
-        record_delete(conversations_table, kind='conversation', target={'conversation_id': conversation_id},
-                      actor=actor_from_event(app.current_event.raw_event))
+    key = _conversation_key(caller, conversation_id)
+    if caller.table().get_item(key, ConsistentRead=True, ProjectionExpression='pk').get('Item'):
+        target = {'conversation_id': conversation_id,
+                  **({} if caller.workspace is None else {'workspace': caller.workspace.ws})}
+        record_before_delete(conversations_table, kind='conversation', target=target,
+                             actor=actor_from_event(app.current_event.raw_event))
+    caller.table().delete_item(key)
     return {'success': True}
 
 
@@ -564,20 +717,20 @@ def rename_conversation(conversation_id: str):
     (that run would write its own title over it), and conditional on the
     revision read, so a server write landing in between wins.
     """
-    caller_pk = _caller_pk()
+    caller = _caller(fresh=True)
     if not conversations_table:
         raise ConfigurationError('Conversations not configured')
     _require_valid_conversation_id(conversation_id)
     title = _validated_rename_title(json_body_value(app))
-    existing = _existing_state(caller_pk, conversation_id)
+    existing = _existing_state(caller, conversation_id)
     if existing.get('kind') != ASSISTANT_KIND:
         raise NotFoundError(CONVERSATION_NOT_FOUND)
     if _run_is_live(existing):
         raise ConflictError('A reply is still being generated for this conversation')
     condition = _unrevised_condition(existing)
     try:
-        conversations_table.update_item(
-            Key={'pk': caller_pk, 'sk': f'CONV#{conversation_id}'},
+        caller.table().update_item(
+            _conversation_key(caller, conversation_id),
             UpdateExpression='SET #title = :title, #ct = :title',
             ConditionExpression=f"attribute_exists(pk) AND {condition['ConditionExpression']}",
             ExpressionAttributeNames={**condition['ExpressionAttributeNames'], '#title': 'title', '#ct': CUSTOM_TITLE_FIELD},
@@ -597,9 +750,10 @@ def cancel_run(conversation_id: str):
 
     Writes the cancel marker the run polls; the run then stops generating (no more model
     calls) and saves its partial answer as ``stopped``. Idempotent, and harmless when the run
-    already ended: nothing reads the marker then, and it expires.
+    already ended: nothing reads the marker then, and it expires. A platform admin who entered
+    a workspace they are not a member of stops their run too (``_stop_marker``).
     """
-    caller_pk = _caller_pk()
+    caller, marker_sk = _stop_marker(conversation_id)
     if not conversations_table:
         raise ConfigurationError('Conversations not configured')
     _require_valid_conversation_id(conversation_id)
@@ -607,11 +761,16 @@ def cancel_run(conversation_id: str):
     run_id = body.get('runId') if isinstance(body, dict) else None
     if not isinstance(run_id, str) or not LONG_OPAQUE_ID_RE.fullmatch(run_id):
         raise ValidationError('runId must be a run id')
-    conversations_table.put_item(Item={
-        'pk': caller_pk,
-        'sk': f'{CANCEL_SK_PREFIX}{conversation_id}',
+    requested_at = now_iso()
+    # Inside a workspace the marker sits in the caller's partition there, so the owner is listed first, as a save
+    # lists them: the workspace's delete finds every partition through that list, and a run can be stopped before
+    # its first save (no CONV# row is required).
+    caller.list_as_owner(requested_at)
+    caller.table().put_item({
+        'pk': caller.pk,
+        'sk': marker_sk,
         'run_id': run_id,
-        'requested_at': now_iso(),
+        'requested_at': requested_at,
         'ttl': int(time.time()) + CANCEL_TTL_SECONDS,
     })
     return {'success': True, 'id': conversation_id, 'runId': run_id}

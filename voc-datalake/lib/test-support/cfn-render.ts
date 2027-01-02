@@ -5,18 +5,19 @@
  */
 import { z } from 'zod';
 
-const JoinSchema = z.object({ 'Fn::Join': z.tuple([z.string(), z.array(z.unknown())]) });
-const RefSchema = z.object({ Ref: z.string() });
+/** A `Fn::Join` and a `Ref`, as a synthesized template writes them. */
+export const CfnJoinSchema = z.object({ 'Fn::Join': z.tuple([z.string(), z.array(z.unknown())]) });
+export const CfnRefSchema = z.object({ Ref: z.string() });
 const GetAttSchema = z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.string()]) });
 
 export function renderCfnString(value: unknown): string {
   if (typeof value === 'string') return value;
-  const join = JoinSchema.safeParse(value);
+  const join = CfnJoinSchema.safeParse(value);
   if (join.success) {
     const [separator, parts] = join.data['Fn::Join'];
     return parts.map(renderCfnString).join(separator);
   }
-  const ref = RefSchema.safeParse(value);
+  const ref = CfnRefSchema.safeParse(value);
   if (ref.success) return `{Ref:${ref.data.Ref}}`;
   const getAtt = GetAttSchema.safeParse(value);
   if (getAtt.success) return `{GetAtt:${getAtt.data['Fn::GetAtt'].join('.')}}`;

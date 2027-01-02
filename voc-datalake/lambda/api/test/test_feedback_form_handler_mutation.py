@@ -48,17 +48,30 @@ NO_TICKETS = CategoryScope(all=True, source_deny=frozenset({'support_tickets'}))
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 
 FORM_ID = 'deadbeef'
-#: A version 1 form's rating step as version 2 (shared/forms_v2.py migrate_v1, the V1_DEFAULTS question).
-V1_RATING_QUESTION = {'id': 'q_rating', 'type': 'rating', 'headline': {'en': 'How was your experience?'},
-                      'required': True, 'scale': 'star', 'range': 5}
+#: A prototype pin form's id (shared/prototype_pins.py ``pin_form_id``'s shape).
+PIN_FORM_ID = 'pf_00000000000000a1'
 QUEUE = 'https://sqs.us-east-1.amazonaws.com/123456789012/forms'
-#: A theme read without one: every field, its defaults (shared/form_theme.py ``with_defaults``; the values themselves
-#: are pinned by shared/test/test_form_theme.py ``TestReadWithDefaults``).
+#: A theme read without one: every field, its defaults (shared/form_theme.py ``with_defaults``; their values are
+#: pinned by shared/test/test_form_theme.py).
 DEFAULT_THEME_READ = default_theme()
+#: A version 1 form's rating and text steps as version 2 reads them (a text step without its placeholder).
+V1_RATING = {'id': 'q_rating', 'type': 'rating', 'headline': {'en': 'How was your experience?'}, 'required': True,
+             'scale': 'star', 'range': 5}
+V1_TEXT = {'id': 'q_text', 'type': 'open_text', 'headline': {'en': 'Tell us more'}, 'required': True, 'long': True,
+           'input_type': 'text'}
 
 
 def _route(api_gateway_event, lambda_context, method: str, path: str, **kwargs) -> tuple[dict, dict]:
     return call_route(h.lambda_handler, api_gateway_event, lambda_context, method=method, path=path, **kwargs)
+
+
+#: What the default caller (the event fixture's: one of the deployment's admins) may do to any form (8.00.00).
+ADMIN_PERMISSIONS = {'can_edit': True, 'can_delete': True, 'can_delete_test_responses': True}
+
+
+def _listed(item: dict) -> dict:
+    """``item`` as the list answers it to the default caller: the form and that caller's permissions on it."""
+    return {**h.item_to_form(item), **ADMIN_PERMISSIONS}
 
 
 def _submit(api_gateway_event, lambda_context, body: object, form_id: str = FORM_ID) -> tuple[dict, dict]:
@@ -68,6 +81,14 @@ def _submit(api_gateway_event, lambda_context, body: object, form_id: str = FORM
 
 def _conditional_check_failed() -> ClientError:
     return ClientError({'Error': {'Code': 'ConditionalCheckFailedException', 'Message': 'no'}}, 'UpdateItem')
+
+
+@pytest.fixture(autouse=True)
+def _rekey_done() -> Iterator[None]:
+    """The deployment's feedback re-key is done (8.00.00, shared/feedback_rekey.py): every form's submissions are in
+    the one partition ``SOURCE#feedback_form``. ``TestUntilTheRekeyIsDone`` reads a scope not done yet."""
+    with patch('shared.feedback_rekey.rekey_done', return_value=True):
+        yield
 
 
 @pytest.fixture
@@ -173,11 +194,7 @@ class TestANewFormIsStoredWithTheDocumentedDefaults:
             'language': 'en', 'languages': ['en'],
             'welcome': {'enabled': True, 'title': {'en': 'Share Your Feedback'},
                         'description': {'en': 'We value your opinion.'}},
-            'questions': [
-                V1_RATING_QUESTION,
-                {'id': 'q_text', 'type': 'open_text', 'headline': {'en': 'Tell us more'}, 'required': True,
-                 'long': True, 'input_type': 'text', 'placeholder': {'en': 'Tell us about your experience...'}},
-            ],
+            'questions': [V1_RATING, {**V1_TEXT, 'placeholder': {'en': 'Tell us about your experience...'}}],
             'hidden_fields': [], 'endings': [{'id': 'end_thanks', 'title': {'en': 'Thank you for your feedback!'}}],
         }
         assert not set(h.fv2.V1_FIELDS) & set(stored)
@@ -196,8 +213,10 @@ class TestANewFormIsStoredWithTheDocumentedDefaults:
             after = datetime.now(UTC)
         assert item['pk'] == 'FEEDBACK_FORM'
         assert item['sk'] == f"FORM#{item['form_id']}"
-        assert len(item['form_id']) == 8
-        assert int(item['form_id'], 16) >= 0
+        # A deployment form: `fd_` + 32 hex (128 random bits, unguessable; never looked up in voc-workspaces).
+        assert item['form_id'].startswith('fd_')
+        assert len(item['form_id']) == 35
+        assert int(item['form_id'].removeprefix('fd_'), 16) >= 0
         assert item['brand_name'] == 'Acme'
         assert item['created_at'] == item['updated_at']
         assert before <= datetime.fromisoformat(item['created_at']) <= after
@@ -258,6 +277,17 @@ class TestEveryRefusalNamesItsCause:
         table.put_item.assert_not_called()
         table.update_item.assert_not_called()
 
+    @pytest.mark.parametrize('enabled', ['false', 'true', 1, 0, None, []], ids=repr)
+    def test_an_enabled_that_is_not_true_or_false_is_refused_on_create_and_update(self, table, api_gateway_event,
+                                                                                  lambda_context, enabled):
+        """Review round 1 (Q22): a string "false" must never be stored, nor read as a live form."""
+        for method, path in (('POST', '/feedback-forms'), ('PUT', f'/feedback-forms/{FORM_ID}')):
+            response, payload = _route(api_gateway_event, lambda_context, method, path,
+                                       path_params={'form_id': FORM_ID}, body={'name': 'Form', 'enabled': enabled})
+            assert (response['statusCode'], payload['error']) == (400, 'enabled must be true or false')
+        table.put_item.assert_not_called()
+        table.update_item.assert_not_called()
+
     @pytest.mark.usefixtures('table')
     def test_a_link_at_the_limit_is_saved(self, api_gateway_event, lambda_context):
         response, payload = _route(api_gateway_event, lambda_context, 'POST', '/feedback-forms',
@@ -274,9 +304,19 @@ class TestEveryRefusalNamesItsCause:
         table.get_item.assert_not_called()
 
 
+def _failing_only_the_anchor(error: BaseException):
+    """An ``update_item`` that raises ``error`` for every write but the form's daily count (``FORMSUBMITS#``, G25),
+    which a submit makes first."""
+    def update_item(**kwargs):
+        if not kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+            raise error
+        return {}
+    return update_item
+
+
 @pytest.mark.usefixtures('sqs')
 class TestTheAnchorTellsItsOutcomeApart:
-    # Answered already: its submit writes no has_responses mark (7.04.00), only the anchor this class is about.
+    # Answered already: its submit writes no has_responses mark (7.55.00), only the anchor this class is about.
     FORM: ClassVar[dict] = {'form_id': FORM_ID, 'enabled': True, 'brand_name': '', 'has_responses': True}
 
     def _submit_under_brand(self, table, api_gateway_event, lambda_context):
@@ -304,7 +344,7 @@ class TestTheAnchorTellsItsOutcomeApart:
         assert datetime.fromisoformat(kwargs['ExpressionAttributeValues'][':now']).tzinfo == UTC
 
     def test_a_condition_that_did_not_hold_is_silent(self, table, logger, api_gateway_event, lambda_context):
-        table.update_item.side_effect = _conditional_check_failed()
+        table.update_item.side_effect = _failing_only_the_anchor(_conditional_check_failed())
         response, payload = self._submit_under_brand(table, api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         logger.warning.assert_not_called()
@@ -319,7 +359,7 @@ class TestTheAnchorTellsItsOutcomeApart:
     def test_any_other_failure_is_a_warning_that_names_the_form_and_the_error(
         self, table, logger, api_gateway_event, lambda_context, error,
     ):
-        table.update_item.side_effect = error
+        table.update_item.side_effect = _failing_only_the_anchor(error)
         response, _ = self._submit_under_brand(table, api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         logger.warning.assert_called_once_with(f'Could not anchor brand_name for form {FORM_ID}: {error}')
@@ -353,11 +393,7 @@ FORM_KEY = {'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{FORM_ID}'}
 #: A sparse version 1 record ({}) as version 2: its rating and text steps, the default ending.
 EMPTY_DEFINITION = {
     'language': 'en', 'languages': ['en'], 'welcome': {'enabled': False},
-    'questions': [
-        V1_RATING_QUESTION,
-        {'id': 'q_text', 'type': 'open_text', 'headline': {'en': 'Tell us more'}, 'required': True, 'long': True,
-         'input_type': 'text'},
-    ],
+    'questions': [V1_RATING, V1_TEXT],
     'hidden_fields': [], 'endings': [{'id': 'end_thanks', 'title': {'en': 'Thank you!'}}],
 }
 EMPTY_WIDGET = {'enabled': False, 'schema_version': 2, 'revision': 1, **EMPTY_DEFINITION, 'language_assumed': True,
@@ -365,6 +401,8 @@ EMPTY_WIDGET = {'enabled': False, 'schema_version': 2, 'revision': 1, **EMPTY_DE
 EMPTY_FORM = {
     'form_id': '', 'name': '', **EMPTY_WIDGET,
     'settings': {'test': {'link_enabled': False, 'record': 'tag', 'token_issued': False}},
+    # The form's daily response cap (8.00.00): the default until an admin raises it.
+    'daily_limit': {'limit': 10_000, 'default': 10_000, 'highest': 100_000, 'raised': False},
     'custom_fields': [], 'category': '', 'subcategory': '', 'project_id': '', 'document_id': '',
     'dimension_defaults': {}, 'tags': [], 'form_type': 'standard', 'brand_name': '', 'created_at': '',
     'updated_at': '', 'updated_by': '',
@@ -390,6 +428,7 @@ V2_ITEM = {
     'document_id': 'doc-1', 'dimension_defaults': {'product': 'app'}, 'tags': ['vip'], 'form_type': 'standard',
     'brand_name': 'Acme', 'created_at': 'c-at', 'updated_at': 'u-at', 'updated_by': 'sub-1', 'has_responses': True,
     'retired_ids': ['q_old'], 'write_count': 7,
+    'daily_response_limit': 40_000, 'daily_response_limit_set_by': 'sub-ad', 'daily_response_limit_set_at': 'l-at',
 }
 
 
@@ -433,6 +472,8 @@ class TestTheProjectionsDefaultEveryAbsentField:
             'questions': V2_ITEM['questions'], 'hidden_fields': V2_ITEM['hidden_fields'],
             'settings': {'test': {'link_enabled': True, 'record': 'drop', 'token_issued': True,
                                   'token_issued_at': '2026-11-17T10:00:00+00:00'}},
+            'daily_limit': {'limit': 40_000, 'default': 10_000, 'highest': 100_000, 'raised': True,
+                            'set_by': 'sub-ad', 'set_at': 'l-at'},
             **{key: V2_ITEM[key] for key in ('custom_fields', 'category', 'subcategory', 'project_id', 'document_id',
                                              'dimension_defaults', 'tags', 'form_type', 'brand_name', 'created_at',
                                              'updated_at', 'updated_by', 'has_responses', 'retired_ids',
@@ -504,8 +545,9 @@ class TestListingForms:
         response, payload = self._list(api_gateway_event, lambda_context)
         assert response['statusCode'] == 200
         assert payload == {'success': True,
-                           'forms': [h.item_to_form(self.FORMS[i]) for i in (2, 0, 1)]}
+                           'forms': [_listed(self.FORMS[i]) for i in (2, 0, 1)]}
         # Strongly consistent: a form deleted a moment ago must not come back in the list.
+        # One partition query through shared/scoped_query.py: boto3's `Key('pk').eq('FEEDBACK_FORM')`.
         # Only the FORM# rows: revision snapshots and test responses (FORMREV#, FORMTEST#) sort after them.
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('FEEDBACK_FORM') & Key('sk').begins_with('FORM#'),
@@ -527,7 +569,7 @@ class TestListingForms:
         table.query.return_value = {'Items': [{'form_id': 'a', 'brand_name': 'Acme'}]}
         feedback.query.side_effect = [{'Items': [{'source_channel': 'form_a', 'rating': 4}]}]
         _, payload = self._list(api_gateway_event, lambda_context, {'include': 'stats'})
-        assert payload == {'success': True, 'forms': [h.item_to_form({'form_id': 'a', 'brand_name': 'Acme'})],
+        assert payload == {'success': True, 'forms': [_listed({'form_id': 'a', 'brand_name': 'Acme'})],
                            'stats': {'a': {'total_submissions': 1, 'avg_rating': 4.0, 'rating_count': 1,
                                            'headline': {'question_id': 'q_rating', 'type': 'rating', 'value': 4.0,
                                                         'count': 1, 'scale_max': 5}}}}
@@ -538,14 +580,15 @@ class TestListingForms:
         feedback.query.side_effect = RuntimeError('slow')
         response, payload = self._list(api_gateway_event, lambda_context, {'include': 'stats'})
         assert response['statusCode'] == 200
-        assert payload == {'success': True, 'forms': [h.item_to_form({'form_id': 'a'})],
+        assert payload == {'success': True, 'forms': [_listed({'form_id': 'a'})],
                            'stats_error': 'Failed to fetch form stats'}
         metrics.add_metric.assert_called_once_with(name='FeedbackFormStatsReadFailed', unit='Count', value=1)
         logger.exception.assert_called_once_with('Error fetching stats for the form list: slow')
 
 
-LIST_PROJECTION = ('feedback_id, rating, category, source_platform, source_channel, metadata, '
-                   'source_created_at')
+#: The cards' stats read the Results' own projection (7.71.00: one partition-once read, ``_forms_feedback_items``).
+LIST_PROJECTION = ', '.join(h._RESULT_FIELDS)
+LIST_NAMES = dict(h._RESULT_FIELDS)
 
 
 def _rating_headline(average: float, count: int = 1) -> dict:
@@ -556,20 +599,19 @@ def _rating_headline(average: float, count: int = 1) -> dict:
 class TestTheListStatsReadEachPartitionOnce:
     @staticmethod
     def _stats(items: list[dict]) -> dict:
-        with patch.object(h, 'app'), patch.object(h, 'scope_for_event', return_value=UNRESTRICTED):
-            return h._stats_for_forms(items)
+        with patch.object(h, 'app'), patch.object(h, '_caller_access', return_value=UNRESTRICTED):
+            return h._stats_for_forms(items, None)
 
     def test_an_unconfigured_feedback_table_is_named(self):
         with patch.object(h, 'feedback_table', None), pytest.raises(ConfigurationError) as exc:
-            h._stats_for_forms([])
+            h._stats_for_forms([], None)
         assert str(exc.value) == 'Feedback table not configured'
 
     def test_one_in_query_per_partition_paged_to_the_end(self, feedback):
         feedback.query.side_effect = [
             {'Items': [{'source_channel': 'form_a', 'rating': 5}, {'source_channel': 'form_x'}],
              'LastEvaluatedKey': {'k': 1}},
-            {'Items': [{'source_channel': 'form_b'}, {'rating': 2}]},
-            {'Items': [{'source_channel': 'form_c', 'rating': 3}]},
+            {'Items': [{'source_channel': 'form_b'}, {'rating': 2}, {'source_channel': 'form_c', 'rating': 3}]},
         ]
         forms = [{'form_id': 'a', 'brand_name': 'Acme'}, {'form_id': 'b', 'brand_name': 'Acme'},
                  {'form_id': 'c', 'brand_name': 'Beta'}, {'form_id': ''}, {'form_id': 7}, {}]
@@ -579,18 +621,13 @@ class TestTheListStatsReadEachPartitionOnce:
             'b': {'total_submissions': 1, 'avg_rating': None, 'rating_count': 0, 'headline': None},
             'c': {'total_submissions': 1, 'avg_rating': 3.0, 'rating_count': 1, 'headline': _rating_headline(3.0)},
         }
-        acme = {'KeyConditionExpression': Key('pk').eq('SOURCE#Acme'),
-                'FilterExpression': 'source_channel IN (:sc0, :sc1)',
-                'ExpressionAttributeValues': {':sc0': 'form_a', ':sc1': 'form_b'},
-                'ProjectionExpression': LIST_PROJECTION}
+        # Every form's submissions in the one partition, whatever its brand (8.00.00, the re-key done)
+        forms_partition = {'KeyConditionExpression': Key('pk').eq('SOURCE#feedback_form'),
+                           'FilterExpression': 'source_channel IN (:sc0, :sc1, :sc2)',
+                           'ExpressionAttributeValues': {':sc0': 'form_a', ':sc1': 'form_b', ':sc2': 'form_c'},
+                           'ProjectionExpression': LIST_PROJECTION, 'ExpressionAttributeNames': LIST_NAMES}
         assert [c.kwargs for c in feedback.query.call_args_list] == [
-            acme,
-            {**acme, 'ExclusiveStartKey': {'k': 1}},
-            {'KeyConditionExpression': Key('pk').eq('SOURCE#Beta'),
-             'FilterExpression': 'source_channel IN (:sc0)',
-             'ExpressionAttributeValues': {':sc0': 'form_c'},
-             'ProjectionExpression': LIST_PROJECTION},
-        ]
+            forms_partition, {**forms_partition, 'ExclusiveStartKey': {'k': 1}}]
 
     def test_a_source_restricted_caller_counts_only_visible_submissions(self, feedback):
         """`source_platform` is projected, so the source rule can hide a restricted source's rows."""
@@ -598,8 +635,8 @@ class TestTheListStatsReadEachPartitionOnce:
             {'source_channel': 'form_a', 'rating': 5, 'source_platform': 'feedback_form'},
             {'source_channel': 'form_a', 'rating': 1, 'source_platform': 'support_tickets'},
         ]}]
-        with patch.object(h, 'app'), patch.object(h, 'scope_for_event', return_value=NO_TICKETS):
-            stats = h._stats_for_forms([{'form_id': 'a', 'brand_name': 'Acme'}])
+        with patch.object(h, 'app'), patch.object(h, '_caller_access', return_value=NO_TICKETS):
+            stats = h._stats_for_forms([{'form_id': 'a', 'brand_name': 'Acme'}], None)
         assert stats == {'a': {'total_submissions': 1, 'avg_rating': 5.0, 'rating_count': 1,
                                'headline': _rating_headline(5.0)}}
 
@@ -617,7 +654,7 @@ class TestTheListStatsReadEachPartitionOnce:
 
     def test_each_channel_rides_along_with_the_last_time_it_answered(self, feedback):
         """The card's "Link · Website script · Embedded": per channel the response stored, its latest time; none for a
-        widget from before 7.04.00 (no ``form_channel``), and nothing unknown."""
+        widget from before 7.55.01 (no ``form_channel``), and nothing unknown."""
         row = lambda channel, at: {'source_channel': 'form_a', 'source_created_at': at,  # noqa: E731 - a table row
                                    'metadata': {} if channel is None else {'form_channel': channel}}
         feedback.query.side_effect = [{'Items': [
@@ -650,13 +687,13 @@ class TestTheCrudRoutesNameEveryOutcome:
         _, payload = _route(api_gateway_event, lambda_context, 'POST', '/feedback-forms', body={'name': 'N'})
         logger.info.assert_called_once_with(f"Created feedback form: {payload['form']['form_id']}")
         assert table.put_item.call_count == 1
-        assert payload == {'success': True, 'form': h.item_to_form(table.put_item.call_args.kwargs['Item'])}
+        assert payload == {'success': True, 'form': _listed(table.put_item.call_args.kwargs['Item'])}
 
     def test_a_stored_form_is_listed_whole(self, table, api_gateway_event, lambda_context):
         table.query.return_value = {'Items': [dict(V2_ITEM)]}
         response, payload = _route(api_gateway_event, lambda_context, 'GET', '/feedback-forms')
         assert response['statusCode'] == 200
-        assert payload == {'success': True, 'forms': [h.item_to_form(V2_ITEM)]}
+        assert payload == {'success': True, 'forms': [_listed(V2_ITEM)]}
 
     @pytest.mark.parametrize(('method', 'path', 'body', 'call', 'message', 'log'), [
         ('POST', '/feedback-forms', {'name': 'N'}, 'put_item', 'Failed to create form', 'Error creating form: boom'),
@@ -696,14 +733,11 @@ class TestTheCrudRoutesNameEveryOutcome:
 
     def test_a_delete_removes_the_forms_key_and_says_so(self, table, logger, api_gateway_event, lambda_context):
         table.query.return_value = {'Items': []}
-        table.get_item.return_value = {}
         response, payload = _route(api_gateway_event, lambda_context, 'DELETE', f'/feedback-forms/{FORM_ID}',
                                    path_params={'form_id': FORM_ID})
         assert (response['statusCode'], payload) == (200, {'success': True})
         table.delete_item.assert_called_once_with(Key=FORM_KEY)
         logger.info.assert_called_once_with(f'Deleted feedback form: {FORM_ID}')
-        # An id with no form records no delete.
-        table.put_item.assert_not_called()
 
 
 class TestAnUpdateSetsOnlyWhatWasSent:
@@ -720,7 +754,7 @@ class TestAnUpdateSetsOnlyWhatWasSent:
                                       {'enabled': False, 'name': 'N', 'brand_name': 'ignored', 'revision': 99})
         after = datetime.now(UTC)
         assert response['statusCode'] == 200
-        assert payload == {'success': True, 'form': h.item_to_form({'form_id': FORM_ID, 'name': 'N'})}
+        assert payload == {'success': True, 'form': _listed({'form_id': FORM_ID, 'name': 'N'})}
         kwargs = table.update_item.call_args.kwargs
         names, values = kwargs['ExpressionAttributeNames'], kwargs['ExpressionAttributeValues']
         sets = {names[f'#f{i}']: values[f':f{i}'] for i in range(len(values) - 2)}
@@ -735,7 +769,12 @@ class TestAnUpdateSetsOnlyWhatWasSent:
         assert ' REMOVE ' not in kwargs['UpdateExpression']
         assert kwargs['Key'] == FORM_KEY
         assert kwargs['ReturnValues'] == 'ALL_NEW'
-        table.put_item.assert_not_called()
+        # The settings it replaces, kept first (8.00.00, TENETS.md D1): the only put, and no revision snapshot.
+        table.put_item.assert_called_once()
+        kept = table.put_item.call_args.kwargs['Item']
+        assert kept['sk'].startswith(f'FORMSETTINGS#{FORM_ID}#')
+        assert (kept['changed'], kept['fields']['name'], kept['fields']['enabled']) == (
+            ['name', 'enabled'], 'Internal name', True)
 
     def test_an_update_of_a_form_that_is_not_there_is_a_404(self, table, api_gateway_event, lambda_context):
         table.get_item.return_value = {}
@@ -759,9 +798,9 @@ class TestAnUpdateSetsOnlyWhatWasSent:
         table.update_item.return_value = {}
         feedback.query.return_value = {'Items': []}
         _, payload = self._put(api_gateway_event, lambda_context, {'title': 'T'})
-        assert payload == {'success': True, 'form': EMPTY_FORM}
-        # A definition change of a form never marked answered reads whether it has a response (none here).
-        assert feedback.query.call_args.kwargs['ExpressionAttributeValues'] == {':sc': f'form_{FORM_ID}'}
+        assert payload == {'success': True, 'form': {**EMPTY_FORM, **ADMIN_PERMISSIONS}}
+        # (7.63.00) A definition change the lock has nothing to refuse reads no response, marked or not.
+        feedback.query.assert_not_called()
 
     @pytest.mark.parametrize('body', [None, {'brand_name': 'x'}, {'revision': 3}])
     def test_nothing_updatable_is_refused_by_name(self, table, api_gateway_event, lambda_context, body):
@@ -861,25 +900,35 @@ class TestALiveFormKeepsReadableText:
 
 @pytest.mark.usefixtures('metrics')
 class TestAPrototypePinIsStoredNotQueued:
-    FORM: ClassVar[dict] = {'form_id': FORM_ID, 'enabled': True, 'form_type': 'prototype_pin', 'brand_name': 'A'}
+    # A pin form's own id (pf_ and 16 hex): since 7.352.00 only such an id takes the pin path (a forms route never
+    # mints one), whatever the row's form_type says.
+    FORM: ClassVar[dict] = {'form_id': PIN_FORM_ID, 'enabled': True, 'form_type': 'prototype_pin', 'brand_name': 'A'}
     BODY: ClassVar[dict] = {'text': 'the button is off', 'pin': {}}
+
+    @pytest.fixture(autouse=True)
+    def no_lookup_row(self) -> Iterator[MagicMock]:
+        """voc-workspaces holds no lookup row for the id: a deployment pin form (a pf_ id's public routes read it)."""
+        lookups = MagicMock()
+        lookups.get_item.return_value = {}
+        with patch.object(h, 'get_workspaces_table', return_value=lookups):
+            yield lookups
 
     def test_a_pin_is_saved_counted_and_logged_by_id(self, table, sqs, logger, metrics,
                                                       api_gateway_event, lambda_context):
         table.get_item.return_value = {'Item': {**self.FORM, 'success_message': 'Pinned!'}}
-        response, payload = _submit(api_gateway_event, lambda_context, self.BODY)
+        response, payload = _submit(api_gateway_event, lambda_context, self.BODY, PIN_FORM_ID)
         assert response['statusCode'] == 200
         pin_id = table.put_item.call_args.kwargs['Item']['pin_id']
         assert payload == {'success': True, 'pin_id': pin_id, 'message': 'Pinned!'}
         metrics.add_metric.assert_called_once_with(name='PrototypePinSubmitted', unit='Count', value=1)
         logger.info.assert_called_once_with('Stored prototype pin',
-                                            extra={'form_id': FORM_ID, 'pin_id': pin_id, 'flagged': False})
+                                            extra={'form_id': PIN_FORM_ID, 'pin_id': pin_id, 'flagged': False})
         sqs.send_message.assert_not_called()
 
     @pytest.mark.usefixtures('sqs')
     def test_a_pin_form_without_a_message_thanks_the_tester(self, table, api_gateway_event, lambda_context):
         table.get_item.return_value = {'Item': dict(self.FORM)}
-        _, payload = _submit(api_gateway_event, lambda_context, self.BODY)
+        _, payload = _submit(api_gateway_event, lambda_context, self.BODY, PIN_FORM_ID)
         assert payload['message'] == 'Thanks — your pin was saved.'
 
     @pytest.mark.usefixtures('sqs')
@@ -887,10 +936,10 @@ class TestAPrototypePinIsStoredNotQueued:
                                                                    api_gateway_event, lambda_context):
         table.get_item.return_value = {'Item': dict(self.FORM)}
         table.put_item.side_effect = RuntimeError('the button is off')
-        response, payload = _submit(api_gateway_event, lambda_context, self.BODY)
+        response, payload = _submit(api_gateway_event, lambda_context, self.BODY, PIN_FORM_ID)
         assert response['statusCode'] == 500
         assert payload == {'success': False, 'error': 'Failed to save the pin. Please try again.'}
-        logger.exception.assert_called_once_with(f'Error storing pin for form {FORM_ID}: RuntimeError')
+        logger.exception.assert_called_once_with(f'Error storing pin for form {PIN_FORM_ID}: RuntimeError')
         metrics.add_metric.assert_not_called()
 
 
@@ -1020,7 +1069,7 @@ class TestTheIframePage:
 
     def test_the_page_styles_only_itself_and_leaves_the_form_to_the_widget(self, table, api_gateway_event,
                                                                           lambda_context):
-        """The widget ships its own reset inside its shadow root (7.04.00): the page keeps no copy of it, so the API's
+        """The widget ships its own reset inside its shadow root (7.55.01): the page keeps no copy of it, so the API's
         page, a script embed and the editor's preview draw the same form. Only the page's margins and the
         container's height are the page's."""
         body = _iframe_page(table, api_gateway_event, lambda_context, {'domainName': 'api.example'})['body']
@@ -1051,9 +1100,16 @@ class TestTheFormsPartition:
         ({}, 'Dep', 'SOURCE#Dep'),
         ({}, '', 'SOURCE#feedback_form'),
     ])
-    def test_the_forms_own_brand_then_the_deployments_then_the_channel(self, form, deployment, pk):
-        with patch.object(h, 'BRAND_NAME', deployment):
-            assert h._form_source_pk(form) == pk
+    def test_until_the_rekey_is_done_the_forms_own_brand_then_the_deployments_then_the_source(
+            self, form, deployment, pk):
+        """The partition a submission stored before 8.00.00 is in, read beside the new one until the scope is done."""
+        with patch.object(h, 'BRAND_NAME', deployment), patch('shared.feedback_rekey.rekey_done', return_value=False):
+            assert h._form_source_pks(form) == list(dict.fromkeys(['SOURCE#feedback_form', pk]))
+
+    @pytest.mark.parametrize('form', [{'brand_name': 'Acme'}, {}])
+    def test_once_done_only_the_source(self, form):
+        with patch.object(h, 'BRAND_NAME', 'Dep'):
+            assert h._form_source_pks(form) == ['SOURCE#feedback_form']
 
     def test_a_failed_form_read_is_counted_logged_and_named(self, table, logger, metrics):
         table.get_item.side_effect = RuntimeError('boom')
@@ -1072,7 +1128,7 @@ class TestTheFormsPartition:
 
 
 def _query(form_id: str = FORM_ID, **extra) -> dict:
-    return {'KeyConditionExpression': Key('pk').eq('SOURCE#Acme'), 'FilterExpression': 'source_channel = :sc',
+    return {'KeyConditionExpression': Key('pk').eq('SOURCE#feedback_form'), 'FilterExpression': 'source_channel = :sc',
             'ExpressionAttributeValues': {':sc': f'form_{form_id}'}, **extra}
 
 
@@ -1174,7 +1230,7 @@ class TestTheStatsRoute:
                                                                          lambda_context):
         feedback.query.side_effect = [{'Items': [{'rating': 4, 'source_platform': 'feedback_form'},
                                                  {'rating': 1, 'source_platform': 'support_tickets'}]}]
-        with patch.object(h, 'scope_for_event', return_value=NO_TICKETS):
+        with patch.object(h, '_caller_access', return_value=NO_TICKETS):
             _, payload = self._get(table, api_gateway_event, lambda_context)
         assert payload['stats'] == {'total_submissions': 1, 'avg_rating': 4.0, 'rating_count': 1,
                                     'headline': _rating_headline(4.0)}
@@ -1216,8 +1272,9 @@ class TestEveryBoundAcceptsItsLimit:
     def test_every_editable_field_can_be_updated(self, table, api_gateway_event, lambda_context):
         table.update_item.return_value = {'Attributes': {}}
         body: dict[str, object] = {field: f'v-{field}' for field in h.UPDATABLE_FIELDS}
-        # The two label fields are validated (against an empty dimensions config here), the theme too.
-        body.update(dimension_defaults={}, tags=['t'], theme={'primary_color': '#8e48ff'})
+        # The two label fields are validated (against an empty dimensions config here), the theme too, and enabled is
+        # true or false.
+        body.update(dimension_defaults={}, tags=['t'], theme={'primary_color': '#8e48ff'}, enabled=False)
         table.get_item.side_effect = lambda **kwargs: {'Item': dict(V2_ITEM)} if kwargs['Key'] == FORM_KEY else {}
         _route(api_gateway_event, lambda_context, 'PUT', f'/feedback-forms/{FORM_ID}',
                path_params={'form_id': FORM_ID}, body=body)
@@ -1259,3 +1316,37 @@ class TestEveryBoundAcceptsItsLimit:
         assert response['statusCode'] == 400
         assert payload == {'success': False, 'error': 'rating must be null or a number from 1 to 10'}
         table.get_item.assert_not_called()
+
+
+class TestUntilTheRekeyIsDone:
+    """Before the scope's re-key mark (8.00.00, shared/feedback_rekey.py) a form's reads take its brand's partition
+    beside ``SOURCE#feedback_form``, without a moved original and each review once."""
+
+    @pytest.fixture(autouse=True)
+    def _not_done(self) -> Iterator[None]:
+        with patch('shared.feedback_rekey.rekey_done', return_value=False):
+            yield
+
+    def test_the_cards_read_both_partitions_and_count_each_review_once(self, feedback):
+        copy = {'feedback_id': 'f1', 'source_channel': 'form_a', 'rating': 5}
+        feedback.query.side_effect = [{'Items': [copy]}, {'Items': [copy, {'feedback_id': 'f2',
+                                                                            'source_channel': 'form_a'}]}]
+        with patch.object(h, 'app'), patch.object(h, '_caller_access', return_value=UNRESTRICTED):
+            stats = h._stats_for_forms([{'form_id': 'a', 'brand_name': 'Acme'}], None)
+        assert stats['a']['total_submissions'] == 2
+        calls = [c.kwargs for c in feedback.query.call_args_list]
+        assert [c['KeyConditionExpression'] for c in calls] == [Key('pk').eq('SOURCE#feedback_form'),
+                                                                 Key('pk').eq('SOURCE#Acme')]
+        assert all(c['FilterExpression'] == '(source_channel IN (:sc0)) AND attribute_not_exists(#rekey_moved)'
+                   and c['ExpressionAttributeNames']['#rekey_moved'] == 'rekeyed_to' for c in calls)
+
+    def test_the_submissions_read_both_partitions_once_per_review(self, table, feedback, api_gateway_event,
+                                                                  lambda_context):
+        table.get_item.return_value = {'Item': {'form_id': FORM_ID, 'brand_name': 'Acme'}}
+        feedback.query.side_effect = [{'Items': [{'feedback_id': 'f1'}]},
+                                      {'Items': [{'feedback_id': 'f1'}, {'feedback_id': 'f0'}]}]
+        _, payload = _route(api_gateway_event, lambda_context, 'GET', f'/feedback-forms/{FORM_ID}/submissions',
+                            path_params={'form_id': FORM_ID})
+        assert [row['feedback_id'] for row in payload['submissions']] == ['f1', 'f0']
+        assert [c.kwargs['KeyConditionExpression'] for c in feedback.query.call_args_list] == [
+            Key('pk').eq('SOURCE#feedback_form'), Key('pk').eq('SOURCE#Acme')]

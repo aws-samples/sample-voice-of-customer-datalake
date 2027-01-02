@@ -6,7 +6,10 @@
  * @module assistant/approvals/previews/scraperRows
  */
 import type { ReactNode } from 'react'
-import { APP_ID_FIELD, SELECTOR_KEYS, appConnectorRecord, scraperFingerprint } from '../scraperSchemas'
+import {
+  SCRAPER_SELECTOR_FIELDS, connectorIdField, connectorKind,
+} from '@stream/assistant/tools/client/scraper-schemas'
+import { appConnectorRecord, scraperFingerprint } from '../scraperSchemas'
 import type { CreateAppConnectorArgs } from '../scraperSchemas'
 import type { ScraperConfig } from '../../../api/types'
 import type { FieldRow } from './FieldDiff'
@@ -29,6 +32,14 @@ function radarRow(key: string | undefined, labels: RadarLabels, t: Translate): F
 }
 
 const scheduleText = (minutes: number, t: Translate) => (minutes === 0 ? t(`${K}.scheduleOff`) : t(`${K}.scheduleEvery`, { n: minutes }))
+
+/** "robots.txt": honoured (the default, absent or false alike) or ignored, emphasised so the opt-out is never missed. */
+function robotsRow(ignored: boolean, t: Translate): FieldRow {
+  const value = ignored
+    ? <strong className="font-semibold text-warn">{t(`${K}.robotsIgnored`)}</strong>
+    : t(`${K}.robotsHonoured`)
+  return fingerprintRow('ignore_robots_txt', t(`${K}.fields.ignore_robots_txt`), value, ignored)
+}
 
 function paginationText(pagination: ScraperConfig['pagination'], t: Translate): string {
   if (!pagination.enabled) return t(`${K}.paginationOff`)
@@ -60,7 +71,7 @@ function labelRows(record: ScraperConfig, t: Translate): FieldRow[] {
 export function scraperRows(record: ScraperConfig, t: Translate, radarLabels: RadarLabels = NO_LABELS): FieldRow[] {
   const urls = [record.base_url, ...record.urls].filter((url) => url !== '')
   const notSet = <Muted text={t(`${K}.notSet`)} />
-  const selectorRows = SELECTOR_KEYS.map((key) => {
+  const selectorRows = SCRAPER_SELECTOR_FIELDS.map((key) => {
     const value = record[key] ?? ''
     return technicalRow(key, t(`${K}.fields.${key}`), value === '' ? notSet : <Code text={value} />, value)
   })
@@ -73,6 +84,7 @@ export function scraperRows(record: ScraperConfig, t: Translate, radarLabels: Ra
     technicalRow('pagination', t(`${K}.fields.pagination`), paginationText(record.pagination, t), record.pagination),
     fingerprintRow('frequency_minutes', t(`${K}.fields.schedule`), scheduleText(record.frequency_minutes, t), record.frequency_minutes),
     fingerprintRow('enabled', t(`${K}.fields.enabled`), record.enabled ? t('assistantTools:preview.yes') : t('assistantTools:preview.no'), record.enabled),
+    robotsRow(record.ignore_robots_txt === true, t),
     radarRow(record.radar_brand, radarLabels, t),
     ...labelRows(record, t),
   ]
@@ -91,16 +103,16 @@ function webBoundRows(record: Record<string, string>, t: Translate): FieldRow[] 
 /** Every field an app-connector save writes (`appConnectorRecord`), in a fixed order. */
 export function appRows(args: CreateAppConnectorArgs, t: Translate, radarLabels: RadarLabels = NO_LABELS): FieldRow[] {
   const record = appConnectorRecord(args)
-  const idField = APP_ID_FIELD[args.source]
+  const idField = connectorIdField(args.source)
   const identifier = record[idField] ?? ''
-  const bound = args.source === 'web_reviews'
+  const bound = connectorKind(args.source) === 'review_page'
     ? webBoundRows(record, t)
     : [
         fingerprintRow('sort_by', t(`${K}.fields.sort_by`), t(`${K}.sort.${record.sort_by ?? ''}`), record.sort_by),
         fingerprintRow('max_reviews_per_run', t(`${K}.fields.max_reviews_per_run`), record.max_reviews_per_run, record.max_reviews_per_run),
       ]
   return [
-    fingerprintRow('source', t(`${K}.fields.store`), t(`${K}.store.${args.source}`), args.source),
+    fingerprintRow('source', t(`${K}.fields.store`), t(`${K}.store.${connectorKind(args.source)}`), args.source),
     fingerprintRow('app_name', t(`${K}.fields.app_name`), record.app_name, record.app_name),
     technicalRow(idField, t(`${K}.fields.${idField}`), <Code text={identifier} />, identifier),
     ...bound,

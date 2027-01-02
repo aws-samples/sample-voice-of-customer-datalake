@@ -122,6 +122,7 @@
     "removeLabel": "Usuń {{brand}}",
     "removeTitle": "Usunąć markę {{brand}} z Radaru?",
     "removeMessage": "Jej zapisane recenzje i wydania zostaną zachowane. Skanowanie wydań przestanie ją wyszukiwać, a scrapery i konektory nadal ustawione na tę markę przestaną importować dane, dopóki nie wybierzesz dla nich innej marki. Zapisz marki, aby zastosować zmiany.",
+    "removeMessageWorkspace": "Jej zapisane recenzje i wydania zostaną zachowane, a skanowanie wydań przestanie ją wyszukiwać. Dopóki scraper, konektor lub strona recenzji w tym obszarze roboczym jest nadal ustawiona na tę markę, zapis zostanie odrzucony z ich listą: najpierw usuń z każdego z nich markę Radar albo zostaw markę na liście. Zapisz marki, aby zastosować zmiany.",
     "originList": "Lista marek",
     "originProfile": "Profil źródła",
     "legacyNote": "Nazwana przez profil źródła ({{sources}}). Zapisanie marek dodaje ją do listy.",
@@ -287,6 +288,7 @@
   "exa": {
     "title": "Exa (drugi indeks wyszukiwania)",
     "description": "Gdy wyszukiwanie w sieci Radar nie znajdzie datowanych aktualności marki, przeszukiwany jest też Exa. Do Exa trafiają tylko nazwy marek, wyszukiwane frazy i domeny. Około 5 USD za 1000 wyszukiwań, rozliczane przez Exa.",
+    "workspaceScope": "Ten klucz należy tylko do tego obszaru roboczego: używają go tylko jego skany Radar, a Usuń usuwa go tylko tutaj.",
     "configured": "Skonfigurowano",
     "notConfigured": "Nie skonfigurowano",
     "keyLabel": "Klucz API Exa",

@@ -9,8 +9,8 @@
 
 Everything reads ``voc-radar`` (read-only) and, for "us", our aggregates; nothing calls a model.
 Visibility is the Radar API's: a brand is shown only when the scope may see EVERY source tracking
-it, themes and comparisons only name categories the scope may see, and the "us" side is left out
-when the scope's source rule hides one of our sources (``ours_visible``). A deployment without a
+it, themes and comparisons only name categories the scope may see, and the "us" side counts only the sources
+the scope may see when its source rule hides one of ours (8.00.00, shared/radar_ours.py). A deployment without a
 Radar table, or without brands, gets no card.
 """
 from __future__ import annotations
@@ -22,8 +22,6 @@ from decimal import Decimal
 from typing import Any, Final
 from urllib.parse import urlparse
 
-from boto3.dynamodb.conditions import Key
-
 from shared import briefing_store as store
 from shared import category_access
 from shared.api import get_raw_categories_config
@@ -34,10 +32,12 @@ from shared.logging import logger
 from shared.memory_policy import parse_datetime
 from shared.radar_brands import RadarBrand, load_brand_list
 from shared.radar_brands import effective_brands as merged_brands
+from shared.radar_ours import visible_own_sources
 from shared.radar_releases import list_releases
 from shared.radar_store import counter_pk, sum_counter
 from shared.radar_views import compare, configured_category_names, ours_visible, themes
 from shared.source_profiles import load_source_profiles
+from shared.ws_repo import WorkspaceScope
 
 KIND_RELEASE: Final = 'radar_release'
 KIND_COMPLAINTS: Final = 'radar_complaints'
@@ -64,26 +64,30 @@ MAX_COMPARED_BRANDS: Final = 10
 
 @dataclass(frozen=True)
 class RadarRead:
-    """What every Radar card reads: the table, the visible brands and every Radar source id."""
+    """What every Radar card reads: the table, the visible brands, every Radar source id and the brief's workspace
+    (its own brands, releases and counters; None for the deployment's)."""
 
     table: Any
     brands: tuple[RadarBrand, ...]
     radar_sources: tuple[str, ...]
+    workspace: WorkspaceScope | None = None
 
 
-def effective_brands(aggregates_table: Any, radar_table: Any) -> list[RadarBrand]:
+def effective_brands(aggregates_table: Any, radar_table: Any,
+                     scope: WorkspaceScope | None) -> list[RadarBrand]:
     """Every tracked brand. The ONE place the brief learns the brand list.
 
     The stored list (voc-radar ``SETTINGS#radar/brands``) merged with the legacy
-    source-profile brands by key (docs/radar.md). A malformed stored list must not
+    source-profile brands by key (docs/radar.md), both ``scope``'s workspace's (the
+    deployment's without one). A malformed stored list must not
     fail the whole brief: it reads as empty, so only the legacy brands remain.
     """
     try:
-        listed = load_brand_list(radar_table)
+        listed = load_brand_list(radar_table, workspace=scope)
     except ValueError:
         logger.warning('The stored Radar brand list is malformed; the brief uses the legacy profile brands only')
         listed = []
-    return merged_brands(listed, load_source_profiles(aggregates_table))
+    return merged_brands(listed, load_source_profiles(aggregates_table, scope))
 
 
 def visible_brands(brands: Sequence[RadarBrand], scope: CategoryScope) -> list[RadarBrand]:
@@ -99,9 +103,10 @@ def radar_read(ctx: BriefContext) -> RadarRead | None:
     table = ctx.extra.get('radar_table')
     if table is None:
         return None
-    brands = effective_brands(ctx.aggregates_table, table)
+    brands = effective_brands(ctx.aggregates_table, table, ctx.workspace)
     read = RadarRead(table=table, brands=tuple(visible_brands(brands, ctx.scope)),
-                     radar_sources=tuple(source for brand in brands for source in brand.sources))
+                     radar_sources=tuple(source for brand in brands for source in brand.sources),
+                     workspace=ctx.workspace)
     ctx.extra['radar'] = read
     return read
 
@@ -116,13 +121,9 @@ def previous_brief_at(ctx: BriefContext) -> datetime:
     Never further back than ``RELEASE_LOOKBACK_DAYS``; that is also the answer when there is none.
     """
     floor = ctx.now - timedelta(days=RELEASE_LOOKBACK_DAYS)
-    page = ctx.aggregates_table.query(
-        KeyConditionExpression=Key('pk').eq(f'{store.ORG_PK_PREFIX}{store.scope_hash(ctx.scope)}')
-        & Key('sk').lt(_today(ctx).isoformat()),
-        ScanIndexForward=False, Limit=1, ProjectionExpression='generated_at',
-    )
-    rows = page.get('Items') or []
-    generated = parse_datetime(rows[0].get('generated_at')) if rows else None
+    row = store.previous_org_row(ctx.aggregates_table, store.scope_hash(ctx.scope), _today(ctx).isoformat(),
+                                 workspace=ctx.workspace)
+    generated = parse_datetime(row.get('generated_at')) if row else None
     return max(generated, floor) if generated is not None else floor
 
 
@@ -143,7 +144,7 @@ def safe_urls(raw: object) -> tuple[str, ...]:
 
 def _new_releases(read: RadarRead, brand: RadarBrand, since: datetime, today: date) -> list[dict[str, Any]]:
     rows = list_releases(read.table, brand.key, today - timedelta(days=RELEASE_QUERY_DAYS), MAX_RELEASES_READ,
-                         brand.citation_match)
+                         brand.citation_match, workspace=read.workspace)
     fresh = []
     for row in rows:
         seen = parse_datetime(row.get('first_seen'))
@@ -203,7 +204,7 @@ class ShareShift:
 
 
 def _count(read: RadarRead, brand: str, metric: str, start: date, end: date) -> int:
-    return int(sum_counter(read.table, counter_pk(brand, metric), start, end))
+    return int(sum_counter(read.table, counter_pk(brand, metric), start, end, workspace=read.workspace))
 
 
 def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift | None:
@@ -223,7 +224,7 @@ def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift |
 def _top_complaint(read: RadarRead, brand: str, today: date, scope: CategoryScope,
                    config: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     start = today - timedelta(days=COMPLAINT_WINDOW_DAYS - 1)
-    hate = themes(read.table, brand, start, today, scope)['hate']
+    hate = themes(read.table, brand, start, today, scope, workspace=read.workspace)['hate']
     if not hate:
         return None
     top = hate[0]
@@ -246,7 +247,7 @@ def complaint_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     top = max(shifts, key=lambda s: s.shift)
     complaint = _top_complaint(read, top.brand.key, today, ctx.scope,
-                               get_raw_categories_config(ctx.aggregates_table))
+                               get_raw_categories_config(ctx.aggregates_table, workspace=ctx.workspace))
     facts: dict[str, Any] = {
         'brand': top.brand.label, 'brand_key': top.brand.key, 'window_days': COMPLAINT_WINDOW_DAYS,
         'reviews': top.current, 'previous_reviews': top.previous,
@@ -296,16 +297,19 @@ def _beats_fact(row: Mapping[str, Any], config: Sequence[Mapping[str, Any]]) -> 
 def beats_us_cards(ctx: BriefContext) -> list[BriefCard]:
     """One card: the brand with the biggest lead over us in a category we may compare."""
     read = radar_read(ctx)
-    if read is None or not read.brands or not ours_visible(ctx.scope, read.radar_sources):
+    if read is None or not read.brands:
         return []
     today = _today(ctx)
     start = today - timedelta(days=COMPARE_DAYS - 1)
-    config = get_raw_categories_config(ctx.aggregates_table)
+    # A scope whose source rule hides one of our sources: "ours" over the sources it may see (8.00.00, G226).
+    sources = None if ours_visible(ctx.scope, read.radar_sources) else visible_own_sources(
+        ctx.aggregates_table, ctx.scope, read.radar_sources, start, today, workspace=ctx.workspace)
+    config = get_raw_categories_config(ctx.aggregates_table, workspace=ctx.workspace)
     categories = configured_category_names(config)
     best: tuple[Decimal, RadarBrand, list[Mapping[str, Any]]] | None = None
     for brand in _busiest(read, start, today):
         result = compare(read.table, ctx.aggregates_table, brand.key, categories, start, today, ctx.scope,
-                         ours_available=True)
+                         ours_available=True, workspace=ctx.workspace, ours_sources=sources)
         wins = beats_us_rows(result['categories'])
         if wins and (best is None or _lead(wins[0]) > best[0]):
             best = (_lead(wins[0]), brand, wins)

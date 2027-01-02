@@ -1,0 +1,101 @@
+"""List every pin form that holds pins in its scope's pin form registry (8.00.00, G77).
+
+Since 8.00.00 the public submit lists a prototype pin's form in its scope's registry before it stores the pin
+(``PIN_FORM_IDS`` / ``{form}``, a workspace's ``WS#{ws}#PIN_FORM_IDS``: lambda/shared/prototype_pins.py
+``list_pin_form``). An erasure (lambda/jobs/retention/pins.py), a workspace's export and its hard delete read the
+registry to reach the pins of a form whose row the forms page deleted and whose prototype row is gone too, which no
+other row names. A pin stored BEFORE the deploy has no registry row: until this script has run, such a form's pins
+are reached by none of them.
+
+This script, for one deployment, finds every pin (a ``PIN#`` row of a ``PINS#{form}`` or ``WS#{ws}#PINS#{form}``
+partition, its key alone) and puts its form's registry row in the pin's own scope, each put conditioned on the row not
+being there, and touches nothing else (the pins are only read).
+
+DRY RUN BY DEFAULT: one Scan of voc-aggregates filtered to the pins (their keys alone), counting the forms it would
+list: the count to post. Pass ``--apply`` to write. Safe to re-run or to interrupt: a listed form's row exists, so a
+second run writes nothing.
+
+Run it once, right after deploying 8.00.00 (CHANGELOG, Upgrade notes). It costs one Scan of voc-aggregates (filtered
+to the pins) and one PutItem per pin form it lists.
+
+Usage (from voc-datalake/):
+    .venv/bin/python scripts/workspaces/pin_form_ids_backfill.py --aggregates-table <voc-aggregates> [--region R] \\
+        [--apply]
+"""
+from __future__ import annotations
+
+import re
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # script_paths, beside this script
+
+import script_paths  # noqa: F401 — first: lambda/ on sys.path, so a clean checkout starts
+
+# isort: split
+from operator_common import ListingCounts, one_table_backfill, scan_all
+from shared.prototype_pins import PIN_SK_PREFIX, is_pin_form_id, list_pin_form
+from shared.workspace_ids import WORKSPACE_ID_TEXT
+from shared.ws_repo import WorkspaceScope
+
+#: A pins partition: the deployment's ``PINS#{form}`` or one workspace's ``WS#{ws}#PINS#{form}``.
+_PINS_PARTITION = re.compile(rf'(?:WS#(?P<ws>{WORKSPACE_ID_TEXT})#)?PINS#(?P<form>[^#]+)')
+
+
+@dataclass
+class Report(ListingCounts):
+    """The counts (``ListingCounts``): ``listed`` registry rows, ``present`` already there (a pin since 8.00.00, or an
+    earlier run), ``left`` a partition of no pin form's shape."""
+    #: The distinct pin forms found holding pins.
+    forms: int = 0
+
+
+def _pin_partitions(table: Any) -> Iterator[str]:
+    """The partition of every pin, its key alone, one Scan page at a time (a partition once per pin)."""
+    request: dict[str, Any] = {
+        'FilterExpression': 'contains(#pk, :pins) AND begins_with(#sk, :pin)',
+        'ProjectionExpression': '#pk, #sk',
+        'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'},
+        'ExpressionAttributeValues': {':pins': 'PINS#', ':pin': PIN_SK_PREFIX}}
+    yield from (str(item['pk']) for item in scan_all(table, **request))
+
+
+def _form_of(partition: str) -> tuple[WorkspaceScope | None, str] | None:
+    """The scope and pin form a pins partition names; None for any other shape."""
+    match = _PINS_PARTITION.fullmatch(partition)
+    if match is None or not is_pin_form_id(match['form']):
+        return None
+    return (WorkspaceScope(match['ws']) if match['ws'] else None), match['form']
+
+
+def run(table: Any, *, apply: bool) -> Report:
+    """One pass over voc-aggregates' pins (the module docstring)."""
+    report = Report()
+    seen: set[str] = set()
+    for partition in _pin_partitions(table):
+        if partition in seen:
+            continue
+        seen.add(partition)
+        found = _form_of(partition)
+        if found is None:
+            report.left += 1
+            continue
+        report.forms += 1
+        scope, form = found
+        report.count_put(not apply or list_pin_form(table, form, workspace=scope))
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    table, apply = one_table_backfill(argv, table='aggregates', writes='the registry rows',
+                                      description="List every pin form holding pins in its scope's pin form registry")
+    report = run(table, apply=apply)
+    print(report.summary(f'{report.forms} pin forms holding pins', 'partitions of no pin form left', apply=apply))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -14,6 +14,8 @@
  * @module components/Breadcrumbs/routeCrumbs
  */
 import type { TFunction } from 'i18next'
+import { AGENTS_PATH_VIEWS } from '../../pages/Agents/agentsPaths'
+import { TAB_PATH_PAGES } from '../../pages/tabPathPages'
 
 export interface CrumbLabel {
   /**
@@ -53,20 +55,48 @@ export const SEGMENT_CRUMBS: Readonly<Partial<Record<string, RouteCrumb>>> = {
   'prioritization': { labelKey: 'common:breadcrumbs.prioritization' },
   'data-explorer': { labelKey: 'common:breadcrumbs.dataExplorer' },
   'scrapers': { labelKey: 'common:breadcrumbs.scrapers' },
+  // `/scrapers/import`, the import wizard (7.67.00).
+  'import': { labelKey: 'common:breadcrumbs.importWizard' },
   'feedback-forms': { labelKey: 'common:breadcrumbs.feedbackForms' },
   'participants': { labelKey: 'common:breadcrumbs.participants' },
   'feature-requests': { labelKey: 'common:breadcrumbs.featureRequests' },
+  // `/feature-requests/insights` and `/feature-requests/requests/<id>` (a request looked up by its id): places of
+  // the boards' page, which the trail ends before (trailSegments); labelled for the route coverage.
+  'insights': { labelKey: 'common:breadcrumbs.insights', path: '/feature-requests' },
+  'requests': { labelKey: 'common:breadcrumbs.featureRequests', path: '/feature-requests' },
   'memory': { labelKey: 'common:breadcrumbs.memory' },
   'company': { labelKey: 'common:breadcrumbs.company' },
+  'library': { labelKey: 'common:breadcrumbs.library' },
+  'leadership': { labelKey: 'common:breadcrumbs.leadership' },
   'agents': { labelKey: 'common:breadcrumbs.agents' },
-  // `/agents/workflows/:id` — the library is the Workflows tab of /agents, so the crumb links there.
-  'workflows': { labelKey: 'common:breadcrumbs.workflows', path: '/agents?tab=workflows' },
+  // `/agents/workflows/:id` — the library is the Workflows tab of /agents (`/agents/workflows`), the crumb's link.
+  'workflows': { labelKey: 'common:breadcrumbs.workflows' },
+  // `/agents/workflows/templates/:templateId` — the templates are offered in the library, so the crumb links there.
+  'templates': { labelKey: 'common:breadcrumbs.templates', path: '/agents/workflows' },
+  // `/agents/spend`, `/agents/runs` and `/agents/skills/…`: views of /agents, which the trail ends before (trailSegments).
+  'spend': { labelKey: 'common:breadcrumbs.spend', path: '/agents' },
+  'runs': { labelKey: 'common:breadcrumbs.runs', path: '/agents' },
+  'skills': { labelKey: 'common:breadcrumbs.skills', path: '/agents' },
+  // `/agents/registry[/…]` (7.52.00 C3): a view of /agents too; its cards, gates and briefs are its page's own.
+  'registry': { labelKey: 'common:breadcrumbs.registry', path: '/agents' },
+  // `/agents/setup/<step>` — the engineering setup guide; its steps are its own places (the trail ends at it).
+  'setup': { labelKey: 'common:breadcrumbs.setupGuide' },
+  // `/agents/engineering/:runId[/a/<agent>]` — a run's workspace: the crumb is the list of runs (Agents → Runs).
+  'engineering': { labelKey: 'common:breadcrumbs.runs', path: '/agents/runs' },
+  // `/agents/connections/github/created` and `…/installed`, where GitHub sends an
+  // administrator back from the deployment's GitHub App: both crumbs above the page go to the Connections tab, where
+  // the App is managed.
+  'connections': { labelKey: 'common:breadcrumbs.connections' },
+  'github': { labelKey: 'common:breadcrumbs.github', path: '/agents/connections' },
+  'created': { labelKey: 'common:breadcrumbs.githubAppCreated' },
+  'installed': { labelKey: 'common:breadcrumbs.githubAppInstalled' },
   'connect': { labelKey: 'common:breadcrumbs.connect' },
   // `/oauth/authorize`, the MCP sign-in consent: its parent is Connect, where the sign-in is managed.
   'oauth': { labelKey: 'common:breadcrumbs.connect', path: '/connect' },
   'authorize': { labelKey: 'common:breadcrumbs.oauthConsent' },
   'account': { labelKey: 'common:breadcrumbs.account' },
-  'library': { labelKey: 'common:breadcrumbs.library' },
+  'members': { labelKey: 'common:breadcrumbs.members' },
+  'workspace-settings': { labelKey: 'common:breadcrumbs.workspaceSettings' },
   'admin': { labelKey: 'common:breadcrumbs.admin' },
   // Redirects to /admin; labelled for the redirect's instant.
   'settings': { labelKey: 'common:breadcrumbs.admin', path: '/admin' },
@@ -93,6 +123,8 @@ export const RECORD_CRUMBS: Readonly<Partial<Record<string, CrumbLabel>>> = {
   'feedback': { labelKey: 'common:breadcrumbs.feedbackItem' },
   'agents': { labelKey: 'common:breadcrumbs.agent' },
   'workflows': { labelKey: 'common:breadcrumbs.workflow' },
+  'templates': { labelKey: 'common:breadcrumbs.template' },
+  'engineering': { labelKey: 'common:breadcrumbs.engineeringRun' },
   // `/feature-requests/:slug` — one feedback board, named once its page loaded it.
   'feature-requests': { labelKey: 'common:breadcrumbs.board' },
 }
@@ -103,14 +135,34 @@ export interface Crumb {
   isHome: boolean
 }
 
+/** `/agents/…`: a view of the list ends at Agents, an agent's tab at the agent, a run's workspace at the run (the agent
+ * open in it is its own place); a workflow and GitHub's return pages are pages. */
+function agentsTrail(segments: readonly string[]): string[] {
+  const [, second] = segments
+  if (second === 'engineering') return segments.slice(0, 3)
+  if (second === undefined) return [...segments]
+  if (!AGENTS_PATH_VIEWS.has(second)) return segments.slice(0, 2)
+  const page = (second === 'workflows' || second === 'connections') && segments.length > 2
+  return page ? [...segments] : segments.slice(0, 1)
+}
+
 /**
- * The segments of `pathname` the trail shows: every one, but a form's builder, the picker and the preview
- * (`/feedback-forms/<id|new>/<tab>/…`) name the form in their own header, with a link back to the list: the trail
- * ends at Feedback Forms.
+ * The segments of `pathname` the trail shows. A page's places are paths (7.49.00): a project's tab, document, older
+ * version and full screen (`/projects/<id>/documents/<docId>/v/<n>/focus`, pages/ProjectDetail/projectPaths.ts), a
+ * page's tab and section (`/admin/access/boards/<id>`), an agent's tab, a view of the Agents list, a board's open
+ * request and the boards' Insights: its tabs and toolbar show them, so the trail ends at the page (or the record).
  */
 export function trailSegments(pathname: string): string[] {
   const segments = pathname.split('/').filter(Boolean)
-  return segments[0] === 'feedback-forms' ? segments.slice(0, 1) : segments
+  const [first = '', second] = segments
+  if (first === 'projects' || first === 'feature-requests') {
+    const record = second !== undefined && second !== 'insights' && second !== 'requests'
+    return segments.slice(0, record ? 2 : 1)
+  }
+  // A form's builder, the picker and the preview (`/feedback-forms/<id|new>/<tab>/…`) name the form in their own
+  // header, with a link back to the list: the trail ends at Feedback Forms.
+  if (TAB_PATH_PAGES.has(first) || first === 'feedback-forms') return segments.slice(0, 1)
+  return first === 'agents' ? agentsTrail(segments) : segments
 }
 
 /**

@@ -16,6 +16,14 @@ os.environ['AWS_DEFAULT_REGION'] = 'us-east-1'
 
 
 @pytest.fixture
+def stub_credentials(monkeypatch):
+    """Fake credentials and no profile, for a real boto3 client driven only through botocore's Stubber."""
+    for name in ('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'):
+        monkeypatch.setenv(name, 'testing')
+    monkeypatch.delenv('AWS_PROFILE', raising=False)
+
+
+@pytest.fixture
 def cognito(monkeypatch):
     """Mocked cognito client injected into admin_bootstrap (both of its suites)."""
     import admin_bootstrap  # lazy: only the admin_bootstrap suites need its real boto3 client

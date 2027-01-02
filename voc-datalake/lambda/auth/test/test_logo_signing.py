@@ -19,6 +19,10 @@ from auth import logo_signing
 
 SITE = 'https://d111.cloudfront.net'
 KEY = 'company-context/design/logo_0123456789ab.png'
+WS = 'ws_01HZY3K8QW2V7T9N4B6M5C1D0E'
+OTHER_WS = 'ws_01HZY3K8QW2V7T9N4B6M5C1D0F'
+WS_KEY = f'ws/{WS}/{KEY}'
+PARAMETER = '/voc/cdn/signing-key'
 NOW = datetime(2026, 11, 14, 12, 0, tzinfo=UTC)
 
 
@@ -33,26 +37,26 @@ def rsa_key():
 
 
 @contextmanager
-def _signing_secret(monkeypatch, private_key) -> Generator[None]:
-    """``private_key`` as the signing secret in (moto) Secrets Manager, the two env vars the trigger gets
-    set, and the module's caches empty."""
+def _signing_parameter(monkeypatch, private_key) -> Generator[None]:
+    """``private_key`` as the signing key pair's SecureString in (moto) SSM (8.00.00: core-cdn-signing.ts), the two
+    env vars the trigger gets set, and the module's caches empty."""
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
-    monkeypatch.setattr(logo_signing, '_secrets', None)
+    monkeypatch.setattr(logo_signing, '_ssm', None)
     with mock_aws():
-        arn = boto3.client('secretsmanager', region_name='us-east-1').create_secret(
-            Name='cdn-signing', SecretString=json.dumps({'privateKeyPem': _pem(private_key)}))['ARN']
-        monkeypatch.setenv('CDN_SIGNING_SECRET_ARN', arn)
+        boto3.client('ssm', region_name='us-east-1').put_parameter(
+            Name=PARAMETER, Type='SecureString', Value=json.dumps({'privateKeyPem': _pem(private_key)}))
+        monkeypatch.setenv('CDN_SIGNING_PARAMETER', PARAMETER)
         monkeypatch.setenv('CDN_SIGNING_KEY_PAIR_ID', 'K2EXAMPLE')
         yield
 
 
 @pytest.fixture
 def signing(monkeypatch, rsa_key):
-    """A signing secret in (moto) Secrets Manager and the two env vars the trigger gets."""
-    with _signing_secret(monkeypatch, rsa_key):
+    """A signing key pair in (moto) SSM and the two env vars the trigger gets."""
+    with _signing_parameter(monkeypatch, rsa_key):
         yield rsa_key
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
-    monkeypatch.setattr(logo_signing, '_secrets', None)
+    monkeypatch.setattr(logo_signing, '_ssm', None)
 
 
 def _cloudfront_b64decode(value: str) -> bytes:
@@ -114,31 +118,31 @@ def test_signs_only_https_and_a_positive_lifetime(site, days):
 
 def test_fails_closed_without_signing_configuration(monkeypatch):
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
-    monkeypatch.setattr(logo_signing, '_secrets', None)
-    monkeypatch.delenv('CDN_SIGNING_SECRET_ARN', raising=False)
+    monkeypatch.setattr(logo_signing, '_ssm', None)
+    monkeypatch.delenv('CDN_SIGNING_PARAMETER', raising=False)
     monkeypatch.delenv('CDN_SIGNING_KEY_PAIR_ID', raising=False)
     assert logo_signing.signed_logo_url(KEY, SITE, 7, now=NOW) is None
 
 
-def test_fails_closed_when_the_secret_cannot_be_read(monkeypatch):
+def test_fails_closed_when_the_parameter_cannot_be_read(monkeypatch):
     monkeypatch.setattr(logo_signing, '_signer_cache', [])
-    monkeypatch.setattr(logo_signing, '_secrets', None)
+    monkeypatch.setattr(logo_signing, '_ssm', None)
     with mock_aws():
-        monkeypatch.setenv('CDN_SIGNING_SECRET_ARN', 'arn:aws:secretsmanager:us-east-1:123456789012:secret:missing')
+        monkeypatch.setenv('CDN_SIGNING_PARAMETER', '/voc/cdn/missing')
         monkeypatch.setenv('CDN_SIGNING_KEY_PAIR_ID', 'K2EXAMPLE')
         assert logo_signing.signed_logo_url(KEY, SITE, 7, now=NOW) is None
         assert logo_signing._signer_cache == []  # not cached: the next invitation tries again
 
 
 def test_fails_closed_for_a_key_that_is_not_rsa(monkeypatch):
-    with _signing_secret(monkeypatch, ec.generate_private_key(ec.SECP256R1())):
+    with _signing_parameter(monkeypatch, ec.generate_private_key(ec.SECP256R1())):
         assert logo_signing.signed_logo_url(KEY, SITE, 7, now=NOW) is None
 
 
 @pytest.mark.usefixtures('signing')
-def test_reads_the_secret_once_per_container(monkeypatch):
+def test_reads_the_parameter_once_per_container(monkeypatch):
     logo_signing.signed_logo_url(KEY, SITE, 7, now=NOW)
-    monkeypatch.setenv('CDN_SIGNING_SECRET_ARN', 'arn:aws:secretsmanager:us-east-1:123456789012:secret:gone')
+    monkeypatch.setenv('CDN_SIGNING_PARAMETER', '/voc/cdn/gone')
     assert logo_signing.signed_logo_url(KEY, SITE, 7, now=NOW) is not None
 
 
@@ -162,12 +166,31 @@ def test_signs_on_the_site_origin_only_whatever_the_setting_carries():
     assert url.startswith(f'{SITE}/{KEY}?')
 
 
-def test_the_secret_client_is_built_with_the_short_timeouts(monkeypatch):
+def test_the_ssm_client_is_built_with_the_short_timeouts(monkeypatch):
     built = []
-    monkeypatch.setattr(logo_signing, '_secrets', None)
+    monkeypatch.setattr(logo_signing, '_ssm', None)
     monkeypatch.setattr(logo_signing.boto3, 'client', lambda service, **kwargs: built.append((service, kwargs)))
-    logo_signing._secrets_client()
-    assert built == [('secretsmanager', {'config': logo_signing.AWS_CALL_CONFIG})]
+    logo_signing._ssm_client()
+    assert built == [('ssm', {'config': logo_signing.AWS_CALL_CONFIG})]
+
+
+@pytest.mark.usefixtures('signing')
+def test_signs_the_invited_workspaces_own_logo():
+    url = logo_signing.signed_logo_url(WS_KEY, SITE, 7, workspace_id=WS, now=NOW)
+    assert url is not None
+    assert url.startswith(f'{SITE}/{WS_KEY}?')
+
+
+@pytest.mark.usefixtures('signing')
+@pytest.mark.parametrize(('key', 'workspace_id'), [
+    (KEY, WS),  # the deployment's logo is never a workspace's invitation's (TENETS.md D8)
+    (WS_KEY, None),  # a workspace's logo is never the deployment's invitation's
+    (WS_KEY, OTHER_WS),  # nor another workspace's
+    (f'ws/{WS}/company-context/design/logo_preview_0123456789ab.png', WS),
+    (WS_KEY, 'ws_*'),
+])
+def test_signs_only_a_logo_of_the_invitations_own_scope(key, workspace_id):
+    assert logo_signing.signed_logo_url(key, SITE, 7, workspace_id=workspace_id, now=NOW) is None
 
 
 @pytest.mark.usefixtures('signing')

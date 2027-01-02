@@ -9,7 +9,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 from aws_lambda_powertools import Logger
 
-from shared.e2e_tag import TEST_RUN_KEY, e2e_run_id, tag_test_run
+from shared.e2e_tag import (
+    _E2E_TOKEN,
+    _RUN_ID,
+    TEST_RUN_KEY,
+    carried_run_id,
+    e2e_run_id,
+    tag_carried_run,
+    tag_test_run,
+)
 
 CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36'
 
@@ -98,6 +106,35 @@ class TestTagTestRun:
         assert tag_test_run(logger, _event('voc-e2e/bad$id')) is None
         logger.info('line')
         assert TEST_RUN_KEY not in _lines(stream)[0]
+
+
+class TestCarriedRunId:
+    """A run id carried past the request (a plan META's ``test_run``, voc-plan-step's event): the token's rule, whole."""
+
+    def test_the_rule_is_the_tokens_own_group(self):
+        assert f'voc-e2e/({_RUN_ID.pattern})' in _E2E_TOKEN.pattern
+
+    @pytest.mark.parametrize('value', ['e2e-20261010T080000Z', 's1-1717.a_b', 'a' * 64])
+    def test_reads_a_run_id(self, value):
+        assert carried_run_id(value) == value
+
+    @pytest.mark.parametrize('value', [
+        None, 7, '', 'a' * 65, 'bad$id', 'a;rm', 'abc/def', 'abc\nforged', 'abc\n', ' abc', 'voc-e2e/abc', ['abc'],
+    ])
+    def test_drops_anything_else(self, value):
+        assert carried_run_id(value) is None
+
+    def test_tags_the_logger_after_the_invocations_reset_and_an_invalid_one_sets_nothing(self):
+        logger, stream = _logger()
+        tag_test_run(logger, {})  # an invocation with no User-Agent: the reset
+        assert tag_carried_run(logger, 'run-4') == 'run-4'
+        logger.info('a plan line')
+        tag_test_run(logger, {})
+        assert tag_carried_run(logger, 'bad$id') is None
+        logger.info('a line of a plan with an invalid run id')
+        tagged, untagged = _lines(stream)
+        assert tagged[TEST_RUN_KEY] == 'run-4'
+        assert TEST_RUN_KEY not in untagged
 
 
 class TestApiHandlerTagsTheInvocation:

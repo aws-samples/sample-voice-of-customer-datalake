@@ -103,7 +103,7 @@ def _world(routes: dict[str, requests.Response | Exception] | None = None, secre
     summarise = MagicMock(return_value=summary)
     summarise_image = MagicMock(return_value='Image summary')
     deps = dr.ProcessDeps(s3=s3, bucket='bucket', secrets=secrets or {}, summarise=summarise,
-                          summarise_image=summarise_image, http_get=http)
+                          summarise_image=summarise_image, http_get=http, workspace=None)
     return _World(deps, http, s3, summarise, summarise_image)
 
 
@@ -124,7 +124,8 @@ def _message(exc_info: pytest.ExceptionInfo[BaseException]) -> str:
 
 class TestDefaults:
     def test_http_get_defaults_to_requests_get(self):
-        deps = dr.ProcessDeps(s3=None, bucket='', secrets={}, summarise=str, summarise_image=MagicMock())
+        deps = dr.ProcessDeps(s3=None, bucket='', secrets={}, summarise=str, summarise_image=MagicMock(),
+                              workspace=None)
         assert deps.http_get is requests.get
 
 
@@ -432,7 +433,7 @@ class TestUploadSpec:
             dr.upload_spec('html', 'text/html', size)
 
     def test_upload_key(self):
-        assert dr.upload_key('ref_1', 'png') == 'company-context/design/ref_1.png'
+        assert dr.upload_key('ref_1', 'png', workspace=None) == 'company-context/design/ref_1.png'
 
 
 class TestReadUpload:
@@ -609,7 +610,7 @@ class TestProcessReference:
     def test_archived_meanwhile_is_dropped_and_logged(self, frozen):
         table = MagicMock()
         table.update_item.side_effect = ClientError({'Error': {'Code': 'ConditionalCheckFailedException'}}, 'U')
-        dr.record_outcome(table, 'ref_1', {'status': 'error', 'error': 'x'}, NOW)
+        dr.record_outcome(table, 'ref_1', {'status': 'error', 'error': 'x'}, NOW, workspace=None)
         frozen.info.assert_called_once_with(
             'Design reference archived or removed before its refresh finished; outcome dropped')
 
@@ -617,7 +618,7 @@ class TestProcessReference:
         table = MagicMock()
         table.update_item.side_effect = ClientError({'Error': {'Code': 'ValidationException'}}, 'U')
         with pytest.raises(ClientError):
-            dr.record_outcome(table, 'ref_1', {'status': 'error', 'error': 'x'}, NOW)
+            dr.record_outcome(table, 'ref_1', {'status': 'error', 'error': 'x'}, NOW, workspace=None)
         frozen.info.assert_not_called()
 
 
@@ -638,11 +639,14 @@ class TestModelCalls:
             {'text': 'a'}, 'junk', {'image': {}}, {'text': 'b'}]}}}
         retry = MagicMock(side_effect=lambda call, **_kwargs: call())
         model = MagicMock(return_value='model-id')
+        walk = MagicMock(return_value=('model-id',))
         monkeypatch.setattr('shared.aws.get_bedrock_client', MagicMock(return_value=client))
         monkeypatch.setattr('shared.converse.bedrock_call_with_retry', retry)
-        monkeypatch.setattr('shared.converse.get_active_model_id', model)
+        monkeypatch.setattr('shared.converse.resolved_model_id', model)
+        monkeypatch.setattr('shared.converse.fallback_chain', walk)
         assert dr.summarise_image(b'img', 'png', '</reference> facts') == 'ab'
         model.assert_called_once_with('utility')
+        walk.assert_called_once_with('model-id', 'utility', counted=True)  # (converse_blocks' walk, 8.00.00: G178)
         client.converse.assert_called_once_with(
             modelId='model-id', system=[{'text': dr.DESIGN_SYSTEM_PROMPT}],
             messages=[{'role': 'user', 'content': [
@@ -658,7 +662,8 @@ class TestModelCalls:
     def test_image_summary_without_output(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr('shared.aws.get_bedrock_client', MagicMock())
         monkeypatch.setattr('shared.converse.bedrock_call_with_retry', MagicMock(return_value={}))
-        monkeypatch.setattr('shared.converse.get_active_model_id', MagicMock())
+        monkeypatch.setattr('shared.converse.resolved_model_id', MagicMock(return_value='model-id'))
+        monkeypatch.setattr('shared.converse.fallback_chain', MagicMock(return_value=('model-id',)))
         assert dr.summarise_image(b'img', 'png') == ''
 
     @pytest.mark.parametrize('seam', [

@@ -17,6 +17,17 @@ export function booleanContextFlag(contextValue: unknown, key: string, defaultVa
 }
 
 /**
+ * A switch that may be left unsaid: absent or empty → `undefined`; `true` / `'true'` → on; `false` / `'false'` → off
+ * (exact, unlike `booleanContextFlag`); anything else throws, naming `-c <key>`, so a typo never deploys the opposite.
+ */
+export function optionalBooleanContext(raw: unknown, key: string): boolean | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  if (raw === true || raw === 'true') return true;
+  if (raw === false || raw === 'false') return false;
+  throw new Error(`Invalid -c ${key}=${JSON.stringify(raw)}: expected true or false.`);
+}
+
+/**
  * Strict parsing of a non-negative whole-number CDK context value (`-c key=20`, or a JSON number in
  * cdk.context.json). Absent = `defaultValue`; anything but digits (a sign, a fraction, `abc`) throws at
  * synth, so a typo never deploys a different number than the operator meant.

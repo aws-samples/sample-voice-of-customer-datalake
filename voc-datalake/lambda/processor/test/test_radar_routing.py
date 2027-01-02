@@ -10,7 +10,7 @@ from processor.test.process_fixtures import stubbed_enrichment
 from shared.data_version import BatchBump, bump_radar_version
 from shared.radar_routing import BrandLabels, RadarBrandListUnavailableError, UnknownRadarBrandError
 from shared.radar_store import counter_pk, is_stored, radar_day
-from shared.source_profiles import SourceProfilesUnavailable
+from shared.source_profiles import SourceProfilesUnavailable, SourceSettings
 from shared.test.radar_fixtures import radar_pk_sk_table
 
 PROFILE = {'id': 'rival_reviews', 'pii': 'redact', 'radar_brand': 'Acme Corp', 'radar_domains': ['acme.com']}
@@ -33,7 +33,7 @@ def _sqs(body):
 def radar_table():
     with mock_aws():
         table = radar_pk_sk_table('radar')
-        handler._settings_cache['sources'] = (float('inf'), [PROFILE])
+        handler._settings_cache['sources'] = (float('inf'), SourceSettings([PROFILE], None))
         llm = {'insights': INSIGHTS, 'metadata': {}}
         # Fresh per test: an empty brand-list cache and no batch mark left by another test.
         with patch.object(handler, 'radar_brand_labels', BrandLabels()), \
@@ -51,7 +51,7 @@ def test_a_radar_review_lands_in_voc_radar_and_never_touches_voc_feedback(radar_
     assert result['status'] == 'success'
     assert result['radar'] is True
     assert feedback.method_calls == []
-    assert is_stored(table, 'acme-corp', result['feedback_id'])
+    assert is_stored(table, 'acme-corp', result['feedback_id'], workspace=None)
 
 
 def test_the_stored_review_keeps_its_enrichment_and_drops_the_feedback_indexes(radar_table):
@@ -60,7 +60,8 @@ def test_the_stored_review_keeps_its_enrichment_and_drops_the_feedback_indexes(r
     items = [row for row in table.scan()['Items'] if row['pk'].startswith('RADAR#acme-corp#ITEMS#')]
     assert len(items) == 1
     item = items[0]
-    assert (item['category'], item['sentiment_label'], item['radar_brand_label']) == ('billing', 'negative', 'Acme Corp')
+    assert (item['category'], item['sentiment_label'], item['radar_brand']) == ('billing', 'negative', 'acme-corp')
+    assert 'radar_brand_label' not in item   # the label lives in the brand list alone, where every reader takes it
     assert item['pii_policy'] == 'redact'
     assert not {'gsi1pk', 'gsi2pk', 'gsi3pk'} & set(item)
 
@@ -105,6 +106,22 @@ def test_a_radar_review_without_a_radar_table_is_retried_not_redirected(radar_ta
     assert feedback.method_calls == []
 
 
+@pytest.mark.parametrize('marks', [{'pii_check': 'pending'}, {'enrichment': 'pending'}], ids=['pii', 'enrichment'])
+def test_a_radar_review_still_pending_is_retried_never_stored(radar_table, marks):
+    """8.00.00 review (metrics-feedback-03): neither the owed PII check nor the re-enrich pass reads voc-radar, so a
+    pending Radar review stored once stayed pattern-redacted or unenriched for good. It is refused (SQS retries it,
+    the DLQ keeps it), stored nowhere."""
+    table, feedback, _ = radar_table
+    real = handler.build_feedback_item
+
+    def pending(*args, **kwargs):
+        return {**real(*args, **kwargs), **marks}
+
+    with patch.object(handler, 'build_feedback_item', pending), pytest.raises(handler.RadarItemPendingError):
+        handler.record_handler(_sqs(_record()))
+    assert (feedback.method_calls, table.scan()['Items']) == ([], [])
+
+
 def test_a_backfilled_review_is_bucketed_by_the_day_it_was_written(radar_table):
     # Regression: a CSV backfill of another brand's reviews was dated by import day, so the
     # whole history piled onto one day of the Radar trend.
@@ -141,17 +158,18 @@ def test_a_stamped_review_goes_to_its_listed_brand(radar_table):
     _list_brands(table, 'Initech')
     result = handler.record_handler(_sqs(_stamped('initech')))
     assert (result['status'], result['radar']) == ('success', True)
-    assert is_stored(table, 'initech', result['feedback_id'])
+    assert is_stored(table, 'initech', result['feedback_id'], workspace=None)
     assert feedback.method_calls == []
 
 
 def test_a_stamped_key_of_a_legacy_profile_brand_stays_valid(radar_table):
     # Back-compat: prod's profile radar_example_air names Example Air; its key `example-air` keeps working unlisted.
     table, _, _ = radar_table
-    handler._settings_cache['sources'] = (float('inf'), [PROFILE, {'id': 'radar_example_air', 'radar_brand': 'Example Air'}])
+    handler._settings_cache['sources'] = (
+        float('inf'), SourceSettings([PROFILE, {'id': 'radar_example_air', 'radar_brand': 'Example Air'}], None))
     _list_brands(table)
     result = handler.record_handler(_sqs(_stamped('example-air')))
-    assert is_stored(table, 'example-air', result['feedback_id'])
+    assert is_stored(table, 'example-air', result['feedback_id'], workspace=None)
 
 
 def test_an_unknown_brand_key_fails_closed(radar_table):
@@ -171,7 +189,7 @@ def test_a_brand_listed_after_the_cache_was_filled_is_found_on_a_fresh_read(rada
     table.put_item(Item={'pk': 'SETTINGS#radar', 'sk': 'brands', 'brands': [
         {'label': 'Initech', 'domains': []}, {'label': 'Hooli', 'domains': []}]})
     result = handler.record_handler(_sqs(_stamped('hooli', record_id='s2')))
-    assert is_stored(table, 'hooli', result['feedback_id'])
+    assert is_stored(table, 'hooli', result['feedback_id'], workspace=None)
 
 
 def test_an_unreadable_brand_list_fails_closed(radar_table):

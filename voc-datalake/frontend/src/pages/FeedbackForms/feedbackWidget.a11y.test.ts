@@ -7,8 +7,8 @@
 import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  backButton, choice, clickNext, en, errorText, focused, form, heading, nextButton, openText, pickByKey, pickByPointer,
-  press, pressIn, renderWidget, resetWidgetPage, screen, submissions, typeText, widgetRoot,
+  backButton, choice, clickNext, en, errorText, form, heading, nextButton, openText, pickByKey, pickByPointer, press,
+  pressIn, focused, renderWidget, resetWidgetPage, screen, submissions, typeText, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
 import { PICK, atWidth, restoreWidth } from '../../test/feedbackWidgetFixtures'
 

@@ -83,14 +83,19 @@ interface PersonaSelectionProps {
   readonly personas: ReadonlyArray<ProjectPersona>
   readonly selectedIds: string[]
   readonly onToggle: (personaId: string, checked: boolean) => void
+  /** The job reads only the personas ticked (the merge's): the hint says so, never "Leave empty to use all". */
+  readonly selectedOnly?: boolean
 }
 
-function PersonaSelection({ personas, selectedIds, onToggle }: PersonaSelectionProps) {
+function PersonaSelection({ personas, selectedIds, onToggle, selectedOnly }: PersonaSelectionProps) {
   const { t } = useTranslation('components')
+  const hint = selectedOnly
+    ? t('components:dataSourceWizard.onlyTickedPersonas')
+    : t('components:dataSourceWizard.leaveEmptyForAllPersonas')
   return (
     <div>
       <h3 className="font-medium mb-2 sm:mb-3">{t('components:dataSourceWizard.selectPersonas')}</h3>
-      <p className="text-sm text-muted mb-2 sm:mb-3">{t('components:dataSourceWizard.leaveEmptyForAllPersonas')}</p>
+      <p className="text-sm text-muted mb-2 sm:mb-3">{hint}</p>
       <div className="space-y-2 max-h-40 sm:max-h-48 overflow-y-auto">
         {personas.map(p => (
           <PersonaItem
@@ -158,6 +163,8 @@ interface ItemSelectionStepProps {
   readonly otherDocs: ReadonlyArray<ProjectDocument>
   readonly researchDocs: ReadonlyArray<ProjectDocument>
   readonly combineDocuments: boolean
+  /** DataSourceWizard's: the job reads only the items ticked (the merge's, 7.622.00). */
+  readonly selectedOnly?: boolean
 }
 
 export function ItemSelectionStep({
@@ -168,6 +175,7 @@ export function ItemSelectionStep({
   otherDocs,
   researchDocs,
   combineDocuments,
+  selectedOnly,
 }: ItemSelectionStepProps) {
   const handlePersonaToggle = (personaId: string, checked: boolean) => {
     onContextChange({
@@ -203,6 +211,7 @@ export function ItemSelectionStep({
         contextConfig={contextConfig}
         personas={personas}
         onToggle={handlePersonaToggle}
+        selectedOnly={selectedOnly}
       />
       <CombinedDocumentsSection
         contextConfig={contextConfig}
@@ -231,15 +240,17 @@ interface PersonaSelectionSectionProps {
   readonly contextConfig: ContextConfig
   readonly personas: ReadonlyArray<ProjectPersona>
   readonly onToggle: (personaId: string, checked: boolean) => void
+  readonly selectedOnly?: boolean
 }
 
-function PersonaSelectionSection({ contextConfig, personas, onToggle }: PersonaSelectionSectionProps) {
+function PersonaSelectionSection({ contextConfig, personas, onToggle, selectedOnly }: PersonaSelectionSectionProps) {
   if (!contextConfig.usePersonas || personas.length === 0) return null
   return (
     <PersonaSelection
       personas={personas}
       selectedIds={contextConfig.selectedPersonaIds}
       onToggle={onToggle}
+      selectedOnly={selectedOnly}
     />
   )
 }

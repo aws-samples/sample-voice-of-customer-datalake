@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
 import { renderPicker } from '../test/pickerHarness'
+import { workspacesApi } from '../../../api/workspacesApi'
+import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
 
 vi.mock('../preview/PreviewFrame', () => import('../test/previewFrameStub'))
 
@@ -21,12 +23,13 @@ async function handedForm() {
 const railButton = (name: RegExp) => within(screen.getByRole('group', { name: 'Goals' })).getByRole('button', { name })
 
 describe('TemplatePicker', () => {
-  it('starts with "Describe your form", then the twelve templates under All, with each goal and its count', () => {
+  it('starts with "Describe your form", then the fourteen templates under All, with each goal and its count', () => {
     renderPicker()
     expect(screen.getByRole('textbox', { name: 'Describe your form' })).toBeInTheDocument()
-    expect(screen.getAllByTestId(/^template-/)).toHaveLength(12)
-    expect(railButton(/^All\s*12$/)).toHaveAttribute('aria-pressed', 'true')
-    expect([railButton(/^Loyalty\s*3$/), railButton(/^Drop-offs\s*3$/), railButton(/^Product\s*4$/), railButton(/^Onboarding\s*1$/)]).toHaveLength(4)
+    expect(screen.getAllByTestId(/^template-/)).toHaveLength(14)
+    expect(railButton(/^All\s*14$/)).toHaveAttribute('aria-pressed', 'true')
+    expect([railButton(/^Loyalty\s*3$/), railButton(/^Drop-offs\s*3$/), railButton(/^Product\s*4$/), railButton(/^Onboarding\s*1$/),
+      railButton(/^Events\s*1$/), railButton(/^This app\s*1$/)]).toHaveLength(6)
   })
 
   it('shows only the templates of the goal picked', async () => {
@@ -82,6 +85,14 @@ describe('TemplatePicker', () => {
     expect(within(preview).getByText('Otherwise → 3 · Which task are you working on right now?')).toBeInTheDocument()
   })
 
+  it("lists a question whose headline recalls a value with it as [id] (Q5, 7.71.03)", async () => {
+    const user = userEvent.setup()
+    renderPicker()
+    await user.click(screen.getByTestId('template-workshop'))
+    const preview = screen.getByRole('complementary', { name: 'Preview' })
+    expect(within(preview).getByText('How valuable was [event] for your work?')).toBeInTheDocument()
+  })
+
   it('opens the builder with the template as an unsaved form, Off, in the "Create in" language', async () => {
     const user = userEvent.setup()
     renderPicker({ search: '?template=old_ui' })
@@ -101,6 +112,19 @@ describe('TemplatePicker', () => {
 })
 
 describe('TemplatePicker: Describe your form', () => {
+  afterEach(() => {
+    setCurrentWorkspace(null)
+    vi.restoreAllMocks()
+  })
+
+  it('lets a platform admin with a viewer membership draft, by the role the server applies (frontend-19)', async () => {
+    const viewerMember = { id: 'ws_1', slug: 'example-ltd', name: 'Example Ltd', role: 'viewer' } as const
+    setCurrentWorkspace(viewerMember)
+    vi.spyOn(workspacesApi, 'current').mockResolvedValue({ ...viewerMember, role: 'admin', trial: null, playbook: null, projects_shared: false })
+    renderPicker()
+    expect(await screen.findByRole('textbox', { name: 'Describe your form' })).toBeInTheDocument()
+    expect(screen.queryByText('Only editors and administrators can draft forms with AI.')).not.toBeInTheDocument()
+  })
   it('fills an empty description from a Try example, and the pilot\'s example also sets Polski and In-app', async () => {
     const user = userEvent.setup()
     renderPicker()

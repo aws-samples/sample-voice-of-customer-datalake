@@ -155,7 +155,7 @@ class TestTheSubmitResponseAndTheStoredBallot:
                               body={**AXES, 'notes': '  why  ', 'display_name': 'Sam'})
         ballot_id = body['ballot_id']
         assert table.ballot(f'BALLOT#{ROW_ID}#anon:{ballot_id}') == {
-            'pk': 'PRIORITIZATION', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}',
+            'pk': 'PRIORITIZATION_BALLOTS', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}',
             'row_id': ROW_ID, 'reviewer': f'anon:{ballot_id}', 'updated_at': NOW_ISO,
             'voting_session': OPEN_SESSION_ID, 'impact': 4, 'time_to_market': 3,
             'confidence': 2, 'strategic_fit': 5, 'notes': 'why', 'display_name': 'Sam',
@@ -185,7 +185,7 @@ class TestTheSubmitResponseAndTheStoredBallot:
         assert table.transact_calls == [[
             {'Update': {
                 'TableName': 'test-aggregates',
-                'Key': {'pk': 'PRIORITIZATION', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}'},
+                'Key': {'pk': 'PRIORITIZATION_BALLOTS', 'sk': f'BALLOT#{ROW_ID}#anon:{ballot_id}'},
                 'UpdateExpression': (
                     'SET #row_id = :row_id, #reviewer = :reviewer, #updated_at = :updated_at, '
                     '#voting_session = :voting_session, #impact = :impact, #notes = :notes, '
@@ -225,7 +225,7 @@ class TestTheSubmitResponseAndTheStoredBallot:
                             body={**AXES, 'ballot_id': f"  {first['ballot_id']}\n"})
         assert (second['corrected'], second['ballot_id']) == (True, first['ballot_id'])
         assert table.get_item_calls[-1]['Key'] == {
-            'pk': 'PRIORITIZATION', 'sk': f"BALLOT#{ROW_ID}#anon:{first['ballot_id']}",
+            'pk': 'PRIORITIZATION_BALLOTS', 'sk': f"BALLOT#{ROW_ID}#anon:{first['ballot_id']}",
         }
 
 
@@ -733,14 +733,18 @@ class TestTheBackoffSchedule:
         assert ballots_handler.SESSION_LOG_REF_CHARS == 8
 
 
+def _write_one_ballot() -> None:
+    """One anonymous ballot on the deployment's board (the fakes patched in by the caller)."""
+    ballots_handler._write_ballot(ROW_ID, 'ab' * 16, OPEN_SESSION_ID, {'impact': 1}, None, '', NOW, None)
+
+
 class TestTheRowIsGoneSignalIsAnException:
     def test_it_is_raised_from_the_cancellation(self):
         table = FakeAggregatesTable([open_session()])
         _cancel_with(table, [{'Code': 'None'}, {'Code': 'ConditionalCheckFailed'}])
         with patch('ballots_handler.get_aggregates_table', return_value=table), \
                 pytest.raises(ballots_handler._RowIsGone) as info:
-            ballots_handler._write_ballot(ROW_ID, 'ab' * 16, OPEN_SESSION_ID, {'impact': 1},
-                                          None, '', NOW)
+            _write_one_ballot()
         assert isinstance(info.value.__cause__, ClientError)
 
     def test_a_service_error_is_raised_from_the_last_cancellation(self):
@@ -749,8 +753,7 @@ class TestTheRowIsGoneSignalIsAnException:
         with patch('ballots_handler.get_aggregates_table', return_value=table), \
                 patch('ballots_handler.time.sleep'), \
                 pytest.raises(ServiceError, match='Failed to record the ballot') as info:
-            ballots_handler._write_ballot(ROW_ID, 'ab' * 16, OPEN_SESSION_ID, {'impact': 1},
-                                          None, '', NOW)
+            _write_one_ballot()
         assert isinstance(info.value.__cause__, ClientError)
 
 
@@ -799,9 +802,10 @@ class TestTheProjectGateIsConsultedExactlyWhenThereIsAProject:
         _, caller, level = gate.require_project_level.call_args.args
         assert (caller, level) == (gate.caller_from_event.return_value, 'view')
         assert gate.require_project_level.call_args.kwargs == {
-            'missing_message': 'Voting session not found',
+            'missing_message': 'Voting session not found', 'workspace': None, 'membership': None,
+            'for_cleanup': True,  # a vote's status read is the delete's clean-up (7.198.00)
         }
-        gate.read_gate_meta.assert_called_once_with('projects', gated_on)
+        gate.read_gate_meta.assert_called_once_with('projects', gated_on, workspace=None)
 
     @pytest.mark.parametrize('project_id', ['', None, 7])
     def test_a_row_without_a_usable_project_gates_nothing(
@@ -826,8 +830,9 @@ class TestTheProjectGateIsConsultedExactlyWhenThereIsAProject:
         assert gate.require_project_level.call_args.kwargs == {
             'missing_message': 'that prioritization row does not exist; reload the page and '
                                'reopen the vote',
+            'workspace': None, 'membership': None, 'for_cleanup': False,
         }
-        gate.read_gate_meta.assert_called_once_with('projects', 'p1')
+        gate.read_gate_meta.assert_called_once_with('projects', 'p1', workspace=None)
 
     def test_opening_a_session_on_a_row_with_an_empty_project_gates_nothing(
             self, api_gateway_event, lambda_context):
@@ -865,10 +870,10 @@ class TestTheProjectGateIsConsultedExactlyWhenThereIsAProject:
         table = FakeAggregatesTable([open_session()])
         table.row()['project_id'] = 7
         with patch('ballots_handler.get_aggregates_table', return_value=table):
-            assert ballots_handler._session_project_id({'project_id': 'p', 'row_id': ROW_ID}) == 'p'
-            assert ballots_handler._session_project_id({'project_id': '', 'row_id': ROW_ID}) is None
-            assert ballots_handler._session_project_id({'project_id': 'p', 'row_id': ''}) == 'p'
-            assert ballots_handler._session_project_id({'row_id': ''}) is None
+            assert ballots_handler._session_project_id({'project_id': 'p', 'row_id': ROW_ID}, workspace=None) == 'p'
+            assert ballots_handler._session_project_id({'project_id': '', 'row_id': ROW_ID}, workspace=None) is None
+            assert ballots_handler._session_project_id({'project_id': 'p', 'row_id': ''}, workspace=None) == 'p'
+            assert ballots_handler._session_project_id({'row_id': ''}, workspace=None) is None
         assert len(table.get_item_calls) == 1
 
 

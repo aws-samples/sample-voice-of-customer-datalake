@@ -11,6 +11,8 @@ page in the middle of a populated feed (e.g. kr page 4 is empty while pages
 We instead skip empty pages and only stop after several consecutive empties.
 """
 
+from collections.abc import Callable
+
 import urllib3
 from app_store_web_scraper import AppStoreSession
 from app_store_web_scraper._errors import AppStoreError
@@ -19,8 +21,8 @@ from app_store_web_scraper._utils import fromisoformat_utc
 from _shared.app_reviews_health import StorefrontFetch, failure_cause
 from _shared.base_ingestor import logger
 
-# Apple's RSS customer-reviews feed exposes at most 10 pages (~50 each).
-_MAX_PAGES = 10
+# Apple's RSS customer-reviews feed exposes at most 10 pages (~50 each); a backfill cursor's page is one of them.
+MAX_FEED_PAGES = 10
 # Stop only after this many consecutive empty pages — tolerates the
 # intermittent empty page Apple sometimes returns mid-feed.
 _MAX_CONSECUTIVE_EMPTY = 3
@@ -111,24 +113,30 @@ def _collect_pages(
     limit: int,
     sort_segment: str,
     reviews: list[dict],
-) -> str | None:
-    """Append parsed reviews to *reviews* page by page until *limit*, the last
-    page, or `_MAX_CONSECUTIVE_EMPTY` blank/failed pages in a row.
+    has_time: Callable[[int], bool],
+    start_page: int = 1,
+) -> tuple[str | None, int | None]:
+    """Append parsed reviews to *reviews* page by page from *start_page* until *limit*, the last
+    page, `_MAX_CONSECUTIVE_EMPTY` blank/failed pages in a row, or a page more
+    *has_time* refuses, asked with the reviews it holds (the run's part is out of time).
 
-    Returns the cause page 1 failed with (``HTTP 403`` ...), else None: a storefront
-    whose FIRST page errors is a failed storefront, not an empty one."""
+    Returns the cause its first page failed with (``HTTP 403`` ...), else None: a storefront
+    whose FIRST page errors is a failed storefront, not an empty one; and the page *has_time*
+    stopped it before (None when it was not stopped for time), where its backfill goes on."""
     consecutive_empty = 0
     first_page_failure = None
-    for page in range(1, _MAX_PAGES + 1):
+    for page in range(start_page, MAX_FEED_PAGES + 1):
         if len(reviews) >= limit or consecutive_empty >= _MAX_CONSECUTIVE_EMPTY:
-            return first_page_failure
+            return first_page_failure, None
+        if page > start_page and not has_time(len(reviews)):  # (asked only when a page more is wanted)
+            return first_page_failure, page
         try:
             entries = _page_entries(session.get_json(_rss_path(country, app_id, page, sort_segment)))
         except AppStoreError as e:
             # Transient HTTP error on one page — skip it, keep paging.
             logger.warning(f"iOS RSS page {page} failed for app {app_id} in {country}: {e}")
             entries = None
-            if page == 1:
+            if page == start_page:
                 first_page_failure = failure_cause(e)
         if entries is None:
             # Empty or failed page — could be the real end OR an intermittent
@@ -141,8 +149,8 @@ def _collect_pages(
             if parsed:
                 reviews.append(parsed)
             if len(reviews) >= limit:
-                return first_page_failure
-    return first_page_failure
+                return first_page_failure, None
+    return first_page_failure, None
 
 
 def fetch_reviews_for_country(
@@ -151,6 +159,8 @@ def fetch_reviews_for_country(
     session: FeedSession,
     limit: int = 50,
     sort_by: str = _DEFAULT_SORT_BY,
+    has_time: Callable[[int], bool] = lambda _held: True,
+    start_page: int = 1,
 ) -> StorefrontFetch:
     """
     Fetch reviews for a single app in a single country.
@@ -166,14 +176,19 @@ def fetch_reviews_for_country(
     storefront failed: it collected no reviews AND its page 1 errored or a
     connection failure ended it. A partial fetch is not a failure (its WARNING
     line is still written).
+
+    `start_page` (8.00.00) is where a backfill goes on (the app's cursor, _shared/backfill_cursor.py), and `resume`
+    the page its part's time stopped it before, None when it was not stopped for time.
     """
     reviews: list[dict] = []
     failure = None
+    resume = None
     try:
-        failure = _collect_pages(app_id, country, session, limit, rss_sort_segment(sort_by), reviews)
+        failure, resume = _collect_pages(app_id, country, session, limit, rss_sort_segment(sort_by), reviews,
+                                         has_time, start_page)
     except (urllib3.exceptions.HTTPError, ValueError) as e:
         logger.warning(f"Failed to fetch iOS reviews for app {app_id} in {country}: {e}")
         if not reviews:
             failure = failure_cause(e)
     # A storefront whose later pages answered is not a failed one.
-    return StorefrontFetch(reviews=reviews, failure=None if reviews else failure)
+    return StorefrontFetch(reviews=reviews, failure=None if reviews else failure, resume=resume)

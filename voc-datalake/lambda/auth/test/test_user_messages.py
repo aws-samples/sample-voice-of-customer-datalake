@@ -249,19 +249,19 @@ def test_shows_the_uploaded_logo_through_a_signed_link_valid_as_long_as_the_invi
     _set_brand(aggregates, 'Acme')
     calls = []
 
-    def fake_sign(key, site, days):
-        calls.append((key, site, days))
+    def fake_sign(key, site, days, *, workspace_id=None):
+        calls.append((key, site, days, workspace_id))
         return 'https://voc.example.com/' + key + '?Expires=1&Signature=a~b&Key-Pair-Id=K'
     monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url', fake_sign)
     _, message = _send(_invitation())
-    assert calls == [(LOGO_KEY, 'https://voc.example.com', 7)]
+    assert calls == [(LOGO_KEY, 'https://voc.example.com', 7, None)]
     assert f'<img src="https://voc.example.com/{LOGO_KEY}?Expires=1&amp;Signature=a~b&amp;Key-Pair-Id=K"' in message
     assert 'alt="Acme logo"' in message
 
 
 @pytest.mark.usefixtures('aggregates')
 def test_sends_no_image_when_the_logo_cannot_be_signed(monkeypatch):
-    monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url', lambda *_: None)
+    monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url', lambda *_, **__: None)
     _, message = _send(_invitation())
     assert '<img' not in message
 
@@ -271,7 +271,7 @@ def test_the_invitation_stays_under_cognitos_message_cap(aggregates, monkeypatch
     _set_brand(aggregates, 'B' * 200)
     aggregates.put_item(Item={**user_messages.DESIGN_SYSTEM_KEY, 'logo_s3_key': LOGO_KEY,
                               'tokens': {'colors': [{'name': 'primary', 'value': '#123456'}]}})
-    monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url', lambda *_: 'https://x/' + 'q' * 700)
+    monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url', lambda *_, **__: 'https://x/' + 'q' * 700)
     _, message = _send(_invitation({'invited_by': 'I' * 500}, {'given_name': 'G' * 500}))
     assert len(message) < 20_000
 
@@ -291,3 +291,79 @@ def test_the_settings_table_is_built_with_the_short_timeouts(monkeypatch):
     monkeypatch.setattr(user_messages.boto3, 'resource', fake_resource)
     assert user_messages._aggregates_table() == 'aggregates'
     assert built == [('dynamodb', {'config': user_messages.logo_signing.AWS_CALL_CONFIG})]
+
+
+# ── Inside a workspace (8.00.00): its own brand, design system and logo, never the deployment's (TENETS.md D8) ──
+
+WS = 'ws_01HZY3K8QW2V7T9N4B6M5C1D0E'
+WS_LOGO_KEY = f'ws/{WS}/{LOGO_KEY}'
+
+
+def _workspace_invitation(**extra):
+    return _invitation({'invited_by': 'Dana Admin', 'workspace_id': WS, 'workspace_name': 'Example Air EU', **extra})
+
+
+def test_a_workspace_invitation_names_the_workspaces_own_brand(aggregates):
+    _set_brand(aggregates, 'Deployment Co')
+    aggregates.put_item(Item={**user_messages.settings_key('brand', WS), 'brand_name': 'Example Air'})
+    subject, message = _send(_workspace_invitation())
+    assert subject == 'You are invited to the Example Air VoC Analytics workspace'
+    assert 'Dana Admin invited you to the Example Air VoC Analytics workspace' in message
+    assert 'Deployment Co' not in message
+
+
+def test_a_workspace_without_a_brand_is_named_never_given_the_deployments_brand(aggregates):
+    _set_brand(aggregates, 'Deployment Co')
+    subject, message = _send(_workspace_invitation())
+    assert subject == 'You are invited to the Example Air EU VoC Analytics workspace'
+    assert 'Deployment Co' not in message
+
+
+def test_a_workspace_invitation_takes_the_workspaces_accent_and_logo(aggregates, monkeypatch):
+    aggregates.put_item(Item={**user_messages.DESIGN_SYSTEM_KEY, 'logo_s3_key': LOGO_KEY,
+                              'tokens': {'colors': [{'name': 'primary', 'value': '#123456'}]}})
+    aggregates.put_item(Item={**user_messages.settings_key('design_system', WS), 'logo_s3_key': WS_LOGO_KEY,
+                              'tokens': {'colors': [{'name': 'primary', 'value': '#be123c'}]}})
+    calls = []
+
+    def fake_sign(key, *_args, workspace_id=None):
+        calls.append((key, workspace_id))
+        return 'https://voc.example.com/' + key
+    monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url', fake_sign)
+    _, message = _send(_workspace_invitation())
+    assert calls == [(WS_LOGO_KEY, WS)]
+    assert 'background: #be123c;' in message
+    assert '#123456' not in message
+
+
+def test_a_workspace_without_a_design_system_keeps_the_apps_colour_and_no_logo(aggregates, monkeypatch):
+    aggregates.put_item(Item={**user_messages.DESIGN_SYSTEM_KEY, 'logo_s3_key': LOGO_KEY,
+                              'tokens': {'colors': [{'name': 'primary', 'value': '#123456'}]}})
+    calls = []
+    monkeypatch.setattr(user_messages.logo_signing, 'signed_logo_url',
+                        lambda key, *_, workspace_id=None: calls.append((key, workspace_id)))
+    _, message = _send(_workspace_invitation())
+    assert calls == [(None, WS)]
+    assert f'background: {user_messages.DEFAULT_ACCENT};' in message
+
+
+@pytest.mark.parametrize('value', ['ws_*', 'WS#x', '', 42, None, 'ws_01HZY3K8QW2V7T9N4B6M5C1D0'])
+def test_a_malformed_workspace_id_is_the_deployments_invitation(value):
+    assert user_messages.workspace_id_of({'workspace_id': value}) is None
+
+
+@pytest.mark.usefixtures('aggregates')
+def test_reads_each_row_for_its_named_attributes_only(monkeypatch):
+    # The role may read only these attributes (lib/stacks/core-auth-messages.ts): a whole-row read is refused.
+    seen = []
+    real = user_messages._aggregates_table()
+
+    class Recording:
+        def get_item(self, **kwargs):
+            seen.append(kwargs)
+            return real.get_item(**kwargs)
+    monkeypatch.setattr(user_messages, '_table', Recording())
+    _send(_workspace_invitation())
+    assert [sorted(c['ExpressionAttributeNames'].values()) for c in seen] == [
+        ['logo_s3_key', 'tokens'], ['brand_name']]
+    assert [c['Key']['pk'] for c in seen] == [f'WS#{WS}#SETTINGS#design_system', f'WS#{WS}#SETTINGS#brand']

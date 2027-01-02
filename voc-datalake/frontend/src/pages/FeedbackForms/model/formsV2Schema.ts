@@ -14,10 +14,9 @@ import type {
   StatementQuestion, Welcome,
 } from './formsV2'
 import {
-  DISPLAYS, FORM_LANGUAGES, INPUT_TYPES, MATRIX_DISPLAYS, RATING_RANGES, RATING_SCALES, RULE_OPS, SHUFFLES,
-  TEST_RECORDS, isFormLanguage,
+  DEFAULT_THEME, DISPLAYS, FORM_LANGUAGES, INPUT_TYPES, MATRIX_DISPLAYS, RATING_RANGES, RATING_SCALES, RULE_OPS,
+  SHUFFLES, TEST_RECORDS, THEME_FONTS, THEME_MODES, THEME_TEXT_SIZES, isFormLanguage,
 } from './formsV2'
-import { KEPT_FIELDS } from './keptFields'
 import { withCurrentRules } from './rules'
 
 const text = z.record(z.string(), z.unknown()).catch({}).transform((raw): I18nText =>
@@ -25,6 +24,30 @@ const text = z.record(z.string(), z.unknown()).catch({}).transform((raw): I18nTe
     isFormLanguage(entry[0]) && typeof entry[1] === 'string')))
 const optionalText = text.optional().catch(undefined)
 const bool = (fallback: boolean) => z.boolean().catch(fallback)
+
+/** A form's routing and the project or document it validates, the same in every schema version: '' when unset. */
+export const FORM_ROUTING = {
+  category: z.string().catch(''),
+  subcategory: z.string().catch(''),
+  project_id: z.string().catch(''),
+  document_id: z.string().catch(''),
+}
+/** A form's kind: absent on an ordinary form (older records have none). */
+export const FORM_TYPE = z.enum(['standard', 'prototype_pin']).optional().catch(undefined)
+/**
+ * What a v2 form keeps as its v1 had it (model/migrateV1.ts): the routing, the linked project, custom fields,
+ * dimension defaults, tags and kind.
+ */
+export const KEPT_FIELDS = {
+  ...FORM_ROUTING,
+  custom_fields: z.array(z.unknown()).catch([]),
+  dimension_defaults: z.record(z.string(), z.string()).catch({}),
+  tags: z.array(z.string()).catch([]),
+  form_type: FORM_TYPE,
+  /** The app template the form was made from (7.63.00): set on create, never by a save; absent on any other form. */
+  template: z.object({ id: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), version: z.number().int().positive().catch(1) })
+    .optional().catch(undefined),
+}
 
 const ruleValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]).optional().catch(undefined)
 const rule = z.object({
@@ -103,7 +126,7 @@ const matrix = z.object({
 
 const question = z.discriminatedUnion('type', [choice, openText, rating, score, statement, consent, contact, matrix])
 
-/** Each question the editor knows; a consent's rule written earlier (`equals true / false`, which the server
+/** Each question the editor knows; a consent's rule written before 7.58.02 (`equals true / false`, which the server
  * refuses) read as the `submitted` / `skipped` it meant, so a draft made then (a new form's, kept with its history
  * entry) still saves. */
 const questions = z.array(z.unknown()).catch([]).transform((items) => items.flatMap((item) => {
@@ -125,6 +148,34 @@ const hiddenFields = eachOf(hiddenField)
 
 const language = z.enum(FORM_LANGUAGES)
 const languages = z.array(z.unknown()).catch([]).transform((items) => items.filter(isFormLanguage))
+/** A stored colour: `#rgb`, `#rrggbb`, or an old form's `#rrggbbaa` (lambda/shared/form_theme.py HEX_COLOR). */
+const STORED_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i
+/** The dark palette is new in 7.55.01: `#rgb` or `#rrggbb` only (form_theme.py PALETTE_HEX). */
+const PALETTE_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+const colour = (pattern: RegExp, fallback: string) => z.string().regex(pattern).catch(fallback)
+const darkPalette = z.object({
+  primary_color: colour(PALETTE_HEX, DEFAULT_THEME.dark.primary_color),
+  background_color: colour(PALETTE_HEX, DEFAULT_THEME.dark.background_color),
+  text_color: colour(PALETTE_HEX, DEFAULT_THEME.dark.text_color),
+}).catch({ ...DEFAULT_THEME.dark })
+
+/**
+ * A form's theme as the editor holds it, every field present: one missing (a theme stored before 7.55.01 has no mode,
+ * dark palette, font or size) or unusable is its default, as the server reads it (form_theme.py `with_defaults`).
+ * Shared with the v1 migration (migrateV1.ts).
+ */
+export const themeSchema = z.object({
+  primary_color: colour(STORED_HEX, DEFAULT_THEME.primary_color),
+  background_color: colour(STORED_HEX, DEFAULT_THEME.background_color),
+  text_color: colour(STORED_HEX, DEFAULT_THEME.text_color),
+  border_radius: z.string().regex(/^\d{1,2}px$/).catch(DEFAULT_THEME.border_radius),
+  mode: z.enum(THEME_MODES).catch(DEFAULT_THEME.mode),
+  dark: darkPalette,
+  font: z.enum(THEME_FONTS).catch(DEFAULT_THEME.font),
+  text_size: z.enum(THEME_TEXT_SIZES).catch(DEFAULT_THEME.text_size),
+}).catch({ ...DEFAULT_THEME })
+const theme = themeSchema
+
 const formV2 = z.object({
   name: z.string().catch(''),
   enabled: bool(false),
@@ -139,6 +190,7 @@ const formV2 = z.object({
     test: z.object({ link_enabled: bool(false), record: z.enum(TEST_RECORDS).catch('tag') })
       .catch({ link_enabled: false, record: 'tag' }),
   }).catch({ test: { link_enabled: false, record: 'tag' } }),
+  theme,
   ...KEPT_FIELDS,
 })
 
@@ -246,5 +298,6 @@ export function toWireForm(form: FormV2): Record<string, unknown> {
     dimension_defaults: form.dimension_defaults,
     tags: form.tags,
     ...(form.form_type === undefined ? {} : { form_type: form.form_type }),
+    ...(form.template === undefined ? {} : { template: form.template }),
   }
 }

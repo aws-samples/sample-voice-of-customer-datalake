@@ -25,12 +25,15 @@ function researchTitle(args: Args): string {
 function generateDocument(args: Args, env: WriteEnv): WriteRequest {
   const personaIds = textList(args, 'persona_ids');
   const documentIds = textList(args, 'document_ids');
+  // Personas on with none named is every persona of the project (`all_personas`, plan-personas.ts).
+  const personas = personaIds.length > 0 || args.all_personas === true;
+  // The wizard flags research and documents from the same list; the model's one list may hold either.
+  const documents = documentIds.length > 0;
   return projects('POST', `${projectId(args)}/document`, jobBody(env, {
     doc_type: text(args, 'doc_type'),
     title: text(args, 'title'),
     feature_idea: text(args, 'feature_idea'),
-    // The wizard flags research and documents from the same list; the model's one list may hold either.
-    data_sources: { feedback: true, personas: personaIds.length > 0, documents: documentIds.length > 0, research: documentIds.length > 0 },
+    data_sources: { feedback: true, personas, documents, research: documents },
     selected_persona_ids: personaIds,
     selected_document_ids: documentIds,
     feedback_sources: textList(args, 'sources'),

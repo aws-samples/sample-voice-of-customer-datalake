@@ -35,14 +35,16 @@
     "queued": "En cola",
     "sending": "Enviando",
     "sent": "Enviada",
-    "failed": "Fallida"
+    "failed": "Fallida",
+    "cancelled": "Cancelada"
   },
   "recipientStatus": {
     "queued": "En cola",
     "sent": "Enviada",
     "failed": "Fallida",
     "skipped_unsubscribed": "Omitida (dada de baja)",
-    "responded": "Respondida"
+    "responded": "Respondida",
+    "cancelled": "Cancelada"
   },
   "lists": {
     "intro": "Una lista agrupa a las personas a las que pides su opinión. Una persona puede estar en varias listas.",
@@ -50,7 +52,6 @@
     "createTitle": "Nueva lista",
     "editTitle": "Editar lista",
     "editNamed": "Editar {{name}}",
-    "deleteNamed": "Eliminar {{name}}",
     "name": "Nombre",
     "kind": "Tipo",
     "description": "Descripción",
@@ -182,6 +183,7 @@
   "errors": {
     "generic": "Algo ha salido mal. Inténtalo de nuevo.",
     "forbidden": "No tienes permiso para hacer esto.",
+    "adminOnly": "Solo un administrador puede ver personas, listas y solicitudes (en un espacio de trabajo, sus administradores).",
     "notFound": "Ya no existe.",
     "conflict": "Ya existe alguien con este correo electrónico.",
     "throttled": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
@@ -207,6 +209,10 @@
     "allowExternal": "Permitir participantes de fuera de los dominios de la empresa",
     "dailyCap": "Límite diario de envíos",
     "dailyCapHint": "Correos al día entre todas las solicitudes, de 1 a {{max, number}}.",
+    "dailyCapWorkspaceHint": "Correos al día entre las solicitudes de este espacio de trabajo, de 1 a {{max, number}}: lo máximo que la implementación permite a un espacio de trabajo.",
+    "dailyCapRefused": "Aquí el límite diario de envíos puede ser como mucho {{max, number}}, el máximo de la implementación para un espacio de trabajo.",
+    "workspaceDailyMax": "Máximo diario por espacio de trabajo",
+    "workspaceDailyMaxHint": "Lo máximo que puede ser el límite diario de envíos de un espacio de trabajo, de 1 a {{max, number}}. Todos los espacios de trabajo y la implementación juntos siguen enviando como mucho {{max, number}} al día.",
     "senderName": "Nombre del remitente",
     "senderNameHint": "Aparece como remitente de cada solicitud. Si se deja vacío, se usa el nombre de la marca.",
     "emailSending": "Envío de correos:",
@@ -214,7 +220,6 @@
     "emailOff": "no configurado (despliega con una dirección de remitente)",
     "boardLink": "Enlace de los tableros de feedback:",
     "boardOff": "no desplegado",
-    "saved": "Guardado.",
     "loadFailed": "No se ha podido cargar la configuración de participantes."
   },
   "unsubscribe": {

@@ -8,7 +8,7 @@ feedback, metrics, the AI assistant and the MCP server by all three.
 
 ## The model
 
-An admin defines up to 10 dimensions in **Administration → Taxonomy → Dimensions**. The definitions are
+An admin defines up to 10 dimensions in **Administration → Taxonomy → Dimensions** (`/admin/taxonomy/dimensions`). The definitions are
 stored in `voc-aggregates` as `pk=SETTINGS#dimensions, sk=config`:
 
 ```json
@@ -36,6 +36,11 @@ stored in `voc-aggregates` as `pk=SETTINGS#dimensions, sk=config`:
 | `infer` | Default `true`. The model may fill this dimension in when nothing else sets it |
 
 Validation lives in `lambda/shared/dimension_config.py`.
+
+**In a workspace** (`X-Workspace-Id`): the workspace has its own definitions, `WS#{ws}#SETTINGS#dimensions`, edited on
+its **Workspace settings** page (`/workspace-settings`; Administration → Taxonomy → Dimensions always edits the
+deployment's). Any member reads them, its admins write them, and until it saves some it has only the built-in
+`feedback_type`; it never reads the deployment's ([multi-workspace.md](multi-workspace.md)).
 
 ### Feedback type (built in)
 
@@ -65,8 +70,7 @@ One primary type per review:
   that categorises the review, so there is no extra model call (the answer grows by about 20
   output tokens). It follows the normal order below, so a CSV column, a source profile default,
   an email alias or a manual edit (`PUT /feedback/{id}/dimensions`) wins over the model.
-- **Reviews stored before 5.45**: they have no type until an admin runs **Administration →
-  Taxonomy → Dimensions → Classify review types** (the reprocess job, `mode: dimensions`, all
+- **Reviews stored before the type existed** have no type until an admin runs **Administration → Taxonomy → Dimensions → Classify review types** (the reprocess job, `mode: dimensions`, all
   time, manual values kept). It shows how many reviews are not typed yet, costs one
   enrichment-model call per stored review (typed ones are re-checked too, up to 50,000 per run)
   and never starts by itself.
@@ -121,7 +125,7 @@ filters, next to `source` (`/metrics/github` is GitHub Issues only and ignores `
 
 `source` is pushed down to DynamoDB (`=` for one source, `IN` for several, see [docs/categories.md](categories.md)). The others are post-query filters: like `sentiment`, they force the item-scan path.
 
-`channel` is read through its own index, `gsi5-by-channel` (since 5.24.00): the item scan
+`channel` is read through its own index, `gsi5-by-channel`: the item scan
 reads only the channel's rows, slim, so a channel answers exactly however big the day it was
 imported on (up to 100,000 reviews in the window; past that, or past the 20 s walk budget, the
 answer is marked partial). The feedback list fetches its page's full reviews by key. Release
@@ -135,7 +139,7 @@ the day walk.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/settings/dimensions` | `{dimensions, updated_at}`. Any signed-in user |
-| PUT | `/settings/dimensions` | Admin. Body `{dimensions}` → `{success: true, dimensions}`; 400 when invalid |
+| PUT | `/settings/dimensions` | Admin (in a workspace, its admins). Body `{dimensions}` → `{success: true, dimensions}`; 400 when invalid |
 | PUT | `/feedback/{id}/dimensions` | Body `{dimensions?: {key: value\|null}, tags?: [str]}`. Sets origin `manual`; `null` removes the key. 400 unknown key or value, 404 not visible, 409 concurrent change |
 | GET | `/metrics/dimensions?key=<dim>` | Also takes `days`, `date_basis`, `source`, `channel`, `dims`, `tag`. Returns `{key, period_days, is_partial, values: {<value>: {count, positive, negative, neutral, mixed}}, unassigned}` |
 | GET | `/feedback/entities` | Adds `channels: {ch: n}`, `tags: {tag: n}` (top 50) and `dimensions: {key: {value: n}}` **inside `entities`**, next to `sources` |
@@ -149,6 +153,8 @@ The aggregator also keeps a daily per-channel counter, `METRIC#daily_channel#<ch
 - **CSV upload** (`POST /scrapers/manual/csv-upload`, admin-only):
   - `column_map: {<header>: <target>}`, where a target is `text`, `id`, `rating`, `date`,
     `author`, `title`, `url`, `channel`, `tags`, `metadata`, `ignore` or `dimension:<key>`.
+    The import wizard sends `mapping: {<header>: <kind> | dimension:<key>}` instead
+    ([import-wizard.md](import-wizard.md)).
   - A `tags` column is split on commas or semicolons.
   - Headers that are neither mapped nor auto-detected go to `metadata`. Nothing is dropped
     silently.
@@ -165,6 +171,6 @@ The aggregator also keeps a daily per-channel counter, `METRIC#daily_channel#<ch
     `channel`, `tag` and `dims` (an object, `{"product": "app"}`).
   - `get_metrics` takes `metric: "dimensions"` with a `key`, and applies `source` and the
     same filters to every metric (`github` takes the filters but not `source`).
-- **MCP** ([mcp.md](mcp.md)): `list_dimensions` reads the definitions. `search_feedback` and
-  `get_metrics` take `source`, `channel`, `tag` and `dims` (on every metrics view), and
-  `get_metrics` has `view: "dimensions"` with a `key`.
+- **MCP** ([mcp.md](mcp.md)): `feedback_list_dimensions` reads the definitions. `feedback_search` and
+  `feedback_get_metrics` take `source`, `channel`, `tag` and `dims` (on every metrics view), and
+  `feedback_get_metrics` has `view: "dimensions"` with a `key`.

@@ -5,10 +5,12 @@
  */
 import { z } from 'zod';
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
-import { GATED_DOC_TYPES, mayWriteInteractively } from '../../runtime/ai-writing.js';
+import { withoutFlag } from '../../plan/plan-personas.js';
+import { FREE_TEXT_DOC_TYPE, GATED_DOC_TYPES, mayWriteInteractively } from '../../runtime/ai-writing.js';
 import { interactiveRefusal } from '../ai-writing-guard.js';
 import type { ToolDeps } from '../deps.js';
 import { loadChatContext, type ChatContextDocument } from '../server/chat-context.js';
+import { checkedDocumentText, checkedNewDocumentText } from '../server/quote-check.js';
 import { idProperty, idSchema } from '../spec.js';
 import { personaUpdatesSchema, productContextUpdatesSchema } from './allowlists.js';
 import { SOURCES_PROPERTY, defineClientTool, idListProperty, idListSchema, presentParts, q, stringProperty } from './define.js';
@@ -18,16 +20,18 @@ const PROJECT_ID = idProperty('Project id (defaults to the project on screen).')
 const MAX_CONTENT_CHARS = 200_000;
 const MAX_LINKED_IDS = 20;
 
-/** A stored document's PR/FAQ / PRD type, from `document_type` or a legacy row's sort key. */
+/** A stored document's type, from `document_type` or a legacy row's sort key (a `DOC#` row is a custom document). */
 function writtenType(document: ChatContextDocument): string | undefined {
   if (document.document_type) return document.document_type;
   if (document.sk.startsWith('PRFAQ#')) return 'prfaq';
-  return document.sk.startsWith('PRD#') ? 'prd' : undefined;
+  if (document.sk.startsWith('PRD#')) return 'prd';
+  return document.sk.startsWith('DOC#') ? FREE_TEXT_DOC_TYPE : undefined;
 }
 
 /**
  * update_document on a PR/FAQ / PRD the AI may not rewrite with this person (Human-driven,
- * not unlocked) is refused before its card. Reads the target only when a type is locked.
+ * not unlocked), or (8.00.00) on a custom document while either type is locked, is refused
+ * before its card. Reads the target only when a type is locked.
  */
 async function updateRefusal(
   deps: ToolDeps, args: { project_id: string; document_id: string }, ctx: AssistantRunContext,
@@ -65,10 +69,14 @@ const updateDocument = (deps: ToolDeps) => defineClientTool({
     change_summary: z.string().trim().min(1).max(500),
   }).strict(),
   precheck: (args, ctx) => updateRefusal(deps, args, ctx),
+  // (8.00.00, Q5) The card shows the text as the save stores it, its quotations checked on the server.
+  prepare: async (args, ctx) => ({
+    ...args, content: await checkedDocumentText(deps.invoke, args.project_id, args.document_id, args.content, ctx.claims),
+  }),
   summarize: (args) => `Update document ${q(args.title ?? args.document_id)} in project ${args.project_id}: ${args.change_summary}`,
 });
 
-const createDocument = defineClientTool({
+const createDocument = (deps: ToolDeps) => defineClientTool({
   name: 'create_document',
   pack: 'project',
   description: 'Create a new custom markdown document in the project (e.g. a summary of this conversation).',
@@ -84,6 +92,11 @@ const createDocument = defineClientTool({
     title: z.string().trim().min(1).max(200),
     content: z.string().min(1).max(MAX_CONTENT_CHARS),
   }).strict(),
+  // (REVIEW-3 documents-01) The card shows the text as the create stores it, its quotations checked on the server, as
+  // update_document's does.
+  prepare: async (args, ctx) => ({
+    ...args, content: await checkedNewDocumentText(deps.invoke, args.project_id, args.content, ctx.claims),
+  }),
   summarize: (args) => `Create document ${q(args.title)} in project ${args.project_id} (${args.content.length} characters).`,
 });
 
@@ -165,8 +178,9 @@ const updateProductContext = defineClientTool({
   name: 'update_product_context',
   pack: 'project',
   description: 'Fill in or change the project\u2019s product context. Allowed keys in `updates` (all strings): '
-    + 'product_name, one_liner, target_users, problem_solved, key_features, differentiators, known_limitations, '
-    + 'non_goals, success_metrics, free_form_notes; and current_state (idea|mvp|beta|ga|mature).',
+    + 'product_name, one_liner, product_summary (what the product does), target_users, problem_solved, key_features, '
+    + 'differentiators, known_limitations, non_goals, success_metrics, free_form_notes; and current_state '
+    + '(idea|mvp|beta|ga|mature).',
   properties: {
     project_id: PROJECT_ID,
     updates: { type: 'object', description: 'Fields to set (see the allowed keys).' },
@@ -214,6 +228,11 @@ const generateDocument = defineClientTool({
     title: stringProperty('Document title.', 200),
     feature_idea: stringProperty('The feature idea to write up, naming its subject (whose customers, which product).', 4000),
     persona_ids: idListProperty('Personas to write for.', MAX_LINKED_IDS),
+    all_personas: {
+      type: 'boolean',
+      description: 'Set by propose_plan, never by you: every persona of a project the plan creates, after its '
+        + 'personas job. persona_ids, when given, are the selection instead.',
+    },
     document_ids: idListProperty('Documents to use as context.', MAX_LINKED_IDS),
     sources: SOURCES_PROPERTY,
   },
@@ -225,10 +244,13 @@ const generateDocument = defineClientTool({
     title: z.string().trim().min(1).max(200),
     feature_idea: z.string().trim().min(1).max(4000),
     persona_ids: idListSchema(MAX_LINKED_IDS).optional(),
+    all_personas: z.boolean().optional(),
     document_ids: idListSchema(MAX_LINKED_IDS).optional(),
     sources: sourceListSchema.optional(),
   }).strict(),
   summarize: (args) => `Generate a ${args.doc_type === 'prd' ? 'PRD' : 'PR/FAQ'} ${q(args.title)} in project ${args.project_id}.`,
+  // `all_personas` is propose_plan's alone (plan/plan-personas.ts): a direct call's is dropped before its card.
+  direct: withoutFlag,
 });
 
 const generatePersonas = defineClientTool({
@@ -282,7 +304,7 @@ const mergeDocuments = defineClientTool({
 export function createProjectClientTools(deps: ToolDeps): ClientToolDefinition[] {
   return [
     updateDocument(deps),
-    createDocument,
+    createDocument(deps),
     deleteDocument,
     updatePersona,
     addPersonaNote,

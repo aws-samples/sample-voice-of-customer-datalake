@@ -29,6 +29,29 @@ interface InviteSectionProps {
   readonly onInvite: (sub: string, role: ProjectMemberRole, onDone: () => void) => void
 }
 
+interface SearchStatusProps {
+  readonly searching: boolean
+  readonly noResults: boolean
+  /** More people match than the list shows (the route's `more`): a longer search narrows it. */
+  readonly more: boolean
+  readonly selected: ProjectMemberCandidate | null
+}
+
+/** The search's live status line: searching, no match, more matches than listed, and who is selected. */
+function SearchStatus({ searching, noResults, more, selected }: SearchStatusProps) {
+  const { t } = useTranslation('projects')
+  return (
+    <div aria-live="polite" className="text-xs text-muted">
+      {searching ? (
+        <span className="inline-flex items-center gap-1"><Loader2 size={12} className="animate-spin" aria-hidden="true" />{t('sharing.searching')}</span>
+      ) : null}
+      {noResults ? t('sharing.noResults') : null}
+      {more ? <span className="block">{t('sharing.moreResults')}</span> : null}
+      {selected === null ? null : t('sharing.selected', { name: personLabel(selected) })}
+    </div>
+  )
+}
+
 export default function InviteSection({
   projectId, disabled, onInvite,
 }: InviteSectionProps) {
@@ -54,8 +77,8 @@ export default function InviteSection({
     setSelected(null)
   }
 
-  const results = hasQuery ? (candidates.data ?? []) : []
-  const showNoResults = hasQuery && !candidates.isFetching && candidates.isSuccess && results.length === 0
+  const results = hasQuery ? (candidates.data?.users ?? []) : []
+  const settled = hasQuery && !candidates.isFetching
 
   return (
     <section aria-labelledby={`${searchId}-heading`} className="space-y-2">
@@ -78,13 +101,12 @@ export default function InviteSection({
       <p id={hintId} className="text-xs text-muted">
         {t('sharing.searchMinLength', { min: CANDIDATE_QUERY_MIN_LENGTH })}
       </p>
-      <div aria-live="polite" className="text-xs text-muted">
-        {hasQuery && candidates.isFetching ? (
-          <span className="inline-flex items-center gap-1"><Loader2 size={12} className="animate-spin" aria-hidden="true" />{t('sharing.searching')}</span>
-        ) : null}
-        {showNoResults ? t('sharing.noResults') : null}
-        {selected === null ? null : t('sharing.selected', { name: personLabel(selected) })}
-      </div>
+      <SearchStatus
+        searching={hasQuery && candidates.isFetching}
+        noResults={settled && candidates.isSuccess && results.length === 0}
+        more={settled && candidates.data?.more === true}
+        selected={selected}
+      />
       {results.length > 0 ? (
         <ul className="max-h-40 overflow-y-auto border border-border rounded-lg divide-y divide-border">
           {results.map((candidate) => {

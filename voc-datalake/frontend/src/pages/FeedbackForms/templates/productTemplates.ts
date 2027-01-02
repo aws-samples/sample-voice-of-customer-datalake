@@ -4,7 +4,7 @@
  */
 import { Bug, FileText, Lightbulb, Rocket, Star, Target } from 'lucide-react'
 import type { TemplateFlow } from './templateKit'
-import { multi, openText, otherwise, rating, single, jumpWhen, followUp } from './templateKit'
+import { followUp, jumpWhen, multi, openText, otherwise, rating, single } from './templateKit'
 
 const pmf: TemplateFlow = {
   id: 'pmf', group: 'product', icon: Target, runs: ['in_app', 'link'], welcome: false,
@@ -32,7 +32,7 @@ const featureRequest: TemplateFlow = {
     openText('q_problem', { logic: otherwise('q_follow_up_ok') }),
     openText('q_praise', { logic: otherwise('q_follow_up_ok') }),
     openText('q_question'),
-    ...followUp('end_thanks'),
+    ...followUp(),
   ],
   endings: ['end_thanks', 'end_contact'],
 }
@@ -58,7 +58,7 @@ const bugReport: TemplateFlow = {
     openText('q_expected', { required: false }),
     single('q_frequency', ['every_time', 'sometimes', 'once'], { display: 'chips' }),
     single('q_impact', ['blocked', 'workaround', 'minor'], { display: 'list' }),
-    ...followUp('end_thanks', ['email']),
+    ...followUp(['email']),
   ],
   endings: ['end_thanks', 'end_contact'],
 }

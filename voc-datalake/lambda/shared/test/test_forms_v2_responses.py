@@ -167,7 +167,7 @@ class TestEveryAnswerIsChecked:
                 fr.validate_response(definition, {'answers': {'q_t': bad}})
 
     def test_a_long_text_stored_with_another_input_type_takes_any_text(self):
-        """A form saved before this check may hold one: the widget draws it as a text box, so any text is its answer."""
+        """A form saved before 7.58.00 may hold one: the widget draws it as a text box, so any text is its answer."""
         definition = {'language': 'en', 'questions': [{'id': 'q_t', 'type': 'open_text', 'headline': {'en': 'T'},
                                                         'required': True, 'long': True, 'input_type': 'email'}],
                       'endings': [{'id': 'end_a', 'title': {'en': 'A'}}]}

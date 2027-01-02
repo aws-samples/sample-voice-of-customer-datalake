@@ -37,7 +37,49 @@ EXCLUDED_PARTS = frozenset({'layers', 'node_modules', '__pycache__', '_template'
 
 # Exported names no other production module imports, each with its reason. Keyed by module path
 # without ``.py``. Real entry points belong here; an over-export is fixed by dropping it from ``__all__``.
-ALLOWED_UNUSED_EXPORTS: dict[str, frozenset[str]] = {}
+ALLOWED_UNUSED_EXPORTS: dict[str, frozenset[str]] = {
+    # Multi-workspace phase 2's repository layer (docs/multi-workspace.md, Request flow step 4), landed before the
+    # data path moves onto it; each slice that imports a name removes it here (the ingestion slice took the
+    # scope from a message, the watermark, run and object keys and the table view; the processor's slice the
+    # feedback item's keys and index partitions, through shared/feedback_partitions.py; the ingestors and the
+    # processor read a message's scope through message_scope, which wraps scope_from_message). project_claim: phase
+    # 3's claim reader (7.26.00), for the public links (3e) and the MCP pins (3h);
+    # release_project_claim: the claim's delete, for the workspace delete (3g).
+    'lambda/shared/ws_repo': frozenset({
+        'OutOfScopeError', 'PARTITION_ATTRIBUTES', 'metric_pk', 'metric_type', 'project_claim',
+        'release_project_claim', 'scope_from_key', 'scope_from_message', 'scope_of',
+    }),
+    # The error a store not marked per workspace raises through `require_deployment` (docs/multi-workspace.md, the
+    # project plan): what a caller would catch, raised by name nowhere else; each slice that threads a store keeps it
+    # until the last refusal goes. project_partitions and its ProjectPartition (7.27.00, the project plan 3b): the
+    # partitions keyed by a project's id alone, for the workspace export and the hard delete's projects entry (3g) and the
+    # per-project delete (3h), which remove them here.
+    # COMMENT_PARTITION_PREFIX and comment_partition_ids: how a comment partition's key reads back, which since 7.93.00
+    # (3g-d2: the erasure's Scan fallback removed) only the operator's backfill reads, outside the scanned folders
+    # (scripts/projects/backfill_review_registries.py, its Scan of the series).
+    'lambda/shared/project_keys': frozenset({'COMMENT_PARTITION_PREFIX', 'NotPerWorkspaceError', 'ProjectPartition',
+                                             'comment_partition_ids', 'project_partitions'}),
+    # The switch row (7.100.00, 3h-S0, docs/multi-workspace.md, the project plan's 3h): the row's names are the
+    # operator's scripts' (scripts/projects/switch_projects.py, backfill_review_registries.py, outside the scanned
+    # folders). Its Lambda reader, projects_switched, was removed in 8.00.00 (G277: no Lambda reads the row).
+    'lambda/shared/project_scope': frozenset({'MARKER_AT', 'SWITCH_KEY', 'switch_row', 'switch_row_complete',
+                                              'switch_row_current'}),
+    # Phase 3's registry of a workspace's project ids (7.26.00, docs/multi-workspace.md, the project plan 3a), landed
+    # before its readers, the workspace export, delete and erasure (3g), which remove it here.
+    'lambda/shared/project_tables': frozenset({'iter_registered_project_ids'}),
+    # The release rule the backfill's marker is read by (7.48.00, 3g-d): the operator's backfill
+    # (scripts/projects/backfill_review_registries.py, outside the scanned folders) judges its writers by the same one.
+    # (release_of: since 7.100.00 the switch check's and its row's reader too.)
+    'lambda/shared/review_registries': frozenset({'FIRST_RELEASE'}),
+    # M3's delta mirroring a cleared credential (7.542.00, the "mirror" decision): the deletes only the operator's
+    # migration calls (scripts/workspaces/migrate_copy.py, outside the scanned folders), kept beside their saves.
+    'lambda/shared/plugin_configs': frozenset({'delete_configs'}),
+    'lambda/shared/workspace_credentials': frozenset({'delete_credentials', 'delete_design_tools'}),
+    # The whole-source erasure's upload ledger (8.00.00, G92, docs/source-policies.md): the row's key, writer and the
+    # source readers the operator's attribution sweep shares with the orphan_uploads phase
+    # (scripts/retention/attribute_json_uploads.py, outside the scanned folders).
+    'lambda/jobs/retention/orphan_uploads': frozenset({'LEDGER_PK', 'ledger_row', 'named_source', 'recorded_source'}),
+}
 
 
 def is_production(relative: Path) -> bool:

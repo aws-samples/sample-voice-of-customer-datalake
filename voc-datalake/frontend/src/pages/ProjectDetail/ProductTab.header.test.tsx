@@ -46,8 +46,8 @@ describe('ProductTab header', () => {
   })
 
   it('sends that request with this project as the page context', () => {
-    expect(pageContextFromLocation({ pathname: '/projects/proj-1', search: '?tab=product' }))
-      .toStrictEqual({ kind: 'project', path: '/projects/proj-1', tab: 'product', projectId: 'proj-1' })
+    expect(pageContextFromLocation({ pathname: '/projects/proj-1/product', search: '' }))
+      .toStrictEqual({ kind: 'project', path: '/projects/proj-1/product', tab: 'product', projectId: 'proj-1' })
   })
 
   it('is not offered to a viewer, whose interview could only end in a refused write', async () => {
@@ -88,8 +88,9 @@ describe('ProductTab sections', () => {
       expect(screen.getByRole('region', { name: title })).toBeInTheDocument()
     }
     const labels = [
-      /product name/i, /one-liner/i, /current state/i, /target users/i, /problem solved/i, /key features/i,
-      /differentiators/i, /success metrics/i, /known limitations/i, /non-goals/i, /notes \(anything else\)/i,
+      /what the product does/i, /product name/i, /one-liner/i, /current state/i, /target users/i, /problem solved/i,
+      /key features/i, /differentiators/i, /success metrics/i, /known limitations/i, /non-goals/i,
+      /notes \(anything else\)/i,
     ]
     expect(labels.map((label) => screen.getAllByLabelText(label).length)).toStrictEqual(labels.map(() => 1))
     expect(labels).toHaveLength(PRODUCT_CONTEXT_FIELD_COUNT)

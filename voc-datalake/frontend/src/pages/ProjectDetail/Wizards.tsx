@@ -16,6 +16,8 @@ import { z } from 'zod'
 import { lenientList } from '../../api/lenientFields'
 import { projectsApi } from '../../api/projectsApi'
 import { serverReason } from '../../lib/errors'
+import { DocStartError } from './docStarts'
+import type { DocType } from '../../api/types'
 import { PersonaGenerateConfirm, PersonaModeChoice } from './PersonaModeChoice'
 import FeedbackMatchPreview from './FeedbackMatchPreview'
 import DataSourceWizard from '../../components/DataSourceWizard/DataSourceWizard'
@@ -23,6 +25,7 @@ import ContextSummary from '../../components/DataSourceWizard/ContextSummary'
 import { documentTypeLabel } from '../../components/DocumentTypeBadge/documentTypes'
 import { IconGlyph } from '../../components/SourceIcon/SourceIcon'
 import { isWebSearchAvailable } from '../../runtimeConfig'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 import type { PersonaToolConfig, ResearchToolConfig, MergeToolConfig } from './types'
 import type { ProjectDocument } from '../../api/types'
 import type { ProjectPersona } from '../../api/projectTypes'
@@ -77,16 +80,47 @@ interface PersonaWizardProps {
  * Why the job could not be started: the server's own reason (a 4xx such as "No
  * feedback data found for the given filters", which the user fixes by widening
  * the filters) or a generic retry line. Without it a refused start only stopped
- * the spinner, and the user saw nothing happen.
+ * the spinner, and the user saw nothing happen. A PRD / PR-FAQ start names each
+ * type refused and the ones that started (DocStartError, 7.223.00).
  */
-function WizardStartError({ error }: { readonly error: unknown }) {
+export function WizardStartError({ error }: { readonly error: unknown }) {
   const { t } = useTranslation('projectDetail')
   if (error === null || error === undefined) return null
+  if (error instanceof DocStartError) return <DocStartErrorNote error={error} />
   return (
     <p role="alert" className="text-sm text-danger inline-flex items-center gap-1.5">
       <AlertTriangle size={14} aria-hidden="true" />
       {serverReason(error) ?? t('wizards.startFailed')}
     </p>
+  )
+}
+
+/** The catalogue's name of a PRD or a PR/FAQ, as the wizard's type cards show it. */
+const DOC_TYPE_LABEL_KEY: Readonly<Record<DocType, string>> = { prd: 'wizards.prdLabel', prfaq: 'wizards.prfaqLabel' }
+
+/** Each refused PRD / PR-FAQ start with its reason; then each type that started, which runs. */
+function DocStartErrorNote({ error }: { readonly error: DocStartError }) {
+  const { t } = useTranslation('projectDetail')
+  return (
+    <div role="alert" className="space-y-1 text-sm">
+      {error.failures.map(({ docType, error: failure }) => {
+        const reason = serverReason(failure)
+        const label = t(DOC_TYPE_LABEL_KEY[docType])
+        return (
+          <p key={docType} className="text-danger inline-flex items-center gap-1.5">
+            <AlertTriangle size={14} aria-hidden="true" />
+            {reason === null
+              ? t('wizards.docNotStartedRetry', { docType: label })
+              : t('wizards.docNotStarted', { docType: label, reason })}
+          </p>
+        )
+      })}
+      {error.started.map((docType) => (
+        <p key={docType} className="text-muted">
+          {t('wizards.docStartedRunning', { docType: t(DOC_TYPE_LABEL_KEY[docType]) })}
+        </p>
+      ))}
+    </div>
   )
 }
 
@@ -269,18 +303,20 @@ export function ResearchWizard({
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-medium">Research Question</h3>
-              <button
-                type="button"
-                onClick={onSuggest}
-                disabled={suggesting}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-accent-text bg-accent-subtle hover:bg-accent/20 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                title={t('wizards.researchSuggestTitle', { defaultValue: 'Let AI suggest research questions from this project’s feedback' })}
-              >
-                {suggesting ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}
-                {suggesting
-                  ? t('wizards.researchSuggesting', { defaultValue: 'Suggesting…' })
-                  : t('wizards.researchSuggest', { defaultValue: 'AI suggest' })}
-              </button>
+              <Tooltip kind="description"
+                content={t('wizards.researchSuggestTitle', { defaultValue: 'Let AI suggest research questions from this project’s feedback' })}>
+                <button
+                  type="button"
+                  onClick={onSuggest}
+                  disabled={suggesting}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-accent-text bg-accent-subtle hover:bg-accent/20 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {suggesting ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}
+                  {suggesting
+                    ? t('wizards.researchSuggesting', { defaultValue: 'Suggesting…' })
+                    : t('wizards.researchSuggest', { defaultValue: 'AI suggest' })}
+                </button>
+              </Tooltip>
             </div>
             <textarea value={researchConfig.question} onChange={(e) => onResearchConfigChange({
               ...researchConfig,
@@ -328,6 +364,8 @@ interface MergeWizardProps {
   readonly contextConfig: ContextConfig
   readonly mergeConfig: MergeToolConfig
   readonly generating: string | null
+  /** The start request's failure, shown on the final step (7.223.00). */
+  readonly startError?: unknown
   readonly onContextChange: (c: ContextConfig) => void
   readonly onMergeConfigChange: (c: MergeToolConfig) => void
   readonly onClose: () => void
@@ -335,7 +373,8 @@ interface MergeWizardProps {
 }
 
 export function MergeWizard({
-  personas, documents, contextConfig, mergeConfig, generating, onContextChange, onMergeConfigChange, onClose, onSubmit,
+  personas, documents, contextConfig, mergeConfig, generating, startError,
+  onContextChange, onMergeConfigChange, onClose, onSubmit,
 }: MergeWizardProps) {
   const { t } = useTranslation('projectDetail')
   const totalDocs = contextConfig.selectedDocumentIds.length + contextConfig.selectedResearchIds.length
@@ -349,6 +388,7 @@ export function MergeWizard({
       onContextChange={onContextChange}
       hideDataSources={['feedback']}
       combineDocuments
+      selectedOnly
       renderFinalStep={() => (
         <div className="space-y-6">
           <div>
@@ -378,13 +418,14 @@ export function MergeWizard({
               instructions: e.target.value,
             })} placeholder={t('wizards.remixInstructionsPlaceholder')} rows={4} className="input" />
           </div>
-          <ContextSummary config={contextConfig} personas={personas} documents={documents} />
+          <ContextSummary config={contextConfig} personas={personas} documents={documents} selectedOnly />
           {totalDocs < 2 && (
             <div className="bg-warn-subtle border border-warn/30 rounded-lg p-3 text-sm text-warn flex items-center gap-2">
               <AlertTriangle size={14} aria-hidden="true" className="flex-shrink-0" />
               {t('wizards.selectAtLeast2')}
             </div>
           )}
+          <WizardStartError error={startError} />
         </div>
       )}
       finalStepValid={mergeConfig.title.trim() !== '' && mergeConfig.instructions.trim() !== '' && totalDocs >= 2}

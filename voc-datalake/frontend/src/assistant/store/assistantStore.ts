@@ -9,7 +9,10 @@
  * notifications and the active thread id in localStorage, and open/closed in
  * sessionStorage (per tab: opening the panel in one tab never opens it in
  * another; `tabScopedStorage`). Thread contents never touch either storage:
- * they live in memory here and in DynamoDB through the sessions API.
+ * they live in memory here and in DynamoDB through the sessions API. Inside a
+ * workspace both halves are that workspace's own record
+ * (`workspace/workspaceStorage.ts`), so the conversation in view in one
+ * workspace never opens in another.
  *
  * Both stores reset when the user signs out (auth store `isAuthenticated`
  * flips to false), so the next person on the machine never sees the previous
@@ -24,6 +27,7 @@ import { newId } from '../agui/client'
 import { isValidSessionId } from '../sessions/schema'
 import { createThreadState, threadReducer } from '../thread/reducer'
 import { tabScopedStorage } from './tabScopedStorage'
+import { workspaceStorageName } from '../../workspace/workspaceStorage'
 import type { ThreadAction } from '../thread/reducer'
 import type { ThreadState } from '../thread/types'
 
@@ -74,7 +78,9 @@ type PersistedUi = Pick<AssistantUiState, 'open' | 'mode' | 'useWebSearch' | 'no
 const UI_DEFAULTS: PersistedUi = {
   open: false,
   mode: 'bubble',
-  useWebSearch: false,
+  // On by default (7.41.00): the assistant may search the web when the deployment has web search; the composer's
+  // globe turns it off, and that choice is kept.
+  useWebSearch: true,
   notify: false,
   activeThreadId: null,
   sessionsCollapsed: false,
@@ -91,6 +97,13 @@ function isPanelMode(value: unknown): value is PanelMode {
 /** A stored id the sessions route could never serve is dropped on load, not kept for every later page load. */
 function rememberedSessionId(value: unknown): string | null {
   return typeof value === 'string' && isValidSessionId(value) ? value : null
+}
+
+/** A stored record from before version 1: its own web-search value kept, the default (on) only when it has none. */
+function withWebSearchDefault(persisted: unknown): unknown {
+  if (typeof persisted !== 'object' || persisted === null) return persisted
+  const record: Record<string, unknown> = { ...persisted }
+  return typeof record.useWebSearch === 'boolean' ? record : { ...record, useWebSearch: UI_DEFAULTS.useWebSearch }
 }
 
 export const useAssistantUiStore = create<AssistantUiState>()(
@@ -110,9 +123,14 @@ export const useAssistantUiStore = create<AssistantUiState>()(
       reset: () => set({ ...UI_DEFAULTS, ...MEMORY_DEFAULTS }),
     }),
     {
-      name: 'voc-assistant-ui',
+      // Per workspace inside one (workspace/workspaceStorage.ts); unchanged outside.
+      name: workspaceStorageName('voc-assistant-ui'),
       // `open` is per tab (sessionStorage); the preferences stay shared (localStorage).
       storage: createJSONStorage(() => tabScopedStorage(['open'])),
+      // 1 (7.41.00): web search on by default. A record from before keeps the value it stored (8.00.00: a person who
+      // switched web search off finds it off); only a record without one takes the new default, on.
+      version: 1,
+      migrate: (persisted, version) => (version < 1 ? withWebSearchDefault(persisted) : persisted),
       partialize: (s): PersistedUi => ({
         open: s.open, mode: s.mode, useWebSearch: s.useWebSearch, notify: s.notify, activeThreadId: s.activeThreadId,
         sessionsCollapsed: s.sessionsCollapsed,
@@ -125,7 +143,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
           ...current,
           open: record.open === true,
           mode: isPanelMode(record.mode) ? record.mode : current.mode,
-          useWebSearch: record.useWebSearch === true,
+          useWebSearch: typeof record.useWebSearch === 'boolean' ? record.useWebSearch : current.useWebSearch,
           notify: record.notify === true,
           activeThreadId: rememberedSessionId(record.activeThreadId),
           sessionsCollapsed: record.sessionsCollapsed === true,

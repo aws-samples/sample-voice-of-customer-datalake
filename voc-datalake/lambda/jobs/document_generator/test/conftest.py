@@ -24,12 +24,48 @@ def fixed_context_window():
 
 
 @pytest.fixture(autouse=True)
+def project_reads_by_prefix(request):
+    """The shared table mock answers a ``begins_with`` query as DynamoDB does: of the rows a test set as the query's
+    answer, those under its prefix (the job reads one query per prefix, handler ``_project_rows``), so a row with an
+    ``sk`` comes back for its own prefix only. A row with no ``sk`` is kept for every query (the prototype tests' rows
+    carry none, and the handler reads them by ``sk``); a test that sets its own ``side_effect`` replaces this."""
+    if 'mock_dynamodb' not in request.fixturenames:
+        yield
+        return
+    from shared.test.prefix_reads import sk_prefix
+
+    table = request.getfixturevalue('mock_dynamodb')['table']
+
+    def answer(**kwargs):
+        given = table.query.return_value
+        condition = kwargs.get('KeyConditionExpression')
+        prefix = sk_prefix(condition) if condition is not None else ''
+        if not prefix or not isinstance(given, dict):
+            return given
+        items = [row for row in given.get('Items', []) if 'sk' not in row or str(row['sk']).startswith(prefix)]
+        return {**given, 'Items': items}
+
+    table.query.side_effect = answer
+    yield
+
+
+@pytest.fixture(autouse=True)
 def no_company_knowledge():
     """No test reads company context or memories from a real table: the shared
     grounding answers empty unless a test patches it (test_company_knowledge.py)."""
     from shared.grounding import Grounding
     with patch('jobs.document_generator.handler.shared_grounding', return_value=Grounding()) as grounding:
         yield grounding
+
+
+@pytest.fixture
+def one_review():
+    """One review in the job's feedback window: a document that keeps the feedback on and reads nothing else is
+    refused when none is found (7.617.00), so a test of the generation itself has one."""
+    from jobs.test.project_tables_fixtures import negative_webscraper_reviews
+    with patch('jobs.document_generator.handler.query_feedback_by_date',
+               return_value=negative_webscraper_reviews(1)) as fetch:
+        yield fetch
 
 
 @pytest.fixture

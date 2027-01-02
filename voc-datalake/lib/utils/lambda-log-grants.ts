@@ -20,9 +20,9 @@
  *
  * Applied by the log-retention aspect to every function the app synthesizes, CDK's own included (provider
  * framework onEvent, AwsCustomResource and BucketDeployment singletons, the S3 bucket-notifications handler,
- * CustomResourceProvider handlers such as S3 auto-delete). The managed policy is removed from the role at the
- * same time. Not reachable: the cross-region export reader/writer providers, which CDK adds after aspects run
- * (see log-retention.ts); they keep the managed policy, and cdk-nag does not inspect their raw role.
+ * CustomResourceProvider handlers such as S3 auto-delete, and since 8.00.00 the cross-region export reader/writer
+ * providers, which CDK adds after the aspects ran and log-retention.ts reaches from a validation). The managed policy
+ * is removed from the role at the same time.
  */
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -39,6 +39,19 @@ const LOG_WRITE_ACTIONS: readonly string[] = ['logs:CreateLogStream', 'logs:PutL
 /** `arn:…:logs:<region>:<account>:log-group:<name>` (`name` may end in `:*` or hold a `*` pattern). */
 export function logGroupArn(stack: cdk.Stack, name: string): string {
   return stack.formatArn({ service: 'logs', resource: 'log-group', resourceName: name, arnFormat: cdk.ArnFormat.COLON_RESOURCE_NAME });
+}
+
+/**
+ * The Logs Insights reads a role needs to search `queried` (log-group ARNs, patterns allowed): DescribeLogGroups (a
+ * list call authorized against `log-group:*`), StartQuery on those groups only, GetQueryResults and StopQuery (no
+ * resource type). Returns the `log-group:*` ARN, for the caller's cdk-nag acknowledgement.
+ */
+export function grantLogsInsightsQueries(stack: cdk.Stack, role: iam.Role, queried: string[]): string {
+  const allGroups = logGroupArn(stack, '*');
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:DescribeLogGroups'], resources: [allGroups] }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:StartQuery'], resources: queried }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:GetQueryResults', 'logs:StopQuery'], resources: ['*'] }));
+  return allGroups;
 }
 
 const ManagedPolicyListSchema = z.array(z.unknown()).optional();

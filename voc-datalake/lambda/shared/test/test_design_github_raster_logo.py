@@ -131,7 +131,7 @@ class TestTheRasterEvent:
     @staticmethod
     def _event(**overrides) -> dict:
         logo = design_logo_render.RasterLogo('logo.png', RAW_URL)
-        return {**design_logo_render.render_event(REF_ID, logo, '2026-11-13T00:00:00+00:00'), **overrides}
+        return {**design_logo_render.render_event(REF_ID, logo, '2026-11-13T00:00:00+00:00', workspace=None), **overrides}
 
     @pytest.mark.parametrize('event', [
         pytest.param({'source_url': 'http://raw.githubusercontent.com/acme/ui/HEAD/logo.png'}, id='http'),

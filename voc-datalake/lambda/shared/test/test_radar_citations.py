@@ -87,10 +87,11 @@ class TestStoredReleases:
     def test_a_merge_dedupes_the_union_and_drops_feeds(self):
         with mock_aws():
             table = radar_pk_sk_table('radar')
-            store_candidate(table, _candidate(['http://acme.com/dark'], ['Dark']), _unit(0), date(2026, 3, 1), 't1')
+            store_candidate(table, _candidate(['http://acme.com/dark'], ['Dark']), _unit(0), date(2026, 3, 1), 't1',
+                            workspace=None)
             store_candidate(table, _candidate(['https://acme.com/dark#x', 'https://acme.com/rss/feed.xml'],
-                                              ['Dark mode', 'Feed']), _unit(0), date(2026, 3, 1), 't2')
-            rows = list_releases(table, 'acme', date(2026, 1, 1), 10)
+                                              ['Dark mode', 'Feed']), _unit(0), date(2026, 3, 1), 't2', workspace=None)
+            rows = list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)
         assert [(r['urls'], r['titles'], r['mentions']) for r in rows] == [(['https://acme.com/dark'], ['Dark'], 2)]
 
     def test_rows_stored_before_the_cleaning_render_clean(self):

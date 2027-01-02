@@ -20,11 +20,13 @@ from shared import engagement_config
 from shared.api import is_admin
 from shared.engagement_common import normalize_email
 from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundError
-from shared.project_access import LEVEL_VIEW, claim_text, claims_from_event
+from shared.project_access import LEVEL_VIEW, WorkspaceMembership, claim_text, claims_from_event
 from shared.project_gate import PROJECT_NOT_FOUND, caller_from_event, read_gate_meta, require_project_level
-from shared.project_writes import is_project_tombstone
+from shared.project_keys import PROJECT_GATE_STORE, NotPerWorkspaceError
+from shared.project_writes import project_live
 from shared.row_ids import OPAQUE_ID_RE
 from shared.tables import get_projects_table
+from shared.ws_repo import WorkspaceScope
 
 POOL_APP: Final = 'app'
 POOL_BOARD: Final = 'board'
@@ -83,15 +85,6 @@ def board_viewer(event: Mapping[str, Any]) -> BoardViewer:
     )
 
 
-def require_board_admin(event: Mapping[str, Any]) -> BoardViewer:
-    """The board caller, or 403 unless they are a board admin (an app-pool admin). A shared admin
-    gate: ``lambda/api/test/test_route_admin_gates.py`` lists it with ``require_admin``."""
-    viewer = board_viewer(event)
-    if not viewer.is_admin:
-        raise AuthorizationError(ADMIN_REQUIRED)
-    return viewer
-
-
 def verified_email(event: Mapping[str, Any]) -> str:
     """An app caller's email when Cognito verified it, else '' (the ask's Reply-To)."""
     claims = claims_from_event(event)
@@ -104,26 +97,54 @@ def verified_email(event: Mapping[str, Any]) -> str:
     return email
 
 
+def require_project_access(event: Mapping[str, Any], project_id: object, level: str, *,
+                           workspace: WorkspaceScope | None, membership: WorkspaceMembership | None = None) -> str:
+    """The project id when the app caller has ``level`` on it (404 without view, 403 without the level).
 
-
-def require_project_access(event: Mapping[str, Any], project_id: object, level: str) -> str:
-    """The project id when the app caller has ``level`` on it (404 without view, 403 without the level)."""
+    The scope's project: the deployment's for ``workspace`` None, else the workspace's own (8.00.00), decided by the
+    access gate from the request's resolved ``membership`` (shared/participants_access.py ``ParticipantsScope``), so a
+    project of another workspace reads as missing. A workspace without its membership, or a membership of another
+    workspace, is refused (``NotPerWorkspaceError``, a 500), never decided without it."""
+    if workspace is not None and (membership is None or membership.scope != workspace):
+        raise NotPerWorkspaceError(f'{PROJECT_GATE_STORE} needs the request\'s membership in a workspace')
     if not isinstance(project_id, str) or not OPAQUE_ID_RE.match(project_id):
         raise NotFoundError(PROJECT_NOT_FOUND)
-    table = get_projects_table()
-    if table is None:
-        raise ConfigurationError('PROJECTS_TABLE not configured')
-    # Read even for an admin (the gate skips the read for them): a missing project is never linked.
-    meta = read_gate_meta(table, project_id)
-    if meta is None or is_project_tombstone(meta):
-        raise NotFoundError(PROJECT_NOT_FOUND)
-    require_project_level(lambda: meta, caller_from_event(event), level)
+    table = _projects_table()
+    # The gate reads META for every caller, an admin included (since 7.198.00): a missing or deleted project is never
+    # linked.
+    require_project_level(lambda: read_gate_meta(table, project_id, workspace=workspace), caller_from_event(event),
+                          level, workspace=workspace, membership=membership)
     return project_id
 
 
-def can_view_project(event: Mapping[str, Any], project_id: str) -> bool:
+def _projects_table() -> Any:
+    table = get_projects_table()
+    if table is None:
+        raise ConfigurationError('PROJECTS_TABLE not configured')
+    return table
+
+
+def project_stands(project_id: str, *, workspace: WorkspaceScope | None) -> bool:
+    """Whether the scope's project still stands, read again before a link POST's intake (7.564.00, so a delete begun
+    since the gate creates no person): its ``META`` strongly consistent, a tombstone or no row False, a failed read a
+    ServiceError (shared/project_writes.py ``project_live``'s read, the workspace's ``WS#{ws}#PROJECT#{id}`` in a
+    workspace since 8.00.00). The links themselves check it in their own transactions (``link_projects_table``)."""
+    return project_live(_projects_table(), project_id, workspace=workspace, what='the project')
+
+
+def link_projects_table() -> Any:
+    """voc-projects for a participant link's transaction (shared/participants_lists.py ``link_while_project_stands``,
+    8.00.00), which checks the project's ``META`` there beside the link (the engagement role's ConditionCheckItem,
+    lib/stacks/api-participants-lambda.ts)."""
+    return _projects_table()
+
+
+def can_view_project(event: Mapping[str, Any], project_id: str, *, workspace: WorkspaceScope | None,
+                     membership: WorkspaceMembership | None = None) -> bool:
+    """Whether the app caller may view the scope's project (``require_project_access``'s decision; a workspace
+    without its membership is refused, never answered False)."""
     try:
-        require_project_access(event, project_id, LEVEL_VIEW)
+        require_project_access(event, project_id, LEVEL_VIEW, workspace=workspace, membership=membership)
     except (NotFoundError, AuthorizationError):
         return False
     return True

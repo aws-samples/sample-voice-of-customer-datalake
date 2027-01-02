@@ -1,8 +1,8 @@
 /**
  * VocCoreStack's identity layer: the Cognito user pool (custom-message trigger,
  * web client, hosted-UI domain, groups), the greenfield admin bootstrap, the
- * opt-in global model pin, and the identity pool with its authenticated role (unused by the app since
- * 5.64.00; kept until a release removes it).
+ * opt-in global model pin, and (transitional, 8.00.00) the identity pool, with no role and unused since 5.64.00,
+ * kept one more release only for the export the deployed 7.x VocApiStack imports.
  * Created on the stack itself (not a child construct), so logical ids are unchanged.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -15,7 +15,7 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import * as cr from 'aws-cdk-lib/custom-resources';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
+import { ALLOWED_MODEL_IDS, MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
 import { acknowledgeNag, acknowledgeNagOnResource } from '../utils/nag-ack';
 import {
   cdkCustomResourceSuppressions,
@@ -26,17 +26,20 @@ import type { CoreBuildContext } from './core-cdn';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { isDevDeployment } from '../utils/context';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
-import { grantWrites } from '../utils/table-write-grants';
-import { booleanContextFlag } from '../utils/context-flag';
-import { selfContainedTriggerCode } from '../utils/self-contained-trigger';
-import { SIGNING_LAYER_DIR, dependencyLayer } from '../utils/dependency-layers';
-import type * as kms from 'aws-cdk-lib/aws-kms';
-import type { Construct } from 'constructs';
+import { isFreshWorkshop } from '../utils/fresh-workshop';
+import { APP_PASSWORD_POLICY } from '../utils/app-password-policy';
+import { appPoolSignIn, requireMfaEnabled } from '../utils/require-mfa';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
+import { TEMPORARY_PASSWORD_DAYS, createUserMessagesTrigger, type InvitationSigning } from './core-auth-messages';
+
+/** The Cognito group of platform admins (docs/multi-workspace.md). */
+const PLATFORM_ADMIN_GROUP = 'platform-admins';
 
 export interface CoreAuth {
   userPool: cognito.UserPool;
   userPoolClient: cognito.UserPoolClient;
-  identityPool: cognito.CfnIdentityPool;
+  /** Absent in a fresh Workshop Studio deployment, which no 7.x VocApiStack imports from (fresh-workshop.ts). */
+  identityPool?: cognito.CfnIdentityPool;
   /** The hosted-UI domain prefix (a DNS label). */
   domainPrefix: string;
   /** The bootstrap custom resource's generated initial admin password attribute. */
@@ -50,38 +53,21 @@ export const USER_POOL_STANDARD_ATTRIBUTES: cognito.StandardAttributes = {
 };
 
 /**
- * The files the app pool's message trigger ships, relative to `lambda/` (stdlib + boto3, plus `cryptography`
- * from its signing-deps layer for the logo link):
- * lambda/auth/test/test_user_messages_bundle.py imports it with only these on sys.path.
+ * (8.00.00, G64; TENETS.md D5) What a signed-in person may write of their own account through a client (Cognito's
+ * UpdateUserAttributes with their access token): their name and their email. Cognito refuses a client whose write
+ * attributes leave out a required attribute ("Invalid write attributes specified while updating a client": `email` is
+ * required in both pools), so the address cannot be made read-only here. Both pools keep the ORIGINAL address active
+ * until a new one is verified (`keepOriginal`), no screen writes an attribute (the users API sets them as an admin),
+ * and an erasure by email finds the rows keyed by a person's `sub` through their address
+ * (lambda/jobs/retention/directory.py) or a remembered identity: an address its owner changed through Cognito's own API
+ * is the named residual (docs/source-policies.md).
  */
-export const USER_MESSAGES_FILES = ['auth/user_messages.py', 'auth/logo_signing.py'] as const;
-
-/**
- * The message trigger's memory (lib/sizing/policy.ts): at 128 MB a cold start took 2.5 s, too close to Cognito's
- * 5 s budget. Measured before the signing-deps layer; the layer's cryptography is imported only when a logo is signed.
- */
-const USER_MESSAGES_MEMORY_MB = 256;
-
-/** How long an invitation's temporary password works; the pool's policy and the email both state it. */
-export const TEMPORARY_PASSWORD_DAYS = 7;
-
-/** The brand row's partition key in the aggregates table (api/settings_handler.py SETTINGS_PK). */
-export const BRAND_SETTINGS_PK = 'SETTINGS#brand';
-
-/** The design system's partition key (shared/company_context.py DESIGN_SYSTEM_PK): the invitation's accent colour. */
-export const DESIGN_SYSTEM_SETTINGS_PK = 'SETTINGS#design_system';
-
-/** The context key marking a workshop deployment: `-c workshop=true` (npm run generate:workshop-artifacts). */
-const WORKSHOP_CONTEXT = 'workshop';
-
-/**
- * Whether this deployment is for an AWS workshop: then an invitation without a configured brand names the
- * workshop and its organizer instead of a generic administrator (lambda/auth/user_messages.py). Default false.
- */
-function workshopDeployment(scope: Construct): boolean {
-  return booleanContextFlag(scope.node.tryGetContext(WORKSHOP_CONTEXT), WORKSHOP_CONTEXT, false,
-    'Use -c workshop=true or -c workshop=false.');
+export function selfWritableAttributes(): cognito.ClientAttributes {
+  return new cognito.ClientAttributes().withStandardAttributes({ fullname: true, email: true });
 }
+
+/** An address change takes effect only once the new address is verified (both pools). */
+export const KEEP_ORIGINAL_EMAIL: cognito.KeepOriginalAttrs = { email: true };
 
 /** A trigger's or handler's own log group: `LOG_RETENTION` (30 days), deleted with the stack. */
 export function lambdaLogGroup(stack: cdk.Stack, id: string): logs.LogGroup {
@@ -91,16 +77,8 @@ export function lambdaLogGroup(stack: cdk.Stack, id: string): logs.LogGroup {
   });
 }
 
-/** The CDN signing key pair the invitation's logo link is signed with (core-cdn.ts, shared with avatars). */
-export interface CdnSigning {
-  secretArn: string;
-  keyPairId: string;
-}
-
-export function createCoreAuth(
-  ctx: CoreBuildContext, aggregatesTable: dynamodb.Table, kmsKey: kms.IKey, frontendDomainName: string,
-  cdnSigning: CdnSigning,
-): CoreAuth {
+export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.Table, frontendDomainName: string,
+  signing: InvitationSigning): CoreAuth {
   const { stack } = ctx;
 
   // ============================================
@@ -114,52 +92,12 @@ export function createCoreAuth(
   const callbackUrls = origins.flatMap((origin) => [origin, `${origin}/callback`]);
   const logoutUrls = origins;
 
-  // Custom message trigger (lambda/auth/user_messages.py): the invitation names the brand, the inviter and,
-  // on a workshop deployment, the AWS workshop; it also writes the password-reset and resent-code emails.
-  const customMessageLambda = new lambda.Function(stack, 'CustomMessageLambda', {
-    runtime: lambda.Runtime.PYTHON_3_15,
-    architecture: lambda.Architecture.ARM_64,
-    handler: 'auth/user_messages.handler',
-    code: selfContainedTriggerCode(USER_MESSAGES_FILES),
-    memorySize: USER_MESSAGES_MEMORY_MB,
-    timeout: cdk.Duration.seconds(10),
-    description: 'App sign-in emails: the invitation (brand, inviter, workshop), password reset, resent code',
-    environment: {
-      AGGREGATES_TABLE: aggregatesTable.tableName,
-      SIGN_IN_URL: signInUrl,
-      WORKSHOP: String(workshopDeployment(stack)),
-      TEMP_PASSWORD_DAYS: String(TEMPORARY_PASSWORD_DAYS),
-      // The logo link (auth/logo_signing.py): signed with the CDN key pair, for COMPANY_LOGO_PATH_PATTERN.
-      CDN_SIGNING_SECRET_ARN: cdnSigning.secretArn,
-      CDN_SIGNING_KEY_PAIR_ID: cdnSigning.keyPairId,
-    },
-    // cryptography, for the RSA-SHA1 signature CloudFront requires (lambda/layers/signing-deps).
-    layers: [dependencyLayer(stack, 'UserMessagesSigningDepsLayer', SIGNING_LAYER_DIR,
-      'CloudFront URL-signing crypto for the invitation email logo link (ARM64/Graviton)')],
-    logGroup: lambdaLogGroup(stack, 'CustomMessageLambdaLogs'),
+  // Custom message trigger (lambda/auth/user_messages.py, core-auth-messages.ts): the invitation names the brand,
+  // the inviter, the workspace and, on a workshop deployment, the AWS workshop; it also writes the password-reset and
+  // resent-code emails.
+  const customMessageLambda = createUserMessagesTrigger(stack, {
+    aggregatesTable, signInUrl, signing, logGroup: lambdaLogGroup(stack, 'CustomMessageLambdaLogs'),
   });
-  // Exactly two settings rows (SETTINGS#brand, SETTINGS#design_system), read only, and the table's key.
-  customMessageLambda.addToRolePolicy(new iam.PolicyStatement({
-    actions: ['dynamodb:GetItem'],
-    resources: [aggregatesTable.tableArn],
-    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BRAND_SETTINGS_PK, DESIGN_SYSTEM_SETTINGS_PK] } },
-  }));
-  // The stack key, only as DynamoDB (the settings rows) and Secrets Manager (the CDN signing secret) use it
-  // on this function's behalf (not a key-wide decrypt).
-  customMessageLambda.addToRolePolicy(new iam.PolicyStatement({
-    actions: ['kms:Decrypt'],
-    resources: [kmsKey.keyArn],
-    conditions: { StringEquals: {
-      'kms:ViaService': [
-        `dynamodb.${stack.region}.${stack.urlSuffix}`, `secretsmanager.${stack.region}.${stack.urlSuffix}`,
-      ], 'kms:CallerAccount': stack.account,
-    } },
-  }));
-  // The CDN signing key, read to sign the logo link (its KMS decrypt is the ViaService statement above).
-  customMessageLambda.addToRolePolicy(new iam.PolicyStatement({
-    actions: ['secretsmanager:GetSecretValue'],
-    resources: [cdnSigning.secretArn],
-  }));
 
   // Cognito User Pool
   //
@@ -177,23 +115,19 @@ export function createCoreAuth(
     signInAliases: { email: true, username: true },
     ...(omitUsernameConfig ? {} : { signInCaseSensitive: false }),
     autoVerify: { email: true },
+    keepOriginal: KEEP_ORIGINAL_EMAIL,
     standardAttributes: USER_POOL_STANDARD_ATTRIBUTES,
-    passwordPolicy: {
-      minLength: 8,
-      requireLowercase: true,
-      requireUppercase: true,
-      requireDigits: true,
-      requireSymbols: true,
-      tempPasswordValidity: cdk.Duration.days(TEMPORARY_PASSWORD_DAYS),
-    },
+    // At least 15 characters, MFA or not (NIST SP 800-63B-4 for a single-factor password; lib/utils/app-password-policy.ts).
+    passwordPolicy: { ...APP_PASSWORD_POLICY, tempPasswordValidity: cdk.Duration.days(TEMPORARY_PASSWORD_DAYS) },
     accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
     // Opt-in passkeys (docs/deployment.md -> Passkeys): after sign-in the SPA offers to register one
     // (Amplify associateWebAuthnCredential), and Login can then sign in with it (USER_AUTH, WEB_AUTHN). A password
     // stays the other first factor. Passkeys need the Essentials plan (the default for new pools; set here
     // so an older Lite pool moves too), or Plus with `-c cognitoPlus=true` / performanceTier (lib/utils/cognito-plus.ts).
     // The relying party is the site the SPA is served from.
+    // With `-c requireMfa=true` (lib/utils/require-mfa.ts) the password alone, then an authenticator-app code.
     ...userPoolFeaturePlan(stack),
-    signInPolicy: { allowedFirstAuthFactors: { password: true, passkey: true } },
+    ...appPoolSignIn(stack),
     passkeyRelyingPartyId: frontendDomainName,
     passkeyUserVerification: cognito.PasskeyUserVerification.REQUIRED,
     removalPolicy: ctx.dataProtection.removalPolicy,
@@ -235,15 +169,21 @@ export function createCoreAuth(
   // Deleted with the stack (teardown), but KEPT if a change ever forces a replacement:
   // every user's `sub` keys project ownership, conversations, memory and plan approvals.
   retainOnReplace(userPool);
+  // COG2 (MFA required) passes with -c requireMfa=true, so its acknowledgement applies only while MFA is off.
   acknowledgeNagOnResource(userPool, [
-    ...cognitoSecuritySuppressions, ...(cognitoPlusEnabled(stack) ? [] : cognitoPlusOffSuppressions),
+    ...(requireMfaEnabled(stack) ? [] : cognitoSecuritySuppressions),
+    ...(cognitoPlusEnabled(stack) ? [] : cognitoPlusOffSuppressions),
   ]);
 
   // User Pool Client
   const userPoolClient = userPool.addClient('VocWebClient', {
     userPoolClientName: ctx.uniqueName('voc-web-client'),
-    // `user` = the choice-based USER_AUTH flow, which passkey sign-in uses.
-    authFlows: { userPassword: true, userSrp: true, user: true },
+    // `userSrp` = the SPA's password sign-in (Amplify's default USER_SRP_AUTH, and the scripts' SRP helper
+    // frontend/scripts/cognito-id-token.mjs); `user` = the choice-based USER_AUTH flow, which passkey sign-in uses.
+    // No USER_PASSWORD_AUTH (8.00.00): nothing signs in with it, and AWS recommends SRP, which "doesn't send any
+    // passwords over the network" (docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html).
+    // The pool's PASSWORD first factor still admits USER_AUTH's plain PASSWORD challenge: Cognito does not split it.
+    authFlows: { userSrp: true, user: true },
     oAuth: {
       flows: {
         authorizationCodeGrant: true,
@@ -260,6 +200,9 @@ export function createCoreAuth(
     },
     preventUserExistenceErrors: true,
     generateSecret: false,
+    // (8.00.00, G64) a person writes their name and their address, a new address in effect only once verified
+    // (`selfWritableAttributes`: Cognito refuses a client that cannot write the required email; `keepOriginal`)
+    writeAttributes: selfWritableAttributes(),
     accessTokenValidity: cdk.Duration.hours(1),
     idTokenValidity: cdk.Duration.hours(1),
     refreshTokenValidity: cdk.Duration.days(30),
@@ -286,7 +229,9 @@ export function createCoreAuth(
   });
 
   // The production e2e test users (since 5.63.00): every model call the app makes for a
-  // member resolves to Haiku 5.5 (lambda/shared/model_profile.py, lambda/stream/src/bedrock/model-profile.ts).
+  // member resolves to Haiku 5.5 (lambda/shared/model_profile.py, lambda/stream/src/bedrock/model-profile.ts),
+  // but the chat, which runs on the deployment's chat model (the owner, 2026-12-04). The description below is the
+  // deployed group's: it changes with the next change to this stack, not on its own.
   // Grants no access by itself; membership is admin-only (`aws cognito-idp admin-add-user-to-group`).
   new cognito.CfnUserPoolGroup(stack, 'E2eGroup', {
     userPoolId: userPool.userPoolId,
@@ -300,7 +245,7 @@ export function createCoreAuth(
   // Idempotent bootstrap (issue #196). The handler generates the initial
   // password AT RUNTIME, and only when it actually creates the admin:
   //  - first deployment: create admin -> set temporary password -> add to
-  //    admins group -> the real password surfaces in InitialAdminPassword
+  //    the admins and platform-admins groups -> the real password surfaces in InitialAdminPassword
   //    (printing it is BY DESIGN: it is how operators find their first
   //    login, and first use forces a change).
   //  - any redeployment / admin already exists: strict no-op — no user
@@ -335,6 +280,17 @@ export function createCoreAuth(
     }),
   });
 
+  // Platform admins (docs/multi-workspace.md): the people who create workspaces and see the platform console.
+  const platformAdminGroup = new cognito.CfnUserPoolGroup(stack, 'PlatformAdminGroup', {
+    userPoolId: userPool.userPoolId,
+    groupName: PLATFORM_ADMIN_GROUP,
+    description: 'Platform administrators: create workspaces and enter any of them (audited)',
+  });
+
+  // The bootstrapped admin is also the first platform admin, added by the bootstrap itself when it creates (or
+  // repairs) the user. A CloudFormation group attachment would fail every later VocCoreStack update of a deployment
+  // that deleted or renamed `admin`; the bootstrap answers Update with a no-op, so changing these properties never
+  // touches a live deployment's users.
   const adminBootstrap = new cdk.CustomResource(stack, 'AdminBootstrap', {
     serviceToken: adminBootstrapProvider.serviceToken,
     resourceType: 'Custom::AdminBootstrap',
@@ -342,10 +298,11 @@ export function createCoreAuth(
       UserPoolId: userPool.userPoolId,
       Username: 'admin',
       Email: 'admin@local.host',
-      GroupName: 'admins',
+      GroupNames: ['admins', PLATFORM_ADMIN_GROUP],
     },
   });
   adminBootstrap.node.addDependency(adminGroup);
+  adminBootstrap.node.addDependency(platformAdminGroup);
 
   acknowledgeNag(
     adminBootstrapProvider.node.findChild('framework-onEvent'),
@@ -353,14 +310,16 @@ export function createCoreAuth(
   );
 
   // ============================================
-  // GLOBAL MODEL PIN (opt-in, for accounts that cannot use the newest models)
+  // THE DEPLOYMENT'S DEFAULT MODEL (opt-in, for accounts that cannot use the newest models)
   // ============================================
-  // `-c defaultModelId=<allowlisted id>` seeds settings.model_id, the legacy
-  // global override that outranks SURFACE_DEFAULTS in both resolvers
-  // (shared/model_config.py and lambda/stream/src/bedrock/model-override.ts).
-  // One attribute therefore repoints every AI surface without touching the
-  // built-in defaults, so deployments that CAN use the newer models are
-  // unaffected.
+  // `-c defaultModelId=<allowlisted id>` seeds SETTINGS#model_default, the
+  // deployment's default, which every resolver reads below the admins' picks
+  // and above SURFACE_DEFAULTS (shared/model_config.py,
+  // lambda/stream/src/bedrock/model-override.ts, the product-doc extractor).
+  // One row therefore repoints every AI surface nobody picked for, without
+  // touching the built-in defaults, so deployments that CAN use the newer models
+  // are unaffected; it is not the picks' row, so the picks can move into each
+  // workspace (docs/multi-workspace.md).
   //
   // Motivating case: Workshop Studio events sit behind a Private Marketplace
   // that refuses the model agreements for Sonnet 5 / Opus 5, and they are
@@ -382,10 +341,11 @@ export function createCoreAuth(
     const modelPinLambda = createInlineCustomResourceHandler(ctx, 'ModelPinLambda', {
       baseName: 'voc-model-pin',
       sourceFile: 'model_pin.py',
-      description: 'Seeds the global Bedrock model pin (create once, never reset)',
+      description: "Seeds the deployment's default Bedrock model (create once, never reset)",
     });
-    // One conditional UpdateItem on the pin row (model_pin.py): no read, no put, no delete.
-    grantWrites(aggregatesTable, modelPinLambda, ['UpdateItem']);
+    // One conditional UpdateItem on the deployment's default-model row (model_pin.py), in that partition only: no
+    // read, no put, no delete.
+    grantKeyScopedWrites(aggregatesTable, modelPinLambda, ['UpdateItem'], [MODEL_DEFAULT_PARTITION]);
 
     const modelPinProvider = new cr.Provider(stack, 'ModelPinProvider', {
       onEventHandler: modelPinLambda,
@@ -413,48 +373,22 @@ export function createCoreAuth(
   }
 
   // ============================================
-  // COGNITO IDENTITY POOL (unused since 5.64.00: no app code exchanges tokens for AWS credentials)
+  // COGNITO IDENTITY POOL: TRANSITIONAL (8.00.00), kept only for its export (core-stack.ts)
   // ============================================
-  const identityPool = new cognito.CfnIdentityPool(stack, 'VocIdentityPool', {
+  // Unused since 5.64.00: nothing exchanges a User Pool session for AWS credentials (chat streams over
+  // `POST /chat/stream` behind the Cognito authorizer; private CDN paths use signed URLs the API mints). Since 8.00.00
+  // it has no role: its authenticated role and the role attachment are deleted, so the pool hands no credentials to
+  // anyone (issue #254), and config.json no longer names it. The pool itself stays one more release only because the
+  // deployed 7.x VocApiStack imports its id and VocCoreStack deploys first: CloudFormation refuses to delete an export
+  // still in use. It goes, with that export, in the release after 8.00.00. A fresh Workshop Studio deployment, which
+  // nothing imports from, builds none (lib/utils/fresh-workshop.ts).
+  const identityPool = isFreshWorkshop(stack) ? undefined : new cognito.CfnIdentityPool(stack, 'VocIdentityPool', {
     identityPoolName: ctx.uniqueName('voc-identity-pool'),
     allowUnauthenticatedIdentities: false,
     cognitoIdentityProviders: [{
       clientId: userPoolClient.userPoolClientId,
       providerName: userPool.userPoolProviderName,
     }],
-  });
-
-  // Create authenticated role for Identity Pool users
-  const authenticatedRole = new iam.Role(stack, 'CognitoAuthenticatedRole', {
-    assumedBy: new iam.FederatedPrincipal(
-      'cognito-identity.amazonaws.com',
-      {
-        StringEquals: {
-          'cognito-identity.amazonaws.com:aud': identityPool.ref,
-        },
-        'ForAnyValue:StringLike': {
-          'cognito-identity.amazonaws.com:amr': 'authenticated',
-        },
-      },
-      'sts:AssumeRoleWithWebIdentity'
-    ),
-    description: 'Role for authenticated Cognito Identity Pool users',
-  });
-
-  // NO PERMISSIONS BY DESIGN: since 5.61.00 the SPA configures Amplify with the
-  // user pool only, and since 5.64.00 it no longer reads identityPoolId (config.json
-  // still carries it for one release, for cached older pages), so nothing exchanges
-  // a User Pool session for Identity Pool credentials. Chat streams over
-  // `POST /chat/stream` behind the Cognito authorizer, and private CDN paths use
-  // signed URLs the API mints. The pool and role stay until the release that
-  // deletes them (CHANGELOG 5.64.00, Deprecated). See issue #254.
-
-  // Attach role to Identity Pool
-  new cognito.CfnIdentityPoolRoleAttachment(stack, 'IdentityPoolRoleAttachment', {
-    identityPoolId: identityPool.ref,
-    roles: {
-      authenticated: authenticatedRole.roleArn,
-    },
   });
 
   return {
@@ -466,15 +400,19 @@ export function createCoreAuth(
 /**
  * The on-event handler behind a custom-resource Provider: a real, unit-tested
  * file under lambda/custom_resources (see its test/), inlined so a small
- * handler needs no asset bundling. Its log group is `<id>Logs`.
+ * handler needs no asset bundling. Its log group is `<id>Logs`, or, with `namedLogGroup`, `/aws/lambda/<function>`:
+ * the System logs' `/aws/lambda/[<prefix>-]voc-*` pattern already covers that name, so the logs API's policy needs no
+ * statement of its own for it (CORE_LAMBDA_LOG_GROUPS, api-logs-diagnostics.ts). Also the review registries marker's
+ * seed's (review-registries-marker.ts).
  */
 function createInlineCustomResourceHandler(
-  ctx: CoreBuildContext,
+  ctx: Pick<CoreBuildContext, 'stack' | 'uniqueName'>,
   id: string,
-  handler: { baseName: string; sourceFile: string; description: string },
+  handler: { baseName: string; sourceFile: string; description: string; namedLogGroup?: boolean },
 ): lambda.Function {
+  const functionName = ctx.uniqueName(handler.baseName);
   return new lambda.Function(ctx.stack, id, {
-    functionName: ctx.uniqueName(handler.baseName),
+    functionName,
     runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: 'index.handler',
@@ -483,6 +421,48 @@ function createInlineCustomResourceHandler(
     ),
     timeout: cdk.Duration.minutes(1),
     description: handler.description,
-    logGroup: lambdaLogGroup(ctx.stack, `${id}Logs`),
+    logGroup: handler.namedLogGroup === true
+      ? new logs.LogGroup(ctx.stack, `${id}Logs`, {
+        logGroupName: `/aws/lambda/${functionName}`,
+        retention: LOG_RETENTION,
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
+      })
+      : lambdaLogGroup(ctx.stack, `${id}Logs`),
+  });
+}
+
+/**
+ * A deploy-time seed: an inline handler with a named log group (createInlineCustomResourceHandler), `grant` given its
+ * function for exactly its grants, its own provider (`<id>Provider`, logs `<id>ProviderLogs`) and the custom resource
+ * `<id>` of `resourceType` with `properties`. The review registries marker's seed (7.93.00,
+ * review-registries-marker.ts) and the default PII policy's (7.122.00, source-policy-default-seed.ts).
+ */
+export function createInlineSeed(
+  ctx: Pick<CoreBuildContext, 'stack' | 'uniqueName'>,
+  id: string,
+  seed: {
+    baseName: string; sourceFile: string; description: string; resourceType: string;
+    properties: Record<string, unknown>; grant: (handler: lambda.Function) => void;
+  },
+): cdk.CustomResource {
+  const { stack } = ctx;
+  const handler = createInlineCustomResourceHandler(ctx, `${id}Lambda`, {
+    baseName: seed.baseName,
+    sourceFile: seed.sourceFile,
+    description: seed.description,
+    // Named, so the System logs reach it through their existing `/aws/lambda/voc-*` grant (the logs API's policy is
+    // near its quota: a CloudFormation-named group would add a statement there).
+    namedLogGroup: true,
+  });
+  seed.grant(handler);
+  const provider = new cr.Provider(stack, `${id}Provider`, {
+    onEventHandler: handler,
+    logGroup: lambdaLogGroup(stack, `${id}ProviderLogs`),
+  });
+  acknowledgeNag(provider.node.findChild('framework-onEvent'), cdkCustomResourceSuppressions);
+  return new cdk.CustomResource(stack, id, {
+    serviceToken: provider.serviceToken,
+    resourceType: seed.resourceType,
+    properties: seed.properties,
   });
 }

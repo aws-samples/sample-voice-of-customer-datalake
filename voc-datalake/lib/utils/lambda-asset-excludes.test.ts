@@ -180,6 +180,10 @@ describe('root staging behavior (aws-cdk-lib IgnoreStrategy.git)', () => {
     'node_modules/.bin/tsc',
     '.venv/.gitignore',
     '.ruff_cache/.gitignore',
+    // Hypothesis's local state (gitignored): every pytest run rewrites .hypothesis/constants and makes and removes
+    // .hypothesis/tmp, so hashing it churned every ingestor's hash and a synth beside pytest could hit ENOENT.
+    '.hypothesis/constants/0a1b',
+    '.hypothesis/tmp/x',
     'frontend/.env.local',
     '.env.local',
   ])('prunes repo metadata and tool dirs with their dot-children: %s', (path) => {
@@ -203,6 +207,12 @@ describe('root staging behavior (aws-cdk-lib IgnoreStrategy.git)', () => {
   it('keeps the top-level tool dirs themselves excluded', () => {
     expect(ignores('lib/stacks/core-stack.ts')).toBe(true);
     expect(ignores('scripts/build-layers.sh')).toBe(true);
+  });
+
+  it('keeps the engineering runtime and its images out of the ingestor hashes', () => {
+    expect(ignores('lambda/engineering/runtime/handler.py')).toBe(true);
+    expect(ignores('templates/orchestration/images/rust/Dockerfile')).toBe(true);
+    expect(ignores('templates/orchestration/images/common/harness.py')).toBe(true);
   });
 
   it("sibling plugins never churn this plugin's hash; its own tree counts", () => {
@@ -256,12 +266,20 @@ describe('lambda staging behavior (aws-cdk-lib IgnoreStrategy.git)', () => {
     expect(ignores('api/test/conftest.py')).toBe(true);
   });
 
-  it('keeps the memory/agents/briefing worker trees out of every other bundle', () => {
+  it('keeps the memory/agents/briefing/engineering worker trees out of every other bundle', () => {
     const otherBundles = ignoresWith([...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES]);
-    expect(['memory/extractor/handler.py', 'agents/conductor/handler.py', 'briefing/handler.py'].map(otherBundles))
-      .toStrictEqual([true, true, true]);
+    expect(['memory/extractor/handler.py', 'agents/conductor/handler.py', 'briefing/handler.py',
+      'engineering/connectors/handler.py', 'engineering/runtime/handler.py'].map(otherBundles))
+      .toStrictEqual([true, true, true, true, true]);
     expect(otherBundles('shared/api.py')).toBe(false);
     expect(otherBundles('api/memory_handler.py')).toBe(false);
+  });
+
+  it('stages lambda/engineering/, its tests left out, only in the agents API bundle that re-includes it', () => {
+    // api-stack.ts createApiLambdaCode(…, { engineering: true }), with -c engineeringAgents=true.
+    const withEngineering = ignoresWith([...PY_LAMBDA_ASSET_EXCLUDES, ...WORKER_TREE_ASSET_EXCLUDES, '!/engineering/']);
+    expect(['engineering/views.py', 'engineering/workspace/layout.py', 'engineering/board/test/test_api.py',
+      'memory/extractor/handler.py'].map(withEngineering)).toStrictEqual([false, false, true, true]);
   });
 
   it("spreads WORKER_TREE_ASSET_EXCLUDES at every pythonLambdaAsset('lambda') site outside worker-lambda.ts", () => {

@@ -11,13 +11,14 @@ import { projectsApi } from '../../api/projectsApi'
 import { projectJobsKey, projectKey } from '../../api/projectQueryKeys'
 import { usePrototypeLinkRefresh } from '../../components/usePrototypeLinkRefresh'
 import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
+import { DocStartError, startDocuments } from './docStarts'
 import { generatedDocTitle, type SeriesDocument } from './generatedDocTitle'
 import { hasRecentlyCompletedJob } from './jobCompletion'
 import type {
   PersonaToolConfig, ResearchToolConfig, DocToolConfig, MergeToolConfig,
 } from './types'
 import type {
-  ProjectDocument,
+  DocType, ProjectDocument,
 } from '../../api/types'
 import type {
   ProjectJob,
@@ -36,14 +37,13 @@ import { documentBoardIds, featureRequestEvidenceFields } from '../../components
 export const productContextKey = (id: string | undefined) => ['product-context', id] as const
 
 /**
- * Query key for a project's uploaded product docs.
+ * Query key for a project's product sources (`GET …/product-docs`).
  *
- * Exported for the same reason as the two keys above: more than one place will
- * need it. The Product tab still lists the docs itself, because it uploads,
- * deletes and polls them and owns that local state; if it ever moves onto React
- * Query this is the key it should share.
+ * Shared by this page (the prototype card's visual picker) and the Product tab's
+ * Sources card (useProductSources.ts), which uploads, deletes and polls them: a
+ * screenshot added there shows in the picker without a reload.
  */
-const productDocsKey = (id: string | undefined) => ['product-docs', id] as const
+export const productDocsKey = (id: string | undefined) => ['product-docs', id] as const
 
 /**
  * How long to keep polling the jobs list after an action reports that it started
@@ -184,10 +184,9 @@ export function useProjectData({
    *
    * `retry: false` and nothing else: a failure reaches the card as `undefined`,
    * which offers no visuals — the build then reads none, which is what it did
-   * before this feature. No `staleTime`, unlike the context: uploads happen in the
-   * Product tab, which does NOT hand its list back to this cache, so the default
-   * refetch on mount and focus is the only thing that lets a screenshot uploaded a
-   * minute ago appear in the picker.
+   * before this feature. No `staleTime`, unlike the context: the Product tab's
+   * Sources card reads and polls this same entry, and the default refetch on mount
+   * and focus covers a change made elsewhere.
    */
   const { data: productDocsData } = useQuery({
     queryKey: productDocsKey(id),
@@ -273,6 +272,9 @@ export function useProjectMutations({
   const projectId = id ?? ''
   const { i18n } = useTranslation()
 
+  /** Wakes the jobs query: its poll is off while nothing is known to be running. */
+  const wakeJobs = () => void queryClient.invalidateQueries({ queryKey: projectJobsKey(id) })
+
   /**
    * What every job-starting mutation does once the request is accepted: wake the
    * jobs query (its poll is off while nothing is known to be running) and tell the
@@ -280,7 +282,7 @@ export function useProjectMutations({
    */
   const jobRequestCallbacks = {
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: projectJobsKey(id) })
+      wakeJobs()
       onSuccess()
     },
     onError,
@@ -304,7 +306,9 @@ export function useProjectMutations({
   const docMut = useMutation({
     // One or both of PRD / PR/FAQ may be selected. Each fires as its own async
     // job (they run in parallel server-side), so the user can request both at once.
-    mutationFn: async () => {
+    // Each is settled on its own (docStarts.ts): a refused one is reported, a started one
+    // runs, and a retry passes the types already started so they are not asked for again.
+    mutationFn: async (alreadyStarted: readonly DocType[] = []) => {
       const types = docConfig.docTypes.length > 0 ? docConfig.docTypes : ['prfaq' as const]
       const base = {
         title: docConfig.title,
@@ -326,11 +330,19 @@ export function useProjectMutations({
         response_language: i18n.language,
         ...documentBoardIds(contextConfig),
       }
-      return Promise.all(types.map((docType) => projectsApi.generateDocument(projectId, {
-        doc_type: docType, ...base, title: generatedDocTitle(base.title, docType, types.length, documents),
-      })))
+      // The title counts every type selected or already started, so a retry of one keeps the title it had beside
+      // the other ("X — PRD"), even if the person unticked the one that is running.
+      const typeCount = new Set([...types, ...alreadyStarted]).size
+      return startDocuments(types, alreadyStarted, (docType) => projectsApi.generateDocument(projectId, {
+        doc_type: docType, ...base, title: generatedDocTitle(base.title, docType, typeCount, documents),
+      }))
     },
     ...jobRequestCallbacks,
+    onError: (error: unknown) => {
+      // A refusal of one type beside a started one: that job is running, so the jobs list wakes for it.
+      if (error instanceof DocStartError && error.started.length > 0) wakeJobs()
+      onError()
+    },
   })
 
   const resMut = useMutation({
@@ -371,36 +383,47 @@ export function useProjectMutations({
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: projectJobsKey(id) }),
   })
 
+  /** Clears every start's refusal: one belongs to the attempt it answered, not to the next opening. */
+  const resetStarts = () => {
+    personaMut.reset()
+    resMut.reset()
+    docMut.reset()
+    mergeMut.reset()
+  }
+
   return {
     personaMut,
     docMut,
     resMut,
     mergeMut,
     dismissJobMut,
+    resetStarts,
   }
-}
-
-/** A custom document to create (the create mutation's variables). */
-export interface DocumentDraft {
-  title: string
-  content: string
 }
 
 /** A save of an existing document (the update mutation's variables). */
 export interface DocumentUpdate {
   docId: string
   title?: string
-  content: string
+  /** Absent: a rename (the server keeps the stored content; research / custom documents only). */
+  content?: string
   /** The revision the editor loaded (documentEdit.documentRevision); absent = no stale check. */
   expectedRevision?: number
+  /**
+   * The job id of the "Revise from comments" pass whose accepted changes the content holds: sent as
+   * `revise_job_id`, the server checks that pass and records the version as a revise (D4), or answers 400.
+   */
+  reviseJobId?: string
 }
 
 interface UseDocumentMutationsProps {
   id: string | undefined
+  /** Deleting the selected document clears the selection; a card's Delete of another one keeps it. */
   selectedDoc: ProjectDocument | null
   setSelectedDoc: (d: ProjectDocument | null) => void
 }
 
+/** Delete. A blank document is created by useBlankDocument; edits are the canvas's: {@link useUpdateDocument}. */
 export function useDocumentMutations({
   id,
   selectedDoc,
@@ -409,54 +432,44 @@ export function useDocumentMutations({
   const queryClient = useQueryClient()
   const projectId = id ?? ''
 
-  const createDocMut = useMutation({
-    mutationFn: (data: DocumentDraft) =>
-      projectsApi.createDocument(projectId, {
-        ...data,
-        document_type: 'custom',
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: projectKey(id) })
-    },
-  })
-
   const deleteDocMut = useMutation({
     mutationFn: (docId: string) => projectsApi.deleteDocument(projectId, docId),
-    onSuccess: () => {
+    onSuccess: (_result, docId) => {
       void queryClient.invalidateQueries({ queryKey: projectKey(id) })
-      setSelectedDoc(null)
-    },
-  })
-
-  const updateDocMut = useMutation({
-    mutationFn: (data: DocumentUpdate) =>
-      projectsApi.updateDocument(projectId, data.docId, {
-        ...(data.title === undefined ? {} : { title: data.title }),
-        content: data.content,
-        ...(data.expectedRevision === undefined ? {} : { expected_revision: data.expectedRevision }),
-        // A fresh id per save, so the server can tell a replayed request from a second save.
-        edit_id: crypto.randomUUID(),
-      }),
-    onSuccess: (result, variables) => {
-      void queryClient.invalidateQueries({ queryKey: projectKey(id) })
-      if (selectedDoc?.document_id !== variables.docId) return
-      // Every edit is a new version, and a PRD / PR/FAQ version has a new id:
-      // show the version just saved (the edited one stays in Versions).
-      if (result.document !== null) {
-        setSelectedDoc(result.document)
-      } else {
-        setSelectedDoc({
-          ...selectedDoc,
-          ...(variables.title === undefined ? {} : { title: variables.title }),
-          content: variables.content,
-        })
-      }
+      if (docId === selectedDoc?.document_id) setSelectedDoc(null)
     },
   })
 
   return {
-    createDocMut,
     deleteDocMut,
-    updateDocMut,
   }
+}
+
+/**
+ * The save of an existing document: `PUT /projects/{id}/documents/{doc}`, ONE new
+ * version per call (D1: the server never overwrites; it records the time and the
+ * version, D4). Resolves with the version just saved (a PRD / PR/FAQ version has a
+ * new id), or null when the server answered without one.
+ */
+export function useUpdateDocument(id: string | undefined) {
+  const queryClient = useQueryClient()
+  const projectId = id ?? ''
+  return useMutation({
+    mutationFn: (data: DocumentUpdate) => {
+      const body = {
+        ...(data.title === undefined ? {} : { title: data.title }),
+        ...(data.content === undefined ? {} : { content: data.content }),
+        ...(data.expectedRevision === undefined ? {} : { expected_revision: data.expectedRevision }),
+        // A fresh id per save, so the server can tell a replayed request from a second save.
+        edit_id: crypto.randomUUID(),
+      }
+      // A plain edit names no pass (the server records it as an edit).
+      return data.reviseJobId === undefined
+        ? projectsApi.updateDocument(projectId, data.docId, body)
+        : projectsApi.updateDocument(projectId, data.docId, body, data.reviseJobId)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: projectKey(id) })
+    },
+  })
 }

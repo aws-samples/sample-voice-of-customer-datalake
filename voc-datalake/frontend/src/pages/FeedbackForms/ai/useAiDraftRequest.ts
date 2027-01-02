@@ -1,6 +1,7 @@
 /**
  * @fileoverview One AI draft request at a time (the picker's "Describe your form" and the builder's "Improve with
- * AI"): its busy state, Cancel (the request is aborted), and why it failed (aiRefusal.ts). After a rate limit, the
+ * AI"): its busy state, Stop (`cancel`: the request is aborted, so the draft job's poll stops and its answer is dropped;
+ * StopDraftButton asks first), and why it failed (aiRefusal.ts). After a rate limit, the
  * request waits until its time is up (`waitMinutes` counts down, visible beside Draft it).
  *
  * @module pages/FeedbackForms/ai/useAiDraftRequest
@@ -51,8 +52,10 @@ export function useAiDraftRequest(): AiDraftRequest {
       return own.signal.aborted ? null : answer
     } catch (error) {
       if (!isAbort(error, own.signal)) {
-        setNow(Date.now())
-        setRefusal(aiRefusalOf(error))
+        // (one instant for both: a limit's end dated a millisecond after `now` would show one minute more)
+        const at = Date.now()
+        setNow(at)
+        setRefusal(aiRefusalOf(error, at))
       }
       return null
     } finally {

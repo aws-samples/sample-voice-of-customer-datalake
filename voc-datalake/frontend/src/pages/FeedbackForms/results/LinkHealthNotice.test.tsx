@@ -1,5 +1,5 @@
 /**
- * The link checks: a warning per hidden field the links never fill (5 responses or more) or mostly leave
+ * The link checks (7.61.00): a warning per hidden field the links never fill (5 responses or more) or mostly leave
  * empty (80 % of 10 or more), with the parameter that fills it and where the responses without it came from; nothing
  * without a warning, or from a server that checks no links.
  */

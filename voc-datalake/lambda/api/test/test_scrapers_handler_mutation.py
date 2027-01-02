@@ -41,7 +41,7 @@ from http.client import HTTPMessage
 from io import BytesIO
 from types import ModuleType, SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
@@ -53,7 +53,11 @@ from shared import scraper_run_errors
 from shared.config_write_guard import etag
 from shared.exceptions import ServiceError, ValidationError
 from shared.test.clock import frozen_clock as freeze_clock
+from shared.test.clock import held_now
+from shared.test.deployment_tables import no_watermarks_table
 from shared.test.instrumentation_fixtures import assert_tracer_wrapped
+
+_no_watermarks_table = pytest.fixture(no_watermarks_table, autouse=True, name='_no_watermarks_table')
 
 NOW = datetime(2026, 3, 10, 12, 0, 0, tzinfo=UTC)
 USERS_CLAIMS = {'sub': 'user-1', 'email': 'user@example.com', 'cognito:groups': 'users'}
@@ -102,12 +106,24 @@ def save(api_gateway_event, lambda_context, store) -> Callable[..., tuple[int, d
     def _save(scraper: object, stored: list | None = None, claims: dict | None = None) -> tuple[int, dict]:
         if stored is not None:
             store.client.get_secret_value.return_value = _secret_answer(stored)
+        # A stored id is an update, anything else a create, as the web app sends them (`mode` required, 8.00.00).
+        known = _stored_ids(store.client.get_secret_value.return_value)
+        mode = 'update' if isinstance(scraper, dict) and scraper.get('id') in known else 'create'
         response, body = call_route(
             h.lambda_handler, api_gateway_event, lambda_context,
-            method='POST', path='/scrapers', body={'scraper': scraper}, claims=claims,
+            method='POST', path='/scrapers', body={'scraper': scraper, 'mode': mode}, claims=claims,
         )
         return response['statusCode'], body
     return _save
+
+
+def _stored_ids(answer: Any) -> set[object]:
+    """The scraper ids a `GetSecretValue` answer holds (none for an answer a test shaped otherwise)."""
+    try:
+        configs = json.loads(json.loads(answer['SecretString'])['webscraper_configs'])
+    except (KeyError, TypeError, ValueError):
+        return set()
+    return {config.get('id') for config in configs if isinstance(config, dict)} if isinstance(configs, list) else set()
 
 
 def _written_configs(put: MagicMock) -> list:
@@ -290,7 +306,9 @@ class TestListScrapers:
         error = aws_error('denied', 'GetSecretValue', 'AccessDeniedException')
         store.client.get_secret_value.side_effect = error
         assert self._list(api_gateway_event, lambda_context) == (200, {'scrapers': []})
-        logger.warning.assert_called_once_with(f'Could not read scraper configs: {error}')
+        # The error type only: an AWS error's text names the resource, the account and the role.
+        logger.warning.assert_called_once_with('Could not read scraper configs', extra={'error_type': 'ClientError'})
+        assert str(error) not in str(logger.warning.call_args)
 
     def test_a_secret_that_is_not_json_is_an_empty_list_and_one_warning(
         self, store, logger, api_gateway_event, lambda_context
@@ -298,7 +316,7 @@ class TestListScrapers:
         store.client.get_secret_value.return_value = {'SecretString': 'not json'}
         assert self._list(api_gateway_event, lambda_context) == (200, {'scrapers': []})
         assert logger.warning.call_count == 1
-        assert logger.warning.call_args.args[0].startswith('Could not read scraper configs: Expecting value')
+        assert logger.warning.call_args == call('Could not read scraper configs', extra={'error_type': 'JSONDecodeError'})
 
 
 # ============================================
@@ -503,7 +521,8 @@ class TestTheSaveRouteFailures:
         error = aws_error('throttled', 'PutSecretValue', 'ThrottlingException')
         store.put.side_effect = error
         assert save({'id': 'a'}) == (500, {'success': False, 'error': 'Failed to save scraper configuration'})
-        logger.exception.assert_called_once_with(f'Failed to save scraper: {error}')
+        logger.warning.assert_called_once_with('Failed to save scraper',
+                                                 extra={'error_type': type(error).__name__})
 
     @pytest.mark.parametrize(('body', 'message'), [
         pytest.param(None, 'No scraper config provided', id='no body'),
@@ -546,10 +565,12 @@ class TestDeleteScraper:
             'other': 'x', 'webscraper_configs': '[{"id": "a"}, {"id": "c"}]',
         })
 
-    def test_an_unknown_id_writes_the_list_back_unchanged(self, store, api_gateway_event, lambda_context):
+    def test_an_unknown_id_writes_nothing(self, store, api_gateway_event, lambda_context):
+        """Nothing to remove: the list is left as stored, unwritten (so a workspace without a list never gets an empty
+        one: test_operator_routes_workspace.py)."""
         store.client.get_secret_value.return_value = _secret_answer([{'id': 'a'}])
         assert self._delete(api_gateway_event, lambda_context, 'zzz') == (200, {'success': True})
-        assert _written_configs(store.put) == [{'id': 'a'}]
+        store.put.assert_not_called()
 
     def test_no_secrets_arn_is_a_500_before_any_read(self, store, api_gateway_event, lambda_context):
         with patch.object(h, 'SECRETS_ARN', ''):
@@ -560,11 +581,13 @@ class TestDeleteScraper:
 
     def test_a_failed_write_is_a_500_logged_once_with_the_cause(self, store, logger, api_gateway_event, lambda_context):
         error = aws_error('throttled', 'PutSecretValue', 'ThrottlingException')
+        store.client.get_secret_value.return_value = _secret_answer([{'id': 'b'}])
         store.put.side_effect = error
         assert self._delete(api_gateway_event, lambda_context) == (
             500, {'success': False, 'error': 'Failed to delete scraper configuration'},
         )
-        logger.exception.assert_called_once_with(f'Failed to delete scraper: {error}')
+        logger.warning.assert_called_once_with('Failed to delete scraper',
+                                                 extra={'error_type': type(error).__name__})
 
 
 # ============================================
@@ -604,7 +627,7 @@ class TestTheTemplateCatalogue:
 # ============================================
 
 EXECUTION_ID = 'run_s-1_20260310120000_a1b2c3d4'
-RUN_PAYLOAD = json.dumps({'scraper_id': 's-1', 'execution_id': EXECUTION_ID, 'manual_run': True})
+RUN_PAYLOAD = json.dumps({'scraper_id': 's-1', 'execution_id': EXECUTION_ID})
 
 
 @pytest.mark.usefixtures('fixed_id_suffix')
@@ -637,13 +660,12 @@ class TestRunScraper:
 
     @pytest.mark.usefixtures('table', 'invoke')
     def test_the_execution_id_is_a_utc_second_stamp_and_a_random_tail(self, api_gateway_event, lambda_context):
-        before = datetime.now(UTC)
-        _status, body = self._run(api_gateway_event, lambda_context)
+        with held_now() as now:
+            _status, body = self._run(api_gateway_event, lambda_context)
         stamp, tail = body['execution_id'].removeprefix('run_s-1_').split('_')
         assert len(stamp) == 14
         assert tail == 'a1b2c3d4'
-        moment = datetime.strptime(stamp, '%Y%m%d%H%M%S').replace(tzinfo=UTC)
-        assert abs((moment - before).total_seconds()) < 5
+        assert datetime.strptime(stamp, '%Y%m%d%H%M%S').replace(tzinfo=UTC) == now
 
     @pytest.mark.usefixtures('frozen_clock')
     def test_a_missing_table_skips_the_row_but_still_invokes(self, invoke, api_gateway_event, lambda_context):
@@ -870,3 +892,10 @@ class TestAnalyzeUrl:
                 patch.object(h, '_fetch_html') as fetch, pytest.raises(ValidationError, match='Blocked'):
             h.analyze_url_work({'url': 'https://a.example/'})
         fetch.assert_not_called()
+
+
+def test_a_save_never_stores_the_listings_last_run(save, store):
+    """A scraper's ``last_run`` is the listing's (its _last_run watermark, 7.253.00), stripped as ``etag`` is."""
+    status, _ = save({'id': 's1', 'last_run': '2026-12-02T06:00:00+00:00'})
+    assert status == 200
+    assert _written_configs(store.put) == [{'id': 's1'}]

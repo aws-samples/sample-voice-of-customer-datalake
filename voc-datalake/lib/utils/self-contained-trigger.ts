@@ -2,10 +2,12 @@
  * The asset of a self-contained Python trigger (stdlib + the runtime's boto3, no layer): `lambda/` staged
  * and bundled down to exactly the listed files, laid out for a path-style handler (`auth/<module>.<fn>`).
  *
- * The board triggers (core-board-auth.ts BOARD_TRIGGER_FILES), the app pool's message trigger
- * (core-auth.ts USER_MESSAGES_FILES) and the product-doc extractor (core-stack.ts PRODUCT_DOC_EXTRACTOR_FILES)
- * use it, each pinned by a bundle test (lambda/auth/test/, lambda/product_doc_extractor/test/) that imports
- * the module with ONLY those files on sys.path.
+ * The app pool's message trigger (core-auth-messages.ts USER_MESSAGES_FILES) and the product-doc extractor
+ * (core-stack.ts PRODUCT_DOC_EXTRACTOR_FILES) use it, each pinned by a bundle test
+ * (lambda/auth/test/test_user_messages_bundle.py, lambda/product_doc_extractor/test/test_bundle.py) that imports the
+ * module with ONLY those files on sys.path.
+ * The board triggers stage and copy their files the same way with their own helpers (core-board-auth.ts
+ * BOARD_TRIGGER_FILES, onlyTheTriggerFiles, boardTriggerCopySteps).
  */
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from './lambda-asset-excludes';

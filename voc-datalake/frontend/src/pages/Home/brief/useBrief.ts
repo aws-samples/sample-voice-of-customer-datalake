@@ -12,7 +12,7 @@
  */
 import { useCallback } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { NO_BRIEF, briefKey, briefPreferencesKey, briefingApi } from '../../../api/briefingApi'
+import { NO_BRIEF, briefKey, briefPreferencesScopedKey, briefingApi } from '../../../api/briefingApi'
 import { useBriefScope } from './useBriefScope'
 import { realtimePollInterval, useRealtimeJobRefresh } from '../../../realtime/jobRefresh'
 import type { Brief, CardState } from '../../../api/briefingApi'
@@ -45,8 +45,8 @@ export function keepCards(previous: Brief | undefined, fresh: Brief): Brief {
 }
 
 export function useBrief(): BriefResult {
-  const { sub, enabled, queryClient, appLanguage } = useBriefScope()
-  const queryKey = [...briefKey(), sub] as const
+  const { sub, workspaceId, enabled, queryClient, appLanguage } = useBriefScope()
+  const queryKey = [...briefKey(), sub, workspaceId] as const
 
   const query = useQuery({
     queryKey,
@@ -62,7 +62,7 @@ export function useBrief(): BriefResult {
     onSuccess: (result) => {
       queryClient.setQueryData(queryKey, keepCards(queryClient.getQueryData<Brief>(queryKey), result.brief))
       // The server may have moved a `ui`-sourced brief language to the app's: re-read the preferences only.
-      void queryClient.invalidateQueries({ queryKey: [...briefPreferencesKey(), sub], exact: true })
+      void queryClient.invalidateQueries({ queryKey: briefPreferencesScopedKey(sub, workspaceId), exact: true })
     },
   })
 

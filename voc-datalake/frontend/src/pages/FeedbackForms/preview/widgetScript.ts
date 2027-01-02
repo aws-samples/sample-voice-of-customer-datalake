@@ -4,7 +4,7 @@
  * (`form-preview.html`, preview/window/).
  *
  * The preview is not an iframe of an app page: CloudFront sends `frame-ancestors 'none'` and `X-Frame-Options:
- * DENY` on the app's own pages (7.04.00). Vite emits the widget file as an asset of the build (`?url`: one source,
+ * DENY` on the app's own pages (7.55.00 B). Vite emits the widget file as an asset of the build (`?url`: one source,
  * never a copy kept by hand), the page loads it once with a `<script>` (`script-src 'self'`), and the preview calls
  * `VoCFeedbackForm.init({ container, preview: { config, seed, scheme } })`, which renders the draft, never fetches,
  * never submits and never sends a beacon, then drives it through the handle it returns.
@@ -42,8 +42,8 @@ const HANDLE_METHODS = ['update', 'goTo', 'restart', 'setLanguage', 'destroy'] a
 type HandleMethod = (typeof HANDLE_METHODS)[number] | 'setScheme'
 
 /**
- * A preview handle, or null when the widget answered without one (a widget older than 7.04.00 has no preview). A
- * widget without `setScheme` still previews: forcing a palette then does nothing.
+ * A preview handle, or null when the widget answered without one (a widget older than 7.55.00 has no preview). A
+ * widget without `setScheme` (older than 7.55.01) still previews: forcing a palette then does nothing.
  */
 export function asPreviewHandle(value: unknown): PreviewHandle | null {
   if (!isObject(value) || !HANDLE_METHODS.every((name) => typeof value[name] === 'function')) return null

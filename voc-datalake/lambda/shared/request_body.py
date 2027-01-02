@@ -25,9 +25,36 @@ bundles that cannot import each other; `shared/` ships with every one of them.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from typing import Any, Protocol, TypeGuard
+from typing import Any, Final, Protocol, TypeGuard
 
 from shared.exceptions import ValidationError
+
+#: A yes/no query parameter's accepted spellings and what each means.
+FLAG_VALUES: Final = {'true': True, '1': True, 'false': False, '0': False}
+
+
+def capped_list(value: object, field: str, cap: int, of: str) -> list[Any]:
+    """``value`` as a list of at most ``cap`` entries (absent or null: ``[]``), checked before any entry is read; a
+    ValidationError naming ``field`` (a list ``of`` its kind of entry, and the type of a value that is no list, never
+    the value) otherwise."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValidationError(f'{field} must be a list of {of}, got {type(value).__name__}')
+    if len(value) > cap:
+        raise ValidationError(f'{field} must hold at most {cap} entries')
+    return value
+
+
+def query_flag(params: Mapping[str, Any] | None, name: str) -> bool:
+    """The yes/no query parameter ``name``: absent = False; true/false or 1/0 (any case); anything else is a 400."""
+    raw = (params or {}).get(name)
+    if raw is None:
+        return False
+    value = FLAG_VALUES.get(str(raw).strip().lower())
+    if value is None:
+        raise ValidationError(f'{name} must be true or false')
+    return value
 
 
 class _JsonBodyEvent(Protocol):
@@ -116,3 +143,12 @@ def optional_field[T](body: Mapping[str, Any], field: str, fits: Callable[[objec
     if not fits(value):
         raise refusal()
     return value
+
+
+def enabled_change(body: Mapping[str, Any]) -> dict[str, Any]:
+    """A settings PUT's ``enabled`` change (``{}`` when the body names none); 400 unless it is true or false."""
+    if 'enabled' not in body:
+        return {}
+    if not isinstance(body['enabled'], bool):
+        raise ValidationError('enabled must be true or false')
+    return {'enabled': body['enabled']}

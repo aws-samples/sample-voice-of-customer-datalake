@@ -15,7 +15,7 @@ import { useDraft } from '../builder/formDraftContext'
 import Segmented from '../ui/Segmented'
 import { FieldProblems, SelectField, TextField } from './fields'
 import { fieldProblems, numberOrUndefined } from './fieldHelpers'
-import { useQuestionFields } from './useQuestionFields'
+import { useQuestionFields } from './useEditorDraft'
 
 const AUTO_LIST_ROWS = 6
 

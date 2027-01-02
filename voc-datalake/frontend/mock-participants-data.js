@@ -2,6 +2,11 @@
 // in the lambda/api/engagement_handler.py wire shape. Mutated in place by mock-participants.js for
 // the life of the mock process. Fixtures include one unsubscribed person and one ask with mixed
 // recipient statuses.
+//
+// Each scope has its own store (8.00.00: a workspace's participants are its own, lambda/shared/participants_access.py):
+// `state` is the store of the scope the request in hand names, the deployment's fixtures with no workspace, and a
+// workspace's own (empty until written, its settings the defaults) once `enterScope` names it. The mock answers one
+// request at a time, synchronously, so the request's handler enters its scope first (mock-participants.js).
 
 const isoAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
 
@@ -19,7 +24,7 @@ const list = (id, name, kind, description) => ({
 export const state = {
   settings: {
     company_domains: ['example.com'], allow_external_people: true, daily_send_cap: 500, sender_name: 'Example Air',
-    updated_at: isoAgo(5), updated_by: 'mock-admin',
+    workspace_daily_max: 1000, updated_at: isoAgo(5), updated_by: 'mock-admin',
   },
   /** EMAIL_FROM set in the mock, so the composer can send. */
   emailEnabled: true,
@@ -65,6 +70,40 @@ state.recipients.set(seedAsk.ask_id, [
   { person_id: 'per_dev', status: 'skipped_unsubscribed', sent_at: null, responded_at: null, error: null },
   { person_id: 'per_gone', status: 'failed', sent_at: null, responded_at: null, error: 'bounced' },
 ]);
+
+/** A workspace's store before anything is written to it (participants_settings.defaults). */
+function emptyStore() {
+  return {
+    settings: {
+      company_domains: [], allow_external_people: true, daily_send_cap: 500, sender_name: 'Example Air',
+      updated_at: null, updated_by: null,
+    },
+    emailEnabled: true, sentToday: 0, people: new Map(), lists: new Map(), members: new Map(), projects: new Map(),
+    asks: new Map(), recipients: new Map(),
+  };
+}
+
+/** Every scope's store but the current one, by workspace id ('' the deployment's). */
+const stores = new Map();
+let currentScope = '';
+
+/** Make `state` the store of `workspaceId`'s participants (null: the deployment's), keeping the current one's. */
+export function enterScope(workspaceId) {
+  const key = workspaceId ?? '';
+  if (key === currentScope) return;
+  stores.set(currentScope, { ...state });
+  Object.assign(state, stores.get(key) ?? emptyStore());
+  currentScope = key;
+}
+
+/** The deployment's own settings row, whichever scope is entered (a workspace's daily cap is held to its
+ *  `workspace_daily_max`, participants_settings.in_workspace). */
+export function deploymentSettings() {
+  return currentScope === '' ? state.settings : (stores.get('')?.settings ?? state.settings);
+}
+
+/** Whether a workspace's scope is entered (`enterScope`). */
+export const inWorkspaceScope = () => currentScope !== '';
 
 export function syncMemberCounts() {
   for (const [listId, row] of state.lists) row.member_count = state.members.get(listId)?.size ?? 0;

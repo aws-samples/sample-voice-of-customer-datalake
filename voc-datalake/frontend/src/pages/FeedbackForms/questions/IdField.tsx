@@ -7,7 +7,8 @@
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleX, Info, Lock } from 'lucide-react'
+import { CircleX, Lock } from 'lucide-react'
+import { InfoTip } from '../../../components/Tooltip/InfoTip'
 
 export default function IdField({ label, value, locked, lockedText, check, onCommit }: Readonly<{
   label: string
@@ -31,7 +32,7 @@ export default function IdField({ label, value, locked, lockedText, check, onCom
   if (locked) {
     return (
       <div>
-        <p className="mb-1 flex items-center gap-1 text-sm font-medium text-text">{label}<span className="inline-flex text-muted" title={lockedText}><Info size={14} aria-hidden="true" /><span className="sr-only">{lockedText}</span></span></p>
+        <p className="mb-1 flex items-center gap-1 text-sm font-medium text-text">{label}<InfoTip text={lockedText} /></p>
         <p className="inline-flex items-center gap-1 font-mono text-[12px] text-muted"><Lock size={12} aria-hidden="true" />{value}</p>
       </div>
     )

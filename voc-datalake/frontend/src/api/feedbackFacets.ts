@@ -61,7 +61,7 @@ function isSentimentFacet(value: string): value is SentimentFacet {
   return SENTIMENT_FACET_VALUES.some((known) => known === value)
 }
 
-function isUsefulnessFacet(value: string): value is UsefulnessFacet {
+export function isUsefulnessFacet(value: string): value is UsefulnessFacet {
   return USEFULNESS_FACET_VALUES.some((known) => known === value)
 }
 

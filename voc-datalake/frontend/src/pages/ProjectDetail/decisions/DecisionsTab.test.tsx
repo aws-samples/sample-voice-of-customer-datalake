@@ -63,11 +63,23 @@ describe('DecisionsTab', () => {
 
   it('edits with the revision it loaded', async () => {
     const { user } = renderTab()
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    // A Pursue's Edit is in the card's ⋯ menu, beside Draft PR/FAQ (two buttons a row, design system rule 10).
+    await user.click(screen.getByRole('button', { name: 'More actions for Offline mode' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Edit', 'Revisit', 'Delete'])
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
     await user.click(screen.getByRole('button', { name: 'Save decision' }))
     await waitFor(() => expect(api.updateDecision).toHaveBeenCalledTimes(1))
     expect(api.updateDecision.mock.calls[0]?.slice(1, 2)).toStrictEqual(['doc_1'])
     expect(api.updateDecision.mock.calls[0]?.[3]).toBe(2)
+  })
+
+  it('offers Revisit as a link to a new decision prefilled from this one, so it opens in a new tab too', async () => {
+    const { user } = renderTab()
+    await user.click(screen.getByRole('button', { name: 'More actions for Offline mode' }))
+    const revisit = screen.getByRole('menuitem', { name: 'Revisit' })
+    const target = new URL(revisit.getAttribute('href') ?? '', 'https://voc.example.com')
+    expect([revisit.tagName, target.pathname, target.searchParams.get('newDecision'), target.searchParams.get('title'),
+      target.searchParams.get('feedback')]).toStrictEqual(['A', '/projects/p1/decisions', '1', 'Offline mode', 'fb_1'])
   })
 
   it('"Draft PR/FAQ" asks first, then seeds the PR/FAQ chain and hands the job to the jobs panel', async () => {

@@ -111,5 +111,9 @@
   "starsMaxShort_few": "≤{{count, number}} gwiazdki",
   "starsMaxShort_many": "≤{{count, number}} gwiazdek",
   "starsMin_few": "{{count, number}}+ gwiazdki",
-  "starsMin_many": "{{count, number}}+ gwiazdek"
+  "starsMin_many": "{{count, number}}+ gwiazdek",
+  "urlRange": {
+    "clear": "Usuń zakres",
+    "showing": "Zakres od {{from}} do {{to}} (z linku)"
+  }
 }

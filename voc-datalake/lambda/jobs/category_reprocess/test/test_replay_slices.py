@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from jobs.category_reprocess import handler
-from jobs.category_reprocess.test.test_handler import feedback_item, german_review_nlp
+from jobs.category_reprocess.test.test_handler import LATE_PARCEL_INSIGHTS, feedback_item, german_review_nlp
 from shared import reprocess_jobs as jobs
 from shared.converse import BedrockThrottlingError
 from shared.reprocess_slices import ReprocessSlice
@@ -121,6 +121,26 @@ class TestPartialAndResume:
         assert _view(tables, second['sk'])['resumed_from'] == first['sk']
         assert _view(tables, first['sk'])['resumable'] is False
 
+    def test_a_refusal_ends_partial_and_a_resume_redoes_nothing_already_rewritten(self, tables, worker_context,
+                                                                                  converse_mock):
+        # (the model check refuses the second review's call: the job stops 'partial' with the check's words; once the
+        # check reads right, the resume starts after the first review and reads only the rest)
+        from shared.model_pick import NO_MODEL, NoModelAvailable
+        for index in range(3):
+            tables['feedback'].put_item(Item=feedback_item(f'i{index}'))
+        first = _start(tables)
+        served = converse_mock.return_value
+        converse_mock.side_effect = [served, NoModelAvailable()]
+        assert handler.run_job({'job_id': first['sk']}, worker_context)['status'] == jobs.STATUS_PARTIAL
+        view = _view(tables, first['sk'])
+        assert (view['resumable'], view.get('error'), view['updated']) == (True, NO_MODEL, 1)
+        converse_mock.side_effect = None
+        resume = jobs.resume_point(jobs.get_job(tables['aggregates'], first['sk']))
+        second = _start(tables, resume=resume)
+        assert handler.run_job({'job_id': second['sk']}, worker_context)['status'] == 'completed'
+        assert (_view(tables, second['sk'])['scanned'], converse_mock.call_count) == (2, 4)  # (1 + the refused + 2)
+        assert all(item['category'] == 'shipping' for item in _items(tables['feedback']).values())
+
     def _partial(self, tables, worker_context):
         tables['feedback'].put_item(Item=feedback_item('a'))
         tables['feedback'].put_item(Item=feedback_item('b'))
@@ -207,9 +227,9 @@ class TestLineage:
         handler.run_job({'job_id': _start(tables)['sk']}, worker_context)
         kept_versions.assert_not_called()
 
-    def test_a_review_a_manual_edit_won_meanwhile_keeps_no_version(self, tables, worker_context, kept_versions):
-        """The conditional update loses to a hand correction made during the job: no version of a change that
-        never happened (TENETS.md D4)."""
+    def test_a_review_a_manual_edit_won_meanwhile_keeps_it_as_read(self, tables, worker_context, kept_versions):
+        """The conditional update loses to a hand correction made during the job. The version is kept first
+        (8.00.00, TENETS.md D1): a copy of the review as the job read it, its change refused."""
         feedback = tables['feedback']
         feedback.put_item(Item=feedback_item('a'))
         real_update = feedback.update_item
@@ -225,7 +245,19 @@ class TestLineage:
             handler.run_job({'job_id': job['sk']}, worker_context)
         assert _items(feedback)['a']['category'] == 'billing'
         assert _view(tables, job['sk'])['skipped_manual'] == 1
-        kept_versions.assert_not_called()
+        [kept] = kept_versions.call_args_list
+        assert kept.args[0]['category'] == 'billing'
+
+    def test_a_review_whose_version_cannot_be_kept_is_failed_and_left_as_it_was(self, tables, worker_context,
+                                                                                kept_versions):
+        """TENETS.md D1 (8.00.00): no reprocessed review without its version."""
+        tables['feedback'].put_item(Item=feedback_item('a'))
+        kept_versions.side_effect = handler.silver_provenance.SilverVersionNotKept('not kept')
+        job = _start(tables)
+        handler.run_job({'job_id': job['sk']}, worker_context)
+        assert _items(tables['feedback'])['a']['category'] == 'billing'
+        assert 'updated_by' not in _items(tables['feedback'])['a']
+        assert _view(tables, job['sk'])['failed'] == 1
 
     def test_the_job_records_the_configuration_it_derived_with(self, tables, worker_context):
         tables['feedback'].put_item(Item=feedback_item('a'))
@@ -252,8 +284,7 @@ class TestLineage:
 
 @pytest.mark.usefixtures('invoke_mock')
 class TestRawMode:
-    INSIGHTS: ClassVar[dict] = {'category': 'shipping', 'subcategory': 'late', 'urgency': 'high', 'sentiment_score': -0.5,
-                'direct_customer_quote': 'two weeks late', 'problem_summary': 'Late parcel'}
+    INSIGHTS: ClassVar[dict] = LATE_PARCEL_INSIGHTS
 
     @pytest.fixture(autouse=True)
     def nlp(self):

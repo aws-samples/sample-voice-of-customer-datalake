@@ -1,6 +1,6 @@
 """The plan conductor's ``decide``: settle what changed, then tell the state machine what to do next.
 
-One pass (docs/assistant-plan-mode.md → "Runtime", "Failure, cancel, expiry"):
+One pass (docs/assistant-plan-mode.md → "Runtime", "Failure, cancel and delete"):
 
 1. an approved plan starts (``running``); a cancelled / expired / finished plan ends the execution;
 2. settle until nothing changes: a step left ``running`` (its result was lost) fails; a paused step
@@ -16,16 +16,18 @@ The conductor never runs a write itself, and it never trusts a step: every trans
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import timedelta
-from typing import Final
+from typing import Any, Final
 
-from agents import plan_waits
+from agents import plan_identity, plan_waits
 from agents.conductor import plan_state
 from agents.conductor.plan_state import PlanState
-from shared import agents_store
+from shared import agents_store, project_request_scope
 from shared import plans_store as ps
 from shared.agents_store import iso
 from shared.timestamps import parse_iso
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 MAX_PARALLEL_STEPS: Final = 3          # the state machine's Map concurrency
 MAX_SETTLE_PASSES: Final = 25          # > the 20-step plan limit: one change per pass at worst
@@ -49,10 +51,12 @@ def _finish_directive(status: str) -> dict:
 
 
 def _fail(state: PlanState, step_id: str, error: str, when: tuple[str, ...]) -> bool:
-    done = ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_FAILED, now=state.now,
+    # A wait's error comes from a job row: redacted and bounded like every step error (plans_store.error_text).
+    error = ps.error_text(error)
+    done = ps.finish_step(plan_state.table(), state.at, step_id, ps.STEP_FAILED, now=state.now,
                           when=when, error=error)
     if done is not None:
-        plan_state.journal(state.plan_id, 'step_failed', error, now=state.now, step_id=step_id, meta=state.meta)
+        plan_state.journal(state.at, 'step_failed', error, now=state.now, step_id=step_id, meta=state.meta)
     return done is not None
 
 
@@ -61,13 +65,64 @@ def _older_than(value: object, state: PlanState, age: timedelta) -> bool:
     return moment is not None and state.now - moment >= age
 
 
-def _poll_wait(state: PlanState, step_id: str) -> bool:
+def _wait_workspace(state: PlanState, wait: Mapping[str, Any]) -> WorkspaceScope | None:
+    """Where a wait's row is: for a source run, a scraper run or an agent run, the plan's own workspace (its META's
+    ``workspace_id``, the workspace its approval named and its approver was a member of, api/agents_handler.py
+    ``_approval_workspace``), where a workspace's run writes it; for a project job the plan's workspace once the
+    projects seam resolves it (the step sends the plan's workspace as its header, so its job's row is there:
+    ``plan_waits.SEAM_KINDS``, 3h-S8), the deployment's before; None for a plan of the deployment. ValueError
+    (shared/ws_repo.py ``scope_from_message``) when the META's field names no workspace: never read deployment-wide
+    instead."""
+    kind = wait.get('for')
+    in_workspace = kind in plan_waits.WORKSPACE_KINDS or (kind in plan_waits.SEAM_KINDS
+                                                          and project_request_scope.RESOLVE)
+    if not in_workspace or WORKSPACE_FIELD not in state.meta:
+        return None
+    return scope_from_message(state.meta)
+
+
+def _approver_gate(state: PlanState) -> tuple[dict | None, bool]:
+    """``(stop directive, polls)`` of one decide (since 7.29.00), checked once before its settle when a wait step is
+    waiting or may start in it: the approver may still act for the plan (agents/plan_identity.py ``require_approver``: still enabled,
+    the same person, and for a workspace plan still a member of that active workspace; no group listing). A refused
+    approver stops the plan (``stop``, as before a write) and nothing is read; a directory or table that cannot
+    answer leaves the waits unpolled this time (``polls`` False), every other transition as it is."""
+    if not any(state.definitions.get(step_id, {}).get('kind') == 'wait'
+               and state.status(step_id) in (ps.STEP_WAITING, ps.STEP_PENDING) for step_id in state.order):
+        return None, True
+    try:
+        plan_identity.require_approver(state.meta)
+    except plan_identity.ApproverRefused as refused:
+        return stop(state.at, f'The plan stopped: {refused}'), False
+    except plan_identity.DirectoryUnavailable:
+        return None, False
+    return None, True
+
+
+def _past_timeout(state: PlanState, step_id: str) -> bool:
     row, wait = state.rows[step_id], state.definitions[step_id].get('wait') or {}
-    if _older_than(row.get('started_at'), state, timedelta(minutes=plan_waits.timeout_minutes(wait))):
-        return _fail(state, step_id, 'The wait timed out.', (ps.STEP_WAITING,))
-    result = plan_waits.poll(wait, state.outputs(think=False))
+    return _older_than(row.get('started_at'), state, timedelta(minutes=plan_waits.timeout_minutes(wait)))
+
+
+def _time_out(state: PlanState, step_id: str) -> bool:
+    """A wait past its timeout fails (nothing read); True when that changed it."""
+    wait = state.definitions[step_id].get('wait') or {}
+    return _past_timeout(state, step_id) and _fail(
+        state, step_id, plan_waits.timeout_error(wait, state.outputs(think=False)), (ps.STEP_WAITING,))
+
+
+def _poll_wait(state: PlanState, step_id: str) -> bool:
+    """One look at a waiting step's row (the approver passed this decide's ``_approver_gate``)."""
+    wait = state.definitions[step_id].get('wait') or {}
+    if _past_timeout(state, step_id):
+        return _time_out(state, step_id)
+    try:
+        workspace = _wait_workspace(state, wait)
+    except ValueError:
+        return _fail(state, step_id, 'The plan names no workspace it may wait in.', (ps.STEP_WAITING,))
+    result = plan_waits.poll(wait, state.outputs(think=False), workspace=workspace)
     if result.status == plan_waits.WAIT_DONE:
-        return ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_DONE, now=state.now,
+        return ps.finish_step(plan_state.table(), state.at, step_id, ps.STEP_DONE, now=state.now,
                               when=(ps.STEP_WAITING,), outputs=result.outputs) is not None
     if result.status == plan_waits.WAIT_FAILED:
         return _fail(state, step_id, result.error or 'The job failed.', (ps.STEP_WAITING,))
@@ -75,25 +130,35 @@ def _poll_wait(state: PlanState, step_id: str) -> bool:
 
 
 def _start_wait(state: PlanState, step_id: str) -> bool:
-    return ps.update_step(plan_state.table(), state.plan_id, step_id, ps.Change(
+    return ps.update_step(plan_state.table(), state.at, step_id, ps.Change(
         {'status': ps.STEP_WAITING, 'started_at': iso(state.now)}, (ps.STEP_PENDING,)), now=state.now) is not None
 
 
 def _skip(state: PlanState, step_id: str) -> bool:
     blocker = next(dep for dep in state.after(step_id) if state.status(dep) in UNSUCCESSFUL)
-    return ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_SKIPPED, now=state.now,
+    return ps.finish_step(plan_state.table(), state.at, step_id, ps.STEP_SKIPPED, now=state.now,
                           when=(ps.STEP_PENDING,), error=f'Skipped: step {blocker} did not complete.') is not None
 
 
-def _settle_step(state: PlanState, step_id: str) -> bool:
-    """At most one transition for one step; True when it changed something."""
+def _unapproved_error(row: Mapping[str, Any]) -> str:
+    """A pause nobody resolved in time: a failed step's retry keeps the step's own error."""
+    minutes = int(APPROVAL_TIMEOUT.total_seconds() // 60)
+    if ps.is_retry(row):
+        prefix = f'No one approved the retry within {minutes} minutes:'
+        return f"{prefix} {row.get('error') or ''}"[:ps.MAX_ERROR_CHARS].strip()
+    return f'No one approved the paused write within {minutes} minutes.'
+
+
+def _settle_step(state: PlanState, step_id: str, *, polls: bool) -> bool:
+    """At most one transition for one step; True when it changed something. ``polls`` False: no wait is polled, but a
+    wait past its timeout still fails."""
     status, row = state.status(step_id), state.rows[step_id]
     if status == ps.STEP_RUNNING:
         return _fail(state, step_id, 'The step stopped before it reported a result.', (ps.STEP_RUNNING,))
     if status == ps.STEP_NEEDS_APPROVAL and _older_than(row.get('pending_since'), state, APPROVAL_TIMEOUT):
-        return _fail(state, step_id, 'No one approved the paused write within 30 minutes.', (ps.STEP_NEEDS_APPROVAL,))
+        return _fail(state, step_id, _unapproved_error(row), (ps.STEP_NEEDS_APPROVAL,))
     if status == ps.STEP_WAITING:
-        return _poll_wait(state, step_id)
+        return _poll_wait(state, step_id) if polls else _time_out(state, step_id)
     if status != ps.STEP_PENDING:
         return False
     if any(state.status(dep) in UNSUCCESSFUL for dep in state.after(step_id)):
@@ -103,10 +168,10 @@ def _settle_step(state: PlanState, step_id: str) -> bool:
     return False
 
 
-def _settle(state: PlanState) -> PlanState:
+def _settle(state: PlanState, *, polls: bool = True) -> PlanState:
     for _ in range(MAX_SETTLE_PASSES):
-        changed = [step_id for step_id in state.order if _settle_step(state, step_id)]
-        reloaded = plan_state.load(state.plan_id, state.now)
+        changed = [step_id for step_id in state.order if _settle_step(state, step_id, polls=polls)]
+        reloaded = plan_state.load(state.at, state.now)
         if reloaded is None:
             return state
         state = reloaded
@@ -139,10 +204,10 @@ def _summary(state: PlanState) -> str:
 def _finish(state: PlanState) -> dict:
     complete = all(state.status(step_id) == ps.STEP_DONE for step_id in state.order)
     status = ps.PLAN_COMPLETED if complete else ps.PLAN_COMPLETED_WITH_ERRORS
-    if ps.finish_plan(plan_state.table(), state.plan_id, status, now=state.now, summary=_summary(state)) is None:
-        reloaded = plan_state.load(state.plan_id)
+    if ps.finish_plan(plan_state.table(), state.at, status, now=state.now, summary=_summary(state)) is None:
+        reloaded = plan_state.load(state.at)
         return _finish_directive(str((reloaded.meta if reloaded else {}).get('status') or ps.PLAN_CANCELLED))
-    plan_state.journal(state.plan_id, 'plan_finished', f'Plan {status}', now=state.now, meta=state.meta)
+    plan_state.journal(state.at, 'plan_finished', f'Plan {status}', now=state.now, meta=state.meta)
     return _finish_directive(status)
 
 
@@ -165,19 +230,20 @@ def _directive(state: PlanState) -> dict:
 
 
 def _start(state: PlanState) -> PlanState:
-    """An approved plan (not stale) → ``running``; the state as it now is."""
+    """An approved plan (not stale) → ``running``; the state as it now is. A plan past START_TTL never starts,
+    whatever its expiry's write did (shared/plans_store.py ``stale``)."""
     meta = ps.expire_if_stale(plan_state.table(), state.meta, now=state.now)
-    if meta.get('status') != ps.PLAN_APPROVED:
-        return plan_state.load(state.plan_id, state.now) or state
-    started = ps.update_meta(plan_state.table(), state.plan_id, ps.Change(
+    if meta.get('status') != ps.PLAN_APPROVED or ps.stale(meta, now=state.now):
+        return plan_state.load(state.at, state.now) or state
+    started = ps.update_meta(plan_state.table(), state.at, ps.Change(
         {'status': ps.PLAN_RUNNING, 'started_at': iso(state.now)}, (ps.PLAN_APPROVED,)), now=state.now)
     if started is not None:
-        plan_state.journal(state.plan_id, 'plan_running', 'Plan started', now=state.now, meta=state.meta)
-    return plan_state.load(state.plan_id, state.now) or state
+        plan_state.journal(state.at, 'plan_running', 'Plan started', now=state.now, meta=state.meta)
+    return plan_state.load(state.at, state.now) or state
 
 
-def decide(plan_id: str) -> dict:
-    state = plan_state.load(plan_id)
+def decide(plan: ps.PlanRef) -> dict:
+    state = plan_state.load(plan)
     if state is None:
         return _finish_directive(ps.PLAN_FAILED)
     if state.meta.get('status') == ps.PLAN_APPROVED:
@@ -185,15 +251,18 @@ def decide(plan_id: str) -> dict:
     status = str(state.meta.get('status') or ps.PLAN_FAILED)
     if status != ps.PLAN_RUNNING:
         if status == ps.PLAN_CANCELLED:
-            ps.close_open_steps(plan_state.table(), plan_id, now=state.now)
+            ps.close_open_steps(plan_state.table(), plan, now=state.now)
         return _finish_directive(status)
-    return _directive(_settle(state))
+    stopped, polls = _approver_gate(state)
+    if stopped is not None:
+        return stopped
+    return _directive(_settle(state, polls=polls))
 
 
-def stop(plan_id: str, summary: str) -> dict:
+def stop(plan: ps.PlanRef, summary: str) -> dict:
     """End an active plan as ``failed`` (an internal error, a refused approver); open steps are skipped."""
     table, now = plan_state.table(), agents_store.utc_now()
-    if ps.finish_plan(table, plan_id, ps.PLAN_FAILED, now=now, summary=summary) is not None:
-        ps.close_open_steps(table, plan_id, now=now, status=ps.STEP_SKIPPED, error=STOPPED_STEP_ERROR)
-        plan_state.journal(plan_id, 'plan_failed', summary, now=now)
+    if ps.finish_plan(table, plan, ps.PLAN_FAILED, now=now, summary=summary) is not None:
+        ps.close_open_steps(table, plan, now=now, status=ps.STEP_SKIPPED, error=STOPPED_STEP_ERROR)
+        plan_state.journal(plan, 'plan_failed', summary, now=now)
     return _finish_directive(ps.PLAN_FAILED)

@@ -1,6 +1,7 @@
 /**
  * `/feature-requests`: the feedback boards as cards (name, template, audience, request count, Copy
- * link with its toast, Open), the admin-only Edit / Pause / Archive (Restore / Delete once archived) / gear, and a pre-boards
+ * link with its toast, Open), the admin-only ⋯ menu (Copy link, Edit, Pause / Archive, or Restore / Delete once
+ * archived: two buttons a row, design system rule 10) and gear, and a pre-boards
  * `?request=<id>` link opening that request on its board.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,8 +13,16 @@ import { ApiError } from '../../lib/errors'
 import { SearchProbe } from './search-probe-fixtures'
 import { ADMIN, APP_USER, BOARD_USER, fakeBoard, fixtureBoard, fixtureRequest } from './feature-board-fixtures'
 import type { BoardViewer, FeatureRequestsApi } from '../../api/featureRequestsApi'
+import { ACME } from '../../test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 
 const app: { api: FeatureRequestsApi | null } = vi.hoisted(() => ({ api: null }))
+/** The deployment's admins group, as Administration's route reads it (store/authStore.ts useIsAdmin). */
+const auth = vi.hoisted(() => ({ deploymentAdmin: true }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(),
+  useIsAdmin: () => auth.deploymentAdmin,
+}))
 vi.mock('./boardContext', async (importOriginal) => {
   const original = await importOriginal<typeof import('./boardContext')>()
   return { ...original, get APP_BOARD_HOST() { return { api: app.api, basePath: '/feature-requests', session: 'app' } } }
@@ -41,8 +50,11 @@ function renderPage(viewer: BoardViewer, entry = '/feature-requests', arrange?: 
   renderWithQueryClient(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
-        <Route path="/feature-requests" element={<Page />} />
-        <Route path="/feature-requests/:slug" element={<p>Board page</p>} />
+        {/* As routes.tsx declares them: the list, its Insights tab and a request looked up by its id, then a board. */}
+        {['/feature-requests', '/feature-requests/insights', '/feature-requests/requests/*'].map((path) => (
+          <Route key={path} path={path} element={<Page />} />
+        ))}
+        <Route path="/feature-requests/:slug/*" element={<p>Board page</p>} />
       </Routes>
       <SearchProbe />
     </MemoryRouter>,
@@ -52,10 +64,36 @@ function renderPage(viewer: BoardViewer, entry = '/feature-requests', arrange?: 
 
 const card = async (name: string) => within(await screen.findByTestId(`board-card-${name}`))
 
+/** An admin's ⋯ menu on the board `name` (its card's `id`), opened: its items' words. */
+async function openAdminMenu(id: string, name: string): Promise<string[]> {
+  await userEvent.click((await card(id)).getByRole('button', { name: `More actions for ${name}` }))
+  return screen.getAllByRole('menuitem').map((item) => item.textContent)
+}
+
+/**
+ * Edit, from the admin's ⋯ menu on Customer service issues: the link it is (so it opens in a new tab too) and where a
+ * click lands.
+ */
+async function editServiceBoard(): Promise<[string | null, string | null]> {
+  await openAdminMenu('brd_service', 'Customer service issues')
+  const edit = screen.getByRole('menuitem', { name: 'Edit' })
+  const href = edit.getAttribute('href')
+  await userEvent.click(edit)
+  return [href, screen.getByTestId('search').textContent]
+}
+
+/** An admin's board list with no boards yet: it links to where boards are made, `name` to `href`. */
+async function expectNoBoardsLink(name: string, href: string) {
+  renderPage(ADMIN, '/feature-requests', (api) => {
+    vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN, brand_name: '' })
+  })
+  expect(await screen.findByRole('link', { name })).toHaveAttribute('href', href)
+}
+
 /** The boards listing answers every board archived (Delete is offered only then). */
 function archivedBoards(api: FeatureRequestsApi): void {
   vi.mocked(api.listBoards).mockResolvedValue({
-    boards: [SALES, SERVICE, BETA].map((entry) => ({ ...entry, archived: true })), viewer: ADMIN,
+    boards: [SALES, SERVICE, BETA].map((entry) => ({ ...entry, archived: true })), viewer: ADMIN, brand_name: '',
   })
 }
 
@@ -83,7 +121,7 @@ describe('the board cards', () => {
   it('names a list audience in words when the API sends only its mode (non-admins)', async () => {
     renderPage(APP_USER, '/feature-requests', (api) => {
       vi.mocked(api.listBoards).mockResolvedValue({
-        boards: [{ ...SERVICE, audience: { mode: 'list', domains: undefined, emails: undefined } }], viewer: APP_USER,
+        boards: [{ ...SERVICE, audience: { mode: 'list', domains: undefined, emails: undefined } }], viewer: APP_USER, brand_name: '',
       })
     })
     expect((await card('brd_service')).getByText('Invited domains and people')).toBeInTheDocument()
@@ -106,27 +144,63 @@ describe('the board cards', () => {
 describe('admin-only controls', () => {
   it('give an admin Edit (the board editor) and the gear to Boards', async () => {
     renderPage(ADMIN)
-    const service = await card('brd_service')
-    expect(service.getByRole('link', { name: 'Edit Customer service issues' }))
-      .toHaveAttribute('href', '/admin?tab=access&section=boards&board=brd_service')
-    expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin?tab=access&section=boards')
+    expect(await screen.findByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin/access/boards')
+    expect(await editServiceBoard()).toStrictEqual(['/admin/access/boards/brd_service', '/admin/access/boards/brd_service'])
+  })
+
+  /** The page as the board admin: Edit on Customer service issues and the boards' gear are offered. */
+  async function expectBoardAdminControls() {
+    renderPage(ADMIN)
+    expect(await openAdminMenu('brd_service', 'Customer service issues')).toContain('Edit')
+    expect(screen.getByRole('link', { name: 'Configure boards' })).toBeInTheDocument()
+  }
+
+  it.each([
+    ['in a workspace, to its admin who is not in the deployment\'s admins group (8.00.00)', ACME],
+    ['outside a workspace, whatever the group check says, as before', null],
+  ] as const)('give the server\'s board admin Edit and the gear %s', async (_where, workspace) => {
+    setCurrentWorkspace(workspace)
+    auth.deploymentAdmin = false
+    try {
+      await expectBoardAdminControls()
+    } finally {
+      setCurrentWorkspace(null)
+      auth.deploymentAdmin = true
+    }
+  })
+
+  it("lead a workspace's admin to its own boards on its settings page, Edit and the gear (8.00.00)", async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      renderPage(ADMIN)
+      expect(await screen.findByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/workspace-settings/boards')
+      expect(await editServiceBoard()).toStrictEqual(['/workspace-settings/boards/brd_service', '/workspace-settings/boards/brd_service'])
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it("link a workspace's admin with no boards yet to its settings page's boards", async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      await expectNoBoardsLink('Workspace settings → Feedback boards', '/workspace-settings/boards')
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 
   it('give an admin Pause and Archive on a board in use, but no Delete', async () => {
     renderPage(ADMIN)
-    const service = await card('brd_service')
-    expect(service.getByRole('button', { name: 'Pause Customer service issues' })).toBeInTheDocument()
-    expect(service.getByRole('button', { name: 'Archive Customer service issues' })).toBeInTheDocument()
-    expect(service.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument()
+    expect(await openAdminMenu('brd_service', 'Customer service issues')).toStrictEqual(['Copy link', 'Edit', 'Pause', 'Archive'])
+    // Beside Open, the ⋯ menu alone: two buttons a row (design system rule 10).
+    expect((await card('brd_service')).getAllByRole('button').map((button) => button.getAttribute('aria-label')))
+      .toStrictEqual(['More actions for Customer service issues'])
   })
 
   it('offers Restore and Delete only once a board is archived', async () => {
     renderPage(ADMIN, '/feature-requests', archivedBoards)
-    const sales = await card('brd_sales')
-    expect(sales.getByText('Archived')).toBeInTheDocument()
-    expect(sales.getByRole('button', { name: 'Delete Sales feature requests' })).toBeInTheDocument()
-    expect(sales.getByRole('button', { name: 'Restore Sales feature requests' })).toBeInTheDocument()
-    expect(sales.queryByRole('button', { name: /^(Pause|Archive)/ })).not.toBeInTheDocument()
+    expect((await card('brd_sales')).getByText('Archived')).toBeInTheDocument()
+    expect(await openAdminMenu('brd_sales', 'Sales feature requests')).toStrictEqual(['Copy link', 'Edit', 'Restore', 'Delete'])
   })
 
   it.each([
@@ -136,7 +210,7 @@ describe('admin-only controls', () => {
   ] as const)('are hidden from %s', async (_who, viewer) => {
     renderPage(viewer)
     const service = await card('brd_service')
-    expect(service.queryByRole('link', { name: /^Edit/ })).not.toBeInTheDocument()
+    expect(service.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
     expect(service.queryByRole('button', { name: /^(Delete|Pause|Archive)/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Configure boards' })).not.toBeInTheDocument()
   })
@@ -147,7 +221,8 @@ describe('admin-only controls', () => {
     vi.mocked(board.api.deleteBoard)
       .mockResolvedValueOnce({ done: false, deleted: 2, remaining: 1 })
       .mockResolvedValueOnce({ done: true, deleted: 1, remaining: 0 })
-    await user.click((await card('brd_sales')).getByRole('button', { name: 'Delete Sales feature requests' }))
+    await openAdminMenu('brd_sales', 'Sales feature requests')
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     const dialog = within(screen.getByRole('dialog'))
     expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled()
     await user.type(dialog.getByRole('textbox', { name: 'Type the board name to confirm' }), 'Sales feature requests')
@@ -161,41 +236,44 @@ describe('admin-only controls', () => {
     const user = userEvent.setup()
     const board = renderPage(ADMIN, '/feature-requests', archivedBoards)
     vi.mocked(board.api.deleteBoard).mockRejectedValueOnce(new ApiError(409, 'board_not_empty'))
-    await user.click((await card('brd_beta')).getByRole('button', { name: 'Delete Beta feedback' }))
+    await openAdminMenu('brd_beta', 'Beta feedback')
+    await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     expect(await screen.findByRole('textbox', { name: 'Type the board name to confirm' })).toBeInTheDocument()
     expect(board.api.deleteBoard).toHaveBeenCalledExactlyOnceWith('brd_beta')
   })
 
-  it('links an admin with no boards yet to Administration → Boards', async () => {
-    renderPage(ADMIN, '/feature-requests', (api) => {
-      vi.mocked(api.listBoards).mockResolvedValue({ boards: [], viewer: ADMIN })
-    })
-    expect(await screen.findByRole('link', { name: 'Administration, Privacy & access, Boards' }))
-      .toHaveAttribute('href', '/admin?tab=access&section=boards')
+  it('links an admin with no boards yet to Administration → Privacy & access → Boards', async () => {
+    await expectNoBoardsLink('Administration → Privacy & access → Boards', '/admin/access/boards')
   })
 })
 
-describe('a pre-boards request link', () => {
-  it('opens the request on its board', async () => {
-    renderPage(APP_USER, '/feature-requests?request=fr_9')
+describe('a request known only by its id', () => {
+  it('opens the request on its board, at its path', async () => {
+    renderPage(APP_USER, '/feature-requests/requests/fr_9')
     expect(await screen.findByText('Board page')).toBeInTheDocument()
-    expect(screen.getByTestId('search')).toHaveTextContent('?request=fr_9')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/feature-requests\/service-board\/fr_9$/)
   })
 
   it('reads a request without a board as the seeded board', async () => {
-    renderPage(APP_USER, '/feature-requests?request=fr_9', (api) => {
+    renderPage(APP_USER, '/feature-requests/requests/fr_9', (api) => {
       vi.mocked(api.getRequest).mockResolvedValue({ request: fixtureRequest('fr_9'), supports: [] })
     })
     expect(await screen.findByText('Board page')).toBeInTheDocument()
   })
 
   it('says the request no longer exists when it is gone', async () => {
-    renderPage(APP_USER, '/feature-requests?request=fr_gone', (api) => {
+    renderPage(APP_USER, '/feature-requests/requests/fr_gone', (api) => {
       vi.mocked(api.getRequest).mockRejectedValue(new ApiError(404))
     })
     expect(await screen.findByRole('alert')).toHaveTextContent('This request no longer exists.')
     await waitFor(() => expect(screen.getByRole('link', { name: 'Back to the boards' })).toHaveAttribute('href', '/feature-requests'))
+  })
+
+  it('reads no request from the list\'s query (no pre-boards `?request=` link is redirected)', async () => {
+    renderPage(APP_USER, '/feature-requests?request=fr_9')
+    expect(await screen.findByRole('tab', { name: 'Boards' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText('Board page')).toBeNull()
   })
 })
 
@@ -206,18 +284,33 @@ describe('the page tabs', () => {
     expect(screen.queryByTestId('insights-stub')).not.toBeInTheDocument()
   })
 
-  it('deep-links Insights with the boards and the admin flag', async () => {
-    renderPage(ADMIN, '/feature-requests?tab=insights')
+  it('opens Insights at its path with the boards and the admin flag', async () => {
+    renderPage(ADMIN, '/feature-requests/insights')
     expect(await screen.findByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('3 boards, admin true')).toBeInTheDocument()
   })
 
-  it('switches tabs in the URL, and leaving Insights drops its view', async () => {
+  it('in a workspace opens its own Insights, with the admin’s Enrich (7.493.00: the enrich acts in the workspace)', async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      renderPage(ADMIN, '/feature-requests/insights')
+      expect(await screen.findByText('3 boards, admin true')).toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it('reads no tab from the query (no `?tab=insights` link of before is redirected)', async () => {
+    renderPage(ADMIN, '/feature-requests?tab=insights')
+    expect(await screen.findByRole('tab', { name: 'Boards' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('switches tabs by path, and leaving Insights drops its view', async () => {
     const user = userEvent.setup()
-    renderPage(ADMIN, '/feature-requests?tab=insights&board=brd_sales&days=30')
+    renderPage(ADMIN, '/feature-requests/insights?board=brd_sales&days=30')
     await user.click(await screen.findByRole('tab', { name: 'Boards' }))
-    expect(screen.getByTestId('search')).toHaveTextContent(/^$/)
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/feature-requests$/)
     await user.click(screen.getByRole('tab', { name: 'Insights' }))
-    expect(screen.getByTestId('search')).toHaveTextContent('?tab=insights')
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\/feature-requests\/insights$/)
   })
 })

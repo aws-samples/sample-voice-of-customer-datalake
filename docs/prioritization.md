@@ -12,7 +12,7 @@ product-discovery tools use).
   notes, and press **Save Scores**. Scoring needs view access to the row's project. The board hides rows whose
   project you cannot view (admins see every row).
 - **Compose rows.** **Add row** picks the documents a new row holds; **Edit documents** changes a row. Both need edit
-  access to the project. A row is locked once its first score lands, so later regeneration cannot change what
+  access to the project. A project holds at most 50 rows (409 past it; since 8.00.00 the count is a row of its own, `ROWCOUNT#{project}`, moved in the same transaction as each row's create and delete, so the bound is exact and, after a project's first count, no request walks the whole board: a project prioritised before 8.00.00 has no stored count, so the first request that needs it counts it once with the old walk, `ensure_row_count` in `lambda/shared/prioritization_row_counts.py`). A row is locked once its first score lands, so later regeneration cannot change what
   reviewers scored: add another row to score a different combination. A project's only default row cannot be deleted.
   An admin can delete a row with at most 98 ballots; the row and its ballots go together.
 - **Run a room vote.** **Open a room vote** (edit access) puts a public link and QR code on screen. Everyone in the
@@ -21,8 +21,13 @@ product-discovery tools use).
   a vote is open, opening another for the same row returns the open one.
 - **Lineage labels.** A row shows whether its documents form one coherent chain, have missing lineage, or cross
   generations ([Keep both versions](#keep-both-versions-lineage-acknowledgement)). A locked row may be marked stale
-  when a newer combination of the same document types exists; it stays scorable.
-- **Scoring setup.** **Scoring setup** (admins) edits the metrics; everyone else sees **How scoring works**.
+  when a newer combination of the same document types exists; it stays scorable, and (since 8.00.00) its
+  **Add a row with the newer documents** opens Add row with that combination ticked (the project's newest document of
+  each type the row holds), so the newer documents get a row of their own while the locked row keeps its ballots.
+- **Scoring setup.** **Scoring setup** edits the metrics, offered to whoever may save them: the board's own answer
+  says so (`board_admin`, the save's own gate): the deployment's admins on its board, a workspace's admin on the
+  workspace's (never the deployment's admins group there). Everyone else sees **How scoring works**. A row's
+  **Delete** follows the same answer.
 
 ## The model
 
@@ -94,25 +99,115 @@ saved until the admin presses Save.
 
 ## Storage
 
-voc-aggregates, partition `PRIORITIZATION`:
+voc-aggregates, partition `PRIORITIZATION` (the board) and, since 8.00.00, `PRIORITIZATION_BALLOTS` (its ballots):
 
 - `sk=CONFIG`: `{axes: [Axis], config_version, updated_at, updated_by}` (`updated_by` = the
   admin's name or username, never the email).
-- Ballots: `sk=BALLOT#{row}#user:{sub}` or `BALLOT#{row}#anon:{id}`, each metric a
-  top-level number named by its id. An archived metric's values stay on the ballot.
+- Ballots, in `PRIORITIZATION_BALLOTS`: `sk=BALLOT#{row}#user:{sub}` or `BALLOT#{row}#anon:{id}`, each metric a
+  top-level number named by its id. An archived metric's values stay on the ballot. A ballot written before 8.00.00
+  is in `PRIORITIZATION` under the same sort key until it is moved (below).
+- `sk=ROWCOUNT#{project}` (8.00.00): `{rows, project_id, updated_at}`, how many `ROW#` records of the project the
+  board holds, moved in the same transaction as each row's create and delete (the 50-row bound, above); written once
+  with a walk of the board for a project prioritised before it.
 - A row (`sk=ROW#{row}`) may carry `lineage_ack = {document_ids (sorted), acknowledged_at,
   acknowledged_by}`: "Keep both versions", below. `acknowledged_by` is never published.
+- A workspace's board is the same rows under `WS#{ws}#PRIORITIZATION`, its ballots under
+  `WS#{ws}#PRIORITIZATION_BALLOTS`. Its export (8.00.00,
+  `voc-datalake/lambda/jobs/workspace_export/prioritization.py`, entity `prioritization`) holds the setup (its editor
+  by `updated_by_sub`, never the `updated_by` label), the rows (never `ballot_writes`), every ballot without its key
+  (a signed-in reviewer's by `user:{sub}`, a room vote's reviewer as `anon`, never its ballot or session id), each
+  score under the setup's metric ids, and the legacy `SCORES` map; the room votes' sessions are not exported. Each
+  ballot goes out once, from either partition (a ballot in both, the newer copy's fields over the older one's), and the
+  move's marker never does.
+
+**Why the ballots have a partition of their own (8.00.00).** IAM pins a delete to a partition, never to a sort key.
+While the ballots shared the board's partition, voc-retention's delete of an erased person's ballot, and the projects
+API's row delete, reached every row of the board in IAM (its rows, its setup, every ballot); only the code held them to
+the ballots. Since 8.00.00 both ballot writers (the page's save, a room vote) write to `PRIORITIZATION_BALLOTS`, which
+holds ballots and the move's marker only, and those deletes are granted there. `lambda/shared/prioritization_ballots.py`
+is the one place the partition, the marker and the merge are spelled.
+
+**Moving the ballots written before 8.00.00.** Until a board's done marker exists (`PRIORITIZATION_BALLOTS` /
+`MOVED`, a workspace's in `WS#{ws}#PRIORITIZATION_BALLOTS`), every reader and deleter reaches both partitions: the page
+read, the recompose's freeze check, the row delete's one transaction (both copies of a ballot go, counted once in
+`ballots_deleted`), a room vote's correction, voc-retention's erasures by email and by `ballot_id`, a workspace's
+export, its hard delete and the orphan sweep below. A ballot in both partitions (a save landed in the new one before
+the old one was moved: a save assigns only the fields it sends) reads as the old one with the new one's fields over it,
+which is what the save would have stored in place. `scripts/projects/move_ballots.py` moves them, one board at a time
+(the deployment's, `--workspace ws_…`, or `--all` with `--workspaces-table`; a workspace's `--apply` needs
+`--workspaces-table` or `WORKSPACES_TABLE` too, its records' copy): a dry run lists how many there are; with
+`--apply --operator ID`, for each one it copies the ballot with a conditional put (in one transaction with its row's
+`ballot_writes`, so a row delete that listed the ballots before the copy is cancelled, not left with a copy behind),
+reads the copy back and compares it, records the old one's removal first (`AUDIT#delete`, kind `prioritization_ballot`,
+reason "moved: copy verified", the row id, the reviewer's key segment and the partition it moved to, never the scores
+or notes; a workspace's record is copied into its own audit too), then deletes the old one only if it is unchanged
+since it was read. Once a fresh read finds no ballot left in the board's partition, it writes the marker, after which
+only the ballots' partition is read. A ballot changed between the steps is left and counted, and the marker waits for a
+second run, which goes on from where the first stopped (a copy already verified is not written again, a record is put
+only once). Its operator steps are in [deployment.md](deployment.md#move-the-prioritization-ballots-800). In 8.00.00
+the boards' own partitions keep their ballot deletes (voc-retention's, the projects API's) for the ballots not moved
+yet; **the release after 8.00.00 drops those deletes and the readers' second partition**, so every board must be
+moved before it is deployed.
+
+**What an erasure does to a ballot** ([source-policies.md](source-policies.md#retention-and-erasure)):
+an erasure by email without a source resolves the address to the person's account (a verified email only) and
+**deletes each of their ballots** (`sk=BALLOT#{row}#user:{sub}`, in the ballots' partition and, until the board is
+moved, in the board's), one conditioned delete each. **The team's scores
+change accordingly**: the read counts without the person's vote, so a row's means, `reviewer_count`, spread and
+composite move, and a row left with no vote reads as the read already defines (its legacy pre-ballot value counts
+again if it has one, else it reads as never scored). A row's `first_ballot_at` and `ballot_writes` are untouched. The
+erasure is recorded: one record pair per job in `AUDIT#tombstone#prioritization` (`ballots#{job}` and
+`ballots#{job}#done`), naming no board, row or person; the job row keeps the count. The table's point-in-time recovery
+keeps the deleted rows for up to 35 days, as for every erasure. The same erasure removes `lineage_ack.acknowledged_by`
+where it names them (a missing `acknowledged_by` marks an erased acknowledger) and turns `CONFIG.updated_by` into "Team
+member" where they saved it (matched by the editor's sub the setup keeps, `updated_by_sub`, never shown; a setup saved before it was kept is never rewritten: when its label is their username or name, compared as stored, it is listed on the erasure's review list as `prioritization/config`, for an admin to re-save if it was them, which puts the saving admin's own name), cutting `acknowledged_at` and `updated_at` to the day. The deployment's
+erasure walks the deployment's board and every workspace's (a former member's ballots stay on a board they left); a
+workspace's own erasure, that workspace's board only. A room vote (`anon:`) holds no person key, and
+its optional `display_name` is the voter's own words; since 8.00.00 it is erased by its `ballot_id`, which the vote
+page shows the voter once their ballot is recorded: an admin starts an erasure with `field: ballot_id` and that id
+(`POST /settings/erasure`, Administration → Privacy & access; 32 characters, no source), and voc-retention deletes that
+ballot on every board the job walks (the deployment's job: its own board and every listed workspace's, the copy the
+migration into `default` made among them; a workspace's own job: its board), its notes and name with it, the job's
+record first (`AUDIT#tombstone#prioritization` / `room#{job}`, naming nothing but the job and its legal basis;
+`lambda/jobs/retention/room_ballots.py`), counted in `board_ballots_erased`.
+
+### Orphaned ballots
+
+A row's delete takes its ballots in the same transaction, so a ballot whose row id names no row is one written
+before rows existed (keyed by a document id, deliberately not migrated) or one a defect left. The board's read drops it
+and logs `Discarded … prioritization ballot(s)` on every page load. `scripts/projects/remove_orphan_ballots.py`
+(8.00.00) removes them for one board (the deployment's, or `--workspace ws_…`'s, whose `--apply` also needs
+`--workspaces-table` or `WORKSPACES_TABLE`: each delete record is copied into the workspace's own `AUDIT#WS#{ws}`,
+which its export reads, and the run refuses before any read without it), in both of its ballot partitions
+until the board is moved (8.00.00): a dry run lists them by row and ballot kind; `--apply --operator ID` reads each one's row again (a row made meanwhile keeps its ballot), writes its
+delete record first (`AUDIT#delete` in voc-aggregates, kind `prioritization_ballot`, the board's workspace, the row id
+and the reviewer's key segment, never the scores or notes), then deletes it. A second run finds nothing.
 
 ## Routes
 
 | Method | Path | Who | Answers |
 |---|---|---|---|
-| GET | `/projects/prioritization` | signed-in | adds `axes` (as configured, archived ones included with `archived: true`) and `config_version`; `scores` and `aggregates` carry active metrics only; each aggregate has the per-metric means (top-level, keyed by id), `axis_counts`, `reviewer_count`, `score_spread`, `composite` (`null` when nothing weighted was scored) |
+| GET | `/projects/prioritization` | signed-in | adds `axes` (as configured, archived ones included with `archived: true`), `config_version` and `board_admin` (whether this caller administers the board: the setup save's and the row delete's own gate); `scores` and `aggregates` carry active metrics only; each aggregate has the per-metric means (top-level, keyed by id), `axis_counts`, `reviewer_count`, `score_spread`, `composite` (`null` when nothing weighted was scored) |
 | GET | `/projects/prioritization/config` | signed-in | `{axes, config_version, updated_at, updated_by}` |
-| PUT | `/projects/prioritization/config` | **admins** | body `{axes: AxisInput[], base_version}` (an axis without `builtin`; a new one without `id`) → 200 `{success, axes, config_version, updated_at, updated_by}`; 400 with a plain message (1–8 metrics in use, at least one with a weight above 0, at most 20 including archived, unknown id, a metric left out — "archive it instead", a name missing or too long, a bad weight or direction); 403 for a non-admin; 409 when `base_version` is not the stored version (someone else saved: reload) |
+| PUT | `/projects/prioritization/config` | **the board's admins** (the deployment's `admins` group on its board; a workspace's admin role on the workspace's) | body `{axes: AxisInput[], base_version}` (an axis without `builtin`; a new one without `id`) → 200 `{success, axes, config_version, updated_at, updated_by}`; 400 with a plain message (1–8 metrics in use, at least one with a weight above 0, at most 20 including archived, unknown id, a metric left out — "archive it instead", a name missing or too long, a bad weight or direction); 403 for anyone else; 409 when `base_version` is not the stored version (someone else saved: reload) |
 | PATCH | `/projects/prioritization` | signed-in | scores active metric ids only (1–5, clamped; 0/null = leave unchanged); an archived or unknown metric id → 400 |
+| PUT | `/projects/prioritization` | signed-in | refused: the retired whole-map overwrite (kept so the path never reaches `PUT /projects/{id}`) |
+| POST | `/projects/prioritization/rows` | edit on the project | ensure the project's default row exists (idempotent) and return it |
+| POST | `/projects/prioritization/rows/compose` | edit on the project | a new row of the named document ids (409 past 50 rows per project) |
+| PATCH | `/projects/prioritization/rows/{row_id}` | edit on the project | change an unballoted row's documents (409 once the row is locked) |
+| PUT | `/projects/prioritization/rows/{row_id}/lineage-ack` | edit on the project | see [Keep both versions](#keep-both-versions-lineage-acknowledgement) |
+| DELETE | `/projects/prioritization/rows/{row_id}` | the board's admins | the row and its ballots in one transaction (at most 98 ballots) |
 | GET | `/voting-sessions/{id}/config` | public | adds `axes: [{id, label, description, low_label, high_label, direction, builtin}]` — active metrics, no weights (`[]` for a closed or unknown room) |
 | POST | `/voting-sessions/{id}/submit` | public | scores active metric ids only; an archived or unknown id → 400 `reason: invalid` |
+
+**A room vote opened or closed is recorded (8.00.00, TENETS.md D4).** Each accepted `POST /voting-sessions` that opens a
+vote (not one that answers the vote already running) and each accepted `POST /voting-sessions/{id}/close` puts one
+create-only audit row (`lambda/shared/write_audit.py`): a workspace's in its own `AUDIT#WS#{ws}`, the
+deployment's in voc-aggregates' `AUDIT#write#{YYYY-MM-DD}`, with the route as declared, the row's and project's ids,
+the actor's kind (`admin`, `user`, `mcp`, `agent`, `plan`), the release and the time. Never the facilitator's sub and
+never the session id, which is the credential the room's QR carries. A row that cannot be written never fails the open
+or the close; it is logged and counted (`WriteAuditFailures`). The rows have the shape of the write audit of the other
+APIs (`lambda/shared/write_audit.py`).
 
 ## Keep both versions (lineage acknowledgement)
 

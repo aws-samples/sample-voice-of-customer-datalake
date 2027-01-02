@@ -1,0 +1,4 @@
+{
+  "$comment": "Native `title` attributes still on DOM elements (iframe excepted) and on Link / NavLink, per file: rule 16 of docs/kiro-design-system.md (use <Tooltip>). A ratchet: theme/tooltipUsage.test.ts fails when a file has more than its count, when a file not listed has any, and when a count falls without its entry falling with it (lower it; delete the entry at zero). The lint rule (voc-datalake/frontend/eslint.config.js, no-restricted-syntax) skips exactly these files. 253 in 154 files before 7.51.01; none since 8.00.00 (the document editor's and the flow canvas's last five moved onto <Tooltip> / <TruncatedText>), and no path may be listed again.",
+  "entries": []
+}

@@ -35,6 +35,9 @@ from shared.converse import (
     converse_detailed,
 )
 from shared.test.converse_fixtures import metric_recorder
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # Accepts temperature AND takes an explicit thinking budget.
 MODEL = 'global.anthropic.claude-sonnet-4-6'
@@ -210,6 +213,7 @@ class TestTheRequestOnTheWire:
 
         assert client.converse.call_args_list[1].kwargs['messages'] == [
             {'role': 'user', 'content': [{'text': 'Hi'}]},
+            # (8.00.00) the first continuation caches nothing of its own: a further one is rare (converse._CACHE_POINT)
             {'role': 'assistant', 'content': [{'text': 'Part one'}]},
             {'role': 'user', 'content': [{'text': (
                 'Continue the document exactly where you left off. Do not repeat any text you '
@@ -246,7 +250,8 @@ class TestTheTranscript:
             "INFO [BEDROCK] Attempt 1/5 for step 's'",
             "INFO [BEDROCK] Calling client.converse() for step 's'...",
             "INFO [BEDROCK] Response received for step 's' in 0.00s",
-            'INFO [BEDROCK] Usage: input_tokens=3, output_tokens=4, stop_reason=end_turn',
+            ('INFO [BEDROCK] Usage: input_tokens=3, output_tokens=4, cache_read_tokens=0, cache_write_tokens=0, '
+             'stop_reason=end_turn'),
             "INFO [BEDROCK] Extracted 5 chars from response for step 's' (stop_reason=end_turn)",
             "INFO [BEDROCK] Step 's' completed in 0.00s, response length: 5 chars",
         ]
@@ -257,7 +262,8 @@ class TestTheTranscript:
         converse('Hi', model_id=MODEL, step_name='s')
 
         lines = _lines(logs)
-        assert 'INFO [BEDROCK] Usage: input_tokens=0, output_tokens=0, stop_reason=unknown' in lines
+        assert ('INFO [BEDROCK] Usage: input_tokens=0, output_tokens=0, cache_read_tokens=0, cache_write_tokens=0, '
+                'stop_reason=unknown') in lines
         assert "INFO [BEDROCK] Extracted 2 chars from response for step 's' (stop_reason=)" in lines
 
     def test_a_throttle_retried_on_the_same_model(self, client, clock, jitter, logs):
@@ -274,7 +280,8 @@ class TestTheTranscript:
             "INFO [BEDROCK] Calling client.converse() for step 's'...",
             "INFO [BEDROCK] Response received for step 's' in 0.00s",
             "INFO [BEDROCK] Bedrock succeeded after 2 attempts for step 's'",
-            'INFO [BEDROCK] Usage: input_tokens=0, output_tokens=0, stop_reason=end_turn',
+            ('INFO [BEDROCK] Usage: input_tokens=0, output_tokens=0, cache_read_tokens=0, cache_write_tokens=0, '
+             'stop_reason=end_turn'),
             "INFO [BEDROCK] Extracted 2 chars from response for step 's' (stop_reason=end_turn)",
         ]
         clock.sleep.assert_called_once_with(1.25)
@@ -309,11 +316,11 @@ class TestTheTranscript:
     def test_the_raise_ceiling_message(self, client, logs):
         client.converse.return_value = _answer('', stop='max_tokens')
 
-        converse('Hi', model_id=MODEL, step_name='doc', max_tokens=64000)
+        converse('Hi', model_id=MODEL, step_name='doc', max_tokens=128000)
 
         assert (
-            "WARNING [BEDROCK] Step 'doc' produced no visible text at maxTokens=64000, which is "
-            "already at/above the raise ceiling (64000); no headroom to retry"
+            "WARNING [BEDROCK] Step 'doc' produced no visible text at maxTokens=128000, which is "
+            "already at/above the raise ceiling (128000); no headroom to retry"
         ) in _lines(logs)
 
     def test_the_deadline_message(self, client, logs):
@@ -553,7 +560,7 @@ class TestTheChain:
 
         chain_step.assert_called_once_with(
             prompt='', system_prompt='', max_tokens=4096, thinking_budget=0,
-            surface='default', max_retries=5, step_name='llm_step_1',
+            surface='default', max_retries=5, step_name='llm_step_1', cache_prefix='',
         )
 
     def test_a_steps_own_budget_and_no_previous_text_on_the_first_step(self, chain_step):
@@ -561,8 +568,17 @@ class TestTheChain:
 
         converse_module.converse_chain_detailed([{'user': 'a{previous}b', 'max_tokens': 1000}])
 
-        assert chain_step.call_args.kwargs['prompt'] == 'ab'
+        # (8.00.00) a step no other step shares a prefix with is one call: its prompt whole, no cache prefix
+        assert (chain_step.call_args.kwargs['cache_prefix'], chain_step.call_args.kwargs['prompt']) == ('', 'ab')
         assert chain_step.call_args.kwargs['max_tokens'] == 1000
+
+    def test_a_steps_shared_documents_are_the_prefix_and_its_own_prompt_follows(self, chain_step):
+        chain_step.return_value = ConverseResult(text='out')
+
+        converse_module.converse_chain_detailed([{'user': 'x'}, {'user': 'after {previous}', 'cache_prefix': 'DOCS'}])
+
+        assert (chain_step.call_args.kwargs['cache_prefix'], chain_step.call_args.kwargs['prompt']) == (
+            'DOCS', 'after out')
 
     def test_progress_spreads_15_to_75_percent_across_the_steps(self, chain_step):
         chain_step.return_value = ConverseResult(text='out')

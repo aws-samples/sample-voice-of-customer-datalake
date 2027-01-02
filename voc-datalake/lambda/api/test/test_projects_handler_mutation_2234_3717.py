@@ -28,6 +28,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from ballots_fixtures import cancelled_transaction
+from board_scope import deployment_board
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from test_projects_prioritization_ballots import (
@@ -57,17 +58,16 @@ from projects_handler import (
     ROW_ID_BYTES,
     _ballot_sk,
     _ballot_transact_items,
-    _cancelled_by_condition,
     _default_row_composition,
     _latest_prototype_id,
     _minted_row_id,
     _project_documents,
     _project_row_sort_keys,
     _reviewer_segment,
-    _row_ballot_sort_keys,
+    _row_ballot_keys,
+    _row_count_decrement,
     _row_holds_a_value_bearing_ballot,
     _scorable_documents,
-    _sibling_row_sk,
     _split_prioritization_partition,
     _transact_delete_row,
     _validated_row_document_ids,
@@ -172,7 +172,8 @@ class TestTheProjectRead:
         aggregates = FakeAggregatesTable()
         status, body = _compose_row(aggregates, projects, api_gateway_event, lambda_context,
                                     body=P1_PRD1)
-        assert (status, body['error']) == (404, 'Project p1 not found')
+        # The gate's 404 comes first since 7.198.00 (it reads a deployment admin's project too).
+        assert (status, body['error']) == (404, 'Project not found')
         assert aggregates.put_item_calls == []
 
 
@@ -253,8 +254,10 @@ class TestTheComposeRoute:
         )
 
     def test_a_failed_put_is_logged_and_named(self, api_gateway_event, lambda_context):
+        # (8.00.00, G232: the row's put is one transaction with its project's count; the count itself, missing, is
+        # computed and put first, so it is the transaction that fails here)
         aggregates = FakeAggregatesTable()
-        aggregates.put_item = MagicMock(side_effect=RuntimeError('boom'))
+        aggregates.meta.client.transact_write_items = MagicMock(side_effect=RuntimeError('boom'))
         logger = MagicMock()
         with patch('projects_handler.logger', logger):
             status, body = _compose_p1(aggregates, api_gateway_event, lambda_context)
@@ -272,13 +275,19 @@ class TestTheComposeRoute:
     def test_the_put_is_conditioned_on_the_key_being_free(self, api_gateway_event, lambda_context):
         aggregates = FakeAggregatesTable()
         _compose_p1(aggregates, api_gateway_event, lambda_context)
-        (put_kwargs,) = aggregates.put_item_calls
-        assert put_kwargs['ConditionExpression'] == 'attribute_not_exists(sk)'
+        # (8.00.00, G232: the row's put rides in one transaction with its project's count, and the count missing
+        # before is put once, create-only too)
+        (count_put,) = [put for put in aggregates.put_item_calls if put['Item']['sk'].startswith('ROWCOUNT#')]
+        assert (count_put['Item']['sk'], count_put['ConditionExpression']) == ('ROWCOUNT#p1', 'attribute_not_exists(sk)')
+        ((row_put, count_update),) = aggregates.transact_calls
+        assert row_put['Put']['ConditionExpression'] == 'attribute_not_exists(sk)'
+        assert row_put['Put']['Item']['sk'].startswith('ROW#')
+        assert count_update['Update']['Key']['sk'] == 'ROWCOUNT#p1'
 
 
 def _gate_refusing(refused_project_id: str) -> MagicMock:
     """A `_project_access_for` double that 404s `refused_project_id` and admits the rest."""
-    def gate(project_id, _caller, _level):
+    def gate(project_id, _caller, _level, _scope, **_keywords):
         if project_id == refused_project_id:
             raise NotFoundError(f'gated: {project_id}')
 
@@ -381,10 +390,16 @@ class TestTheRecomposeRoute:
         assert (status, body['error']) == (500, 'Failed to read the recomposed row back')
 
 
+#: (8.00.00, G164) The ballots' own partition: with its done marker, the only one a row's ballots are read in.
+BALLOTS_PK = 'PRIORITIZATION_BALLOTS'
+
+
 def _paged_table(*pages):
-    """A table whose `query` answers `pages` in order, then raises StopIteration (no infinite loop)."""
+    """A table whose `query` answers `pages` in order, then raises StopIteration (no infinite loop); its `get_item`
+    finds the ballots' done marker (8.00.00, G164), so a row's ballots are read in one partition, the ballots' own."""
     table = MagicMock()
     table.query.side_effect = list(pages)
+    table.get_item.return_value = {'Item': {'pk': BALLOTS_PK, 'sk': 'MOVED'}}
     return table
 
 
@@ -402,7 +417,7 @@ class TestTheFreezeReadOfARowsBallots:
         assert _row_holds_a_value_bearing_ballot(table, 'row-1') is False
         table.query.assert_called_once_with(
             KeyConditionExpression=(
-                Key('pk').eq(PRIORITIZATION_PK) & Key('sk').begins_with('BALLOT#row-1#')
+                Key('pk').eq(BALLOTS_PK) & Key('sk').begins_with('BALLOT#row-1#')
             ),
             ProjectionExpression='#axis_0, #axis_1, #axis_2, #axis_3, #notes',
             ExpressionAttributeNames={
@@ -499,28 +514,45 @@ class TestTheProjectRowCount:
         )
 
 
-class TestTheSiblingRow:
+class TestTheRowCountDecrement:
+    """8.00.00 (G232): the delete's fence is the project's row count, never a walk for one sibling row."""
+
     @pytest.mark.parametrize('project_id', ['', 7, None])
-    def test_a_row_without_a_project_has_no_sibling_and_reads_nothing(self, project_id):
+    def test_a_row_without_a_project_has_no_count_and_reads_nothing(self, project_id):
         table = MagicMock()
-        assert _sibling_row_sk(table, {'project_id': project_id}, 'row-1') is None
+        assert _row_count_decrement(table, {'project_id': project_id}, is_default=True) is None
+        table.get_item.assert_not_called()
         table.query.assert_not_called()
 
-    def test_two_rows_are_enough_to_find_one_other(self):
-        sort_keys = MagicMock(return_value=['ROW#row-1', 'ROW#row-2'])
-        table = MagicMock()
-        with patch('projects_handler._project_row_sort_keys', sort_keys):
-            assert _sibling_row_sk(table, {'project_id': 'p1'}, 'row-1') == 'ROW#row-2'
-        sort_keys.assert_called_once_with(table, 'p1', limit=2)
+    def test_a_default_row_counted_alone_has_none_and_a_composed_one_has_no_floor(self):
+        table = FakeAggregatesTable().seed_rows('row-1', project_id='p1', is_default=True)
+        assert _row_count_decrement(table, {'project_id': 'p1'}, is_default=True) is None
+        entry = _row_count_decrement(table, {'project_id': 'p1'}, is_default=False)
+        assert entry is not None
+        assert entry['Update']['ConditionExpression'] == 'attribute_exists(#rows)'
+
+    def test_a_default_row_with_a_sibling_keeps_one_row(self):
+        table = FakeAggregatesTable().seed_rows('row-1', project_id='p1', is_default=True)
+        table.seed_rows('row-2', project_id='p1', is_default=False)
+        entry = _row_count_decrement(table, {'project_id': 'p1'}, is_default=True)
+        assert entry is not None
+        assert entry['Update']['Key'] == {'pk': PARTITION, 'sk': 'ROWCOUNT#p1'}
+        assert entry['Update']['ExpressionAttributeValues'][':keep'] == 1
+
+    def test_a_stored_count_is_read_and_the_board_is_not_walked(self):
+        table = FakeAggregatesTable([{'pk': PARTITION, 'sk': 'ROWCOUNT#p1', 'rows': 3, 'project_id': 'p1'}])
+        with patch('projects_handler._project_row_sort_keys') as walk:
+            assert _row_count_decrement(table, {'project_id': 'p1'}, is_default=True) is not None
+        walk.assert_not_called()
 
 
 class TestTheDeletesBallotEnumeration:
     def test_the_query_is_consistent_and_projects_only_the_key(self):
         table = _paged_table({'Items': []})
-        assert _row_ballot_sort_keys(table, 'row-1') == []
+        assert _row_ballot_keys(table, 'row-1') == []
         table.query.assert_called_once_with(
             KeyConditionExpression=(
-                Key('pk').eq(PRIORITIZATION_PK) & Key('sk').begins_with('BALLOT#row-1#')
+                Key('pk').eq(BALLOTS_PK) & Key('sk').begins_with('BALLOT#row-1#')
             ),
             ProjectionExpression='sk',
             ConsistentRead=True,
@@ -531,7 +563,7 @@ class TestTheDeletesBallotEnumeration:
             {'Items': ['not-a-dict', {'sk': ''}, {}], 'LastEvaluatedKey': {'sk': 'K#1'}},
             {'Items': [{'sk': 'BALLOT#row-1#user:a'}]},
         )
-        assert _row_ballot_sort_keys(table, 'row-1') == ['BALLOT#row-1#user:a']
+        assert _row_ballot_keys(table, 'row-1') == [{'pk': BALLOTS_PK, 'sk': 'BALLOT#row-1#user:a'}]
         assert table.query.call_args.kwargs['ExclusiveStartKey'] == {'sk': 'K#1'}
 
     def test_more_ballots_than_one_transaction_holds_are_refused_and_logged(self):
@@ -543,7 +575,7 @@ class TestTheDeletesBallotEnumeration:
             patch('projects_handler.logger', logger),
             pytest.raises(ConflictError) as raised,
         ):
-            _row_ballot_sort_keys(table, 'row-1')
+            _row_ballot_keys(table, 'row-1')
         assert raised.value.message == (
             f'This row holds more than the {MAX_ROW_BALLOTS_PER_DELETE} ballots that can be '
             'removed together with it in one atomic write'
@@ -562,7 +594,7 @@ class TestTheDeletesBallotEnumeration:
             patch('projects_handler.logger', logger),
             pytest.raises(ServiceError) as raised,
         ):
-            _row_ballot_sort_keys(table, 'row-1')
+            _row_ballot_keys(table, 'row-1')
         assert raised.value.message == 'Too many ballots on this row to read in one request'
         logger.error.assert_called_once_with(
             "A prioritization row's ballots exceed %d query pages, so the delete cannot "
@@ -579,12 +611,8 @@ def _client_error(code):
 CONDITION_FAILED = {'Code': 'ConditionalCheckFailed'}
 
 
-class TestACancellationIsReadOffItsReasons:
-    def test_no_reason_list_is_not_a_condition(self):
-        assert _cancelled_by_condition(_client_error('TransactionCanceledException')) is False
-
-    def test_an_index_past_the_reasons_is_not_a_condition(self):
-        assert _cancelled_by_condition(cancelled_transaction([CONDITION_FAILED]), index=1) is False
+# (7.104.00) A cancellation with no reasons, or an index past them, is not a condition: shared/aws.py's
+# cancelled_by_condition, which the delete and the ballot save call, pinned in shared/test/test_aws.py.
 
 
 def _delete_through(error):
@@ -642,7 +670,7 @@ class TestTheDeleteRoute:
         with patch('projects_handler._require_row_project_edit', gate):
             status, body = _delete_row(_seeded_row1(), api_gateway_event, lambda_context, 'row-1')
         assert (status, body['error']) == (404, 'gated')
-        gate.assert_called_once_with('p1')
+        gate.assert_called_once_with('p1', for_cleanup=True)
 
     def test_a_row_without_a_project_is_not_gated(self, api_gateway_event, lambda_context):
         aggregates = _seeded_row1()
@@ -703,7 +731,8 @@ class TestTheDefaultRowCreate:
     ])
     def test_a_failed_put_is_logged_and_named(self, error, api_gateway_event, lambda_context):
         aggregates = FakeAggregatesTable()
-        aggregates.put_item = MagicMock(side_effect=error)
+        # The row's put is in one transaction with its project's row count (8.00.00, G232).
+        aggregates.meta.client.transact_write_items = MagicMock(side_effect=error)
         logger = MagicMock()
         with patch('projects_handler.logger', logger):
             status, body = _create_p1(aggregates, api_gateway_event, lambda_context)
@@ -716,7 +745,8 @@ class TestTheDefaultRowCreate:
         self, api_gateway_event, lambda_context,
     ):
         aggregates = FakeAggregatesTable()
-        aggregates.put_item = MagicMock(side_effect=_client_error('ConditionalCheckFailedException'))
+        aggregates.meta.client.transact_write_items = MagicMock(
+            side_effect=cancelled_transaction([CONDITION_FAILED, {'Code': 'None'}]))
         aggregates.get_item = MagicMock(return_value={})
         status, body = _create_p1(aggregates, api_gateway_event, lambda_context)
         assert (status, body['error']) == (500, 'Failed to read the prioritization row back')
@@ -842,3 +872,7 @@ class TestTheBallotTransaction:
             'ExpressionAttributeValues': values,
             'UpdateExpression': expression,
         }}
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

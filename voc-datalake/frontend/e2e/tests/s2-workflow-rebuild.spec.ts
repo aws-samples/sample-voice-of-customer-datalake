@@ -172,7 +172,7 @@ const panelOf = (page: Page): Locator => page.getByRole('complementary', { name:
 const paletteOf = (page: Page): Locator => page.getByRole('navigation', { name: text('editor.palette') })
 
 async function openWorkflowTab(page: Page, agentId: string): Promise<void> {
-  await page.goto(site(`/agents/${agentId}?tab=workflow`), { waitUntil: 'domcontentloaded' })
+  await page.goto(site(`/agents/${agentId}/workflow`), { waitUntil: 'domcontentloaded' })
   await settle(page, 800)
   await expect(page.locator('.react-flow__pane')).toBeVisible()
 }
@@ -311,7 +311,9 @@ test.describe('s2 workflow editor rebuilds the built-in (F4)', () => {
 
     await step(page, '01a-clear-canvas', async (r) => {
       await openWorkflowTab(page, agentId)
-      await page.getByRole('button', { name: text('editor.clear') }).click()
+      // Clear canvas is in the editor's More menu, beside Save (two buttons, design system rule 10).
+      await page.getByRole('button', { name: text('editor.moreActions'), exact: true }).click()
+      await page.getByRole('menuitem', { name: text('editor.clear') }).click()
       await dialogNamed(page, text('editor.clearTitle')).getByRole('button', { name: text('editor.clear') }).click()
       await expect(panelOf(page).getByText(text('editor.emptyCanvas'))).toBeVisible()
       await expect(page.locator('.react-flow__node-step')).toHaveCount(0)
@@ -388,7 +390,9 @@ test.describe('s2 workflow editor rebuilds the built-in (F4)', () => {
     await step(page, '02-user-read-only', async (r) => {
       await openWorkflowTab(page, agentId)
       for (const button of await paletteOf(page).getByRole('button').all()) await expect(button).toBeDisabled()
-      await expect(page.getByRole('button', { name: text('editor.clear') })).toHaveCount(0)
+      await page.getByRole('button', { name: text('editor.moreActions'), exact: true }).click()
+      await expect(page.getByRole('menuitem', { name: text('editor.clear') })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       const saved = (await api('user', 'GET', `/workflows/${requireId(readState().workflowId, 'workflow')}`)).body
       const reviewer = readDefinition(saved).steps.find((s) => s.type === 'final_review')
       await selectStepByTitle(page, requireId(reviewer?.title, 'final review step'))

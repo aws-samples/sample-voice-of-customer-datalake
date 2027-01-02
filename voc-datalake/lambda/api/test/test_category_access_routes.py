@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 from unittest.mock import MagicMock, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from category_access_fixtures import (
     CATEGORIES_CONFIG,
     RESTRICTED_CLAIMS,
@@ -45,7 +46,7 @@ class TestFeedbackFormSubmissions:
 
     def test_submissions_and_stats_cover_only_visible_categories(self, api_gateway_event, lambda_context):
         aggregates = aggregates_with(
-            self.FORM, CATEGORIES_CONFIG, {**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+            self.FORM, CATEGORIES_CONFIG, {**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
         _, body = self._call(api_gateway_event, lambda_context, '/feedback-forms/f1/submissions', aggregates)
         assert [s['feedback_id'] for s in body['submissions']] == ['a']
         assert body['stats'] == {'total_submissions': 1, 'avg_rating': 5.0, 'rating_count': 1}
@@ -88,7 +89,7 @@ class TestUserCategoryAccess:
         assert status == 200
         assert body['categories'] == ['delivery']
         assert body['all'] is False
-        stored = aggregates.get_item(Key=access_key(RESTRICTED_SUB))['Item']
+        stored = aggregates.get_item(Key=access_key(RESTRICTED_SUB, workspace=None))['Item']
         assert stored['categories'] == ['delivery']
         assert stored['updated_by'] == 'test-user-id'
         _, body = self._call(api_gateway_event, lambda_context, aggregates, 'GET')
@@ -157,7 +158,7 @@ class TestGetCategoriesConfig:
 
     def test_restricted_caller_gets_scoped_categories_without_owner_identity(
             self, api_gateway_event, lambda_context):
-        aggregates = aggregates_with(self.CONFIG, {**access_key(RESTRICTED_SUB), 'categories': ['delivery']})
+        aggregates = aggregates_with(self.CONFIG, {**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']})
         body = self._get(api_gateway_event, lambda_context, aggregates, claims=RESTRICTED_CLAIMS)
         assert body == {'categories': [{'name': 'delivery', 'product': 'Shop', 'owners': [{'username': 'olga'}]}],
                         'updated_at': 'then'}
@@ -212,10 +213,12 @@ class TestProjectJobsCaptureScope:
         # The project-exists read before every job row is covered by test_project_jobs_access.py
         # against moto; here it is doubled so only the scope capture is under test.
         with self._scoped_project(), \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
                 patch('projects_handler.invoke_lambda_async') as invoke_async, \
-                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': '', 'DOCUMENT_STATE_MACHINE_ARN': ''}), \
-                patch('projects_handler.run_research', return_value={'success': True}):
+                patch('projects_handler.ensure_research_feedback'), \
+                patch('projects_handler.boto3.client', return_value=MagicMock()), \
+                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': 'arn:sm:research', 'DOCUMENT_STATE_MACHINE_ARN': ''}):
             response = lambda_handler(event, lambda_context)
         assert response['statusCode'] == 200, response['body']
         return create_job.call_args.args[3], invoke_async
@@ -241,17 +244,6 @@ class TestProjectJobsCaptureScope:
                                 {**forged, 'output_type': 'prd', 'document_ids': []})
         assert config['category_scope'] == self.EXPECTED
 
-    def test_research_fallback_reads_under_the_callers_scope(self, api_gateway_event, lambda_context):
-        from projects_handler import lambda_handler
-        event = api_gateway_event(method='POST', path='/projects/p1/research',
-                                  path_params={'project_id': 'p1'}, body={})
-        with self._scoped_project(), \
-                patch('projects_handler.create_job', return_value=('job-1', {})), \
-                patch.dict('os.environ', {'RESEARCH_STATE_MACHINE_ARN': ''}), \
-                patch('projects_handler.run_research', return_value={'success': True}) as run:
-            assert lambda_handler(event, lambda_context)['statusCode'] == 200
-        assert run.call_args.kwargs['category_scope'] == self.EXPECTED
-
     @pytest.mark.parametrize(('path', 'job_type', 'target'), [
         ('/projects/p1/prfaq-autofill', 'assist_prfaq_autofill', 'autofill_prfaq_questions'),
         ('/projects/p1/research/suggest-questions', 'assist_research_questions', 'suggest_research_questions'),
@@ -271,7 +263,7 @@ class TestProjectJobsCaptureScope:
         assert config['category_scope'] == self.EXPECTED
         # The worker reads under the stored scope, never one the body forged.
         with patch(f'projects.{target}', return_value={}) as assist:
-            projects_handler.ASSIST_WORK[job_type].run(config)
+            projects_handler.ASSIST_WORK[job_type].run(config, None)
         assert assist.call_args.kwargs['category_scope'] == self.EXPECTED
 
 
@@ -281,11 +273,11 @@ class TestSyncProjectReadsIgnoreAForgedScope:
         caller_scope = {'all': False, 'categories': ['delivery']}
         forged = {'days': 7, 'category_scope': {'all': True, 'categories': []}}
         with patch('projects.get_feedback_context', return_value=[]) as fetch:
-            projects.get_scoped_feedback_context(forged, 10, caller_scope)
+            projects.get_scoped_feedback_context(forged, 10, caller_scope, workspace=None)
         assert fetch.call_args.args[0] == {'days': 7, 'date_basis': 'imported', 'category_scope': caller_scope}
 
     def test_unscoped_reads_drop_a_forged_scope_too(self):
         import projects
         with patch('projects.get_feedback_context', return_value=[]) as fetch:
-            projects.get_scoped_feedback_context({'category_scope': {'all': True}}, 10, None)
+            projects.get_scoped_feedback_context({'category_scope': {'all': True}}, 10, None, workspace=None)
         assert fetch.call_args.args[0] == {'date_basis': 'imported'}

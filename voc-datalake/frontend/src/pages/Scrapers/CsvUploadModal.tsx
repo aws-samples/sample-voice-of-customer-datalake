@@ -26,8 +26,10 @@ import { useTranslation } from 'react-i18next'
 import { datasetNameProblem } from '../../api/csvDatasetSchema'
 import { useInvalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import { MANUAL_IMPORT_SOURCE } from '../../api/sourceProfilesApi'
+import MicroFeedback from '../../components/MicroFeedback/MicroFeedback'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import SourceProfileSelect from '../../components/DimensionFields/SourceProfileSelect'
+import ImportPolicyNote from './ImportPolicyNote'
 import { useDimensionsConfig, useSourceProfiles } from '../../hooks/useDimensions'
 import CsvColumnMapping from './CsvColumnMapping'
 import { mappingProblem } from './csvColumns'
@@ -37,6 +39,7 @@ import { useCsvSelection } from './useCsvSelection'
 import RadarSourcePicker from './RadarSourcePicker'
 import CsvDatasetField from './CsvDatasetField'
 import CsvUpdatePreview from './CsvUpdatePreview'
+import UnredactedRows from './UnredactedRows'
 import { useCsvUploadFlow } from './useCsvUploadFlow'
 import type { CsvUploadFlow } from './useCsvUploadFlow'
 import type { CsvDatasetPreview, CsvUploadResult } from '../../api/csvDatasetSchema'
@@ -213,6 +216,7 @@ function UploadForm(props: UploadFormProps) {
     <>
       <FormatGuide onDownload={downloadCsvTemplate} />
       <SourceProfileSelect value={props.sourceId} onChange={props.onSourceIdChange} disabled={props.busy} />
+      <ImportPolicyNote source={props.sourceId} className="text-xs text-muted" />
       <RadarSourcePicker value={props.radarKey} onChange={props.onRadarKeyChange} disabled={props.busy} />
       <div>
         <label htmlFor={channelId} className="block text-sm font-medium text-text mb-1">{t('csvUpload.defaultSourceLabel')}</label>
@@ -359,6 +363,8 @@ function SuccessView({
   readonly onClose: () => void
 }) {
   const { t } = useTranslation('scrapers')
+  // In-app micro-feedback (7.66.00): one finished upload is one instance (the upload answers no run id).
+  const [feedbackInstance] = useState(() => crypto.randomUUID())
   return (
     <div className="text-center py-4">
       <CheckCircle className="mx-auto h-10 w-10 text-ok mb-3" />
@@ -376,6 +382,9 @@ function SuccessView({
           {t('csvUpload.preview.resultUnchanged', { count: result.counts.unchanged })}
         </p>
       ) : null}
+      {result.redaction_unavailable === undefined ? null : (
+        <UnredactedRows count={result.redaction_unavailable.count} names={result.redaction_unavailable.rows.map(String)} noun="rows" />
+      )}
       {result.warnings && result.warnings.length > 0 ? (
         <div className="text-left text-xs bg-warn-subtle border border-warn/30 rounded-sm p-3 mb-3 max-h-40 overflow-y-auto">
           <div className="font-medium text-warn mb-1">
@@ -386,6 +395,7 @@ function SuccessView({
           </ul>
         </div>
       ) : null}
+      <MicroFeedback action="import" instance={feedbackInstance} className="mb-3 text-left" />
       <button onClick={onClose} className="btn btn-primary">
         {t('csvUpload.done', { defaultValue: 'Done' })}
       </button>

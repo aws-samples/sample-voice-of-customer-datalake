@@ -36,6 +36,7 @@ from handler_log import handler_info
 from moto_helpers import rest_event
 
 import mcp_tokens_handler as h
+from shared import mcp_creator_index, mcp_workspace_pin
 from shared import mcp_global_tokens as gt
 from shared.project_access import Caller
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
@@ -73,7 +74,7 @@ def _row(world: World, token_id: str) -> dict:
     return world.projects.get_item(Key={'pk': gt.GLOBAL_TOKEN_PK, 'sk': gt.token_sk(token_id)})['Item']
 
 
-def _audit(world: World, token_id: str, at: datetime, tool: str = 'list_projects') -> dict:
+def _audit(world: World, token_id: str, at: datetime, tool: str = 'projects_list') -> dict:
     item = gt.audit_item(token_id, tool=tool, project_id=None, outcome=gt.OUTCOME_OK, now=at)
     world.jobs.put_item(Item=item)
     return item
@@ -138,15 +139,17 @@ class TestOnlyAPersonManagesTokens:
 
     def test_a_delegated_caller_with_a_blank_subject_is_refused(self):
         caller = Caller(subject='', delegated=True)
+        # create=True: Powertools sets `current_event` only once the app resolved a request, and under pytest-xdist
+        # this test can be the first of its worker (as test_chat_handler.py's patches already allow for).
         with patch.object(h.project_gate, 'caller_from_event', return_value=caller), \
-                patch.object(h.app, 'current_event'), \
+                patch.object(h.app, 'current_event', create=True), \
                 pytest.raises(h.AuthorizationError, match=r'^Only a signed-in user can manage MCP tokens$'):
             h._caller()
 
     def test_a_person_is_returned_as_is(self):
         caller = Caller(subject='person', username='p')
         with patch.object(h.project_gate, 'caller_from_event', return_value=caller), \
-                patch.object(h.app, 'current_event'):
+                patch.object(h.app, 'current_event', create=True):
             assert h._caller() is caller
 
 
@@ -225,22 +228,31 @@ class TestRowsMintedBy:
         keys = table.meta.client.batch_get_item.call_args.kwargs['RequestItems']['projects']['Keys']
         assert keys == [{'pk': 'MCPGTOKEN', 'sk': 'TOKEN#tok_a'}]  # a malformed pointer id is never read
 
-    def test_without_the_marker_the_legacy_token_rows_are_merged_once(self):
+    def test_without_the_marker_the_list_completes_the_index_and_merges_the_callers_rows(self):
+        # (8.00.00, G113) The pass (shared/mcp_creator_index.py, its own tests in test_mcp_tokens_creator_index.py)
+        # takes the old layout's place: its rows for the caller are merged once, its outcome remembered.
         legacy = {'token_id': 'tok_old', 'created_by': 'me'}
         indexed = {'token_id': 'tok_a', 'created_by': 'me'}
-        table = self._table([{'Items': [{'token_id': 'tok_a'}]}, {'Items': [legacy, indexed]}], [indexed],
-                            marker=False)
+        table = self._table([{'Items': [{'token_id': 'tok_a'}]}], [indexed], marker=False)
+        found = mcp_creator_index.IndexPass(rows=[legacy, dict(indexed)], complete=True)
         with patch.object(h, 'get_projects_table', return_value=table), \
-                patch.dict(h._index_state, {'complete': False}):
+                patch.dict(h._index_state, {'complete': False}), \
+                patch.object(mcp_creator_index, 'index_pass', return_value=found) as index_pass:
             assert h._rows_minted_by('me') == [indexed, legacy]
-            assert h._index_state['complete'] is False
+            assert h._index_state['complete'] is True
+        index_pass.assert_called_once()
+        assert index_pass.call_args.args[:2] == (table, 'me')
         table.get_item.assert_called_once_with(Key={'pk': 'MCPGTOKEN', 'sk': 'MIGRATION#creator-index'},
                                                ConsistentRead=True)
-        legacy_kwargs = table.query.call_args_list[1].kwargs
-        _, sk_condition = legacy_kwargs['KeyConditionExpression']._values
-        assert (sk_condition.expression_operator, sk_condition._values[1]) == ('begins_with', 'TOKEN#')
-        filter_name, filter_value = legacy_kwargs['FilterExpression']._values
-        assert (filter_name.name, filter_value) == ('created_by', 'me')
+
+    def test_a_pass_that_is_not_complete_leaves_the_next_read_to_try_again(self):
+        table = self._table([{}], [], marker=False)
+        found = mcp_creator_index.IndexPass(rows=[], complete=False)
+        with patch.object(h, 'get_projects_table', return_value=table), \
+                patch.dict(h._index_state, {'complete': False}), \
+                patch.object(mcp_creator_index, 'index_pass', return_value=found):
+            assert h._rows_minted_by('me') == []
+            assert h._index_state['complete'] is False
 
     @pytest.mark.parametrize('subject', ['', 'a#b'])
     def test_a_subject_that_could_address_another_prefix_is_refused(self, subject):
@@ -373,7 +385,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
         status, body = world.tokens_api(username, 'POST', '/connect/tokens',
                                         {'name': 'x', 'scope': 'read', 'project_id': project_id})
         assert status == 404
-        assert body == {'success': False, 'error': 'Project not found'}
+        assert body == {'success': False, 'error': 'Project not found', 'code': 'pin_not_found'}
 
     def test_an_admin_may_pin_any_existing_project(self, world):
         assert world.mint('root', scope='read', project_id=BETA)['project_id'] == BETA
@@ -384,7 +396,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
         with patch.object(h, 'get_projects_table', return_value=table), \
                 patch.object(h.project_gate, 'require_project_level') as require, \
                 patch.object(h.project_gate, 'read_gate_meta', return_value={'pk': 'x'}) as read_meta:
-            assert h._token_project({'project_id': ALPHA}, caller) == ALPHA
+            assert h._token_project({'project_id': ALPHA}, caller, None) == ALPHA
             require.assert_called_once()
             read_gate, passed_caller, level = require.call_args.args
             assert passed_caller is caller
@@ -392,7 +404,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
             # The gate's reader is lazy: only the gate decides whether to spend the read.
             read_meta.assert_not_called()
             assert read_gate() == {'pk': 'x'}
-            read_meta.assert_called_once_with(table, ALPHA)
+            read_meta.assert_called_once_with(table, ALPHA, workspace=None)
 
 
 def _mint_as_alice(world) -> tuple[int, dict]:
@@ -434,7 +446,17 @@ class TestTheActiveTokenCap:
 
 
 class TestWhatAMintWrites:
-    def test_the_row_and_the_answer(self, world):
+    """What a mint itself writes and logs, on a deployment whose creator index is complete (8.00.00, G113: until its
+    mark exists, the mint's count of the minter's tokens runs the index's own pass, test_mcp_tokens_creator_index.py,
+    which writes the mark and logs it)."""
+
+    @pytest.fixture
+    def indexed(self, world):
+        world.projects.put_item(Item=dict(mcp_creator_index.MARK_KEY))
+        return world
+
+    def test_the_row_and_the_answer(self, indexed):
+        world = indexed
         with patch.object(h, '_now', return_value=T0), handler_info(h.logger) as info:
             minted = world.mint('alice', name='laptop', scope='write', project_id=GAMMA, expires_in_days=7)
         expires_at = (T0 + timedelta(days=7)).isoformat()
@@ -465,24 +487,29 @@ class TestWhatAMintWrites:
             'revoked_at': None,
             'status': 'active',
             'can_run_agents': False,
+            'workspace_id': None,
         }
         info.assert_called_once_with('Minted global MCP token',
-                                     extra={'token_id': minted['token_id'], 'scope': 'write', 'pinned': True})
+                                     extra={'token_id': minted['token_id'], 'scope': 'write', 'pinned': True,
+                                            'in_workspace': False})
 
-    def test_an_admin_row_records_it_and_an_unpinned_mint_logs_pinned_false(self, world):
+    def test_an_admin_row_records_it_and_an_unpinned_mint_logs_pinned_false(self, indexed):
+        world = indexed
         with handler_info(h.logger) as info:
             minted = world.mint('root', name='r', scope='read')
         row = _row(world, minted['token_id'])
         assert row['minted_by_admin'] is True
         assert row['created_by_username'] == 'root'
         info.assert_called_once_with('Minted global MCP token',
-                                     extra={'token_id': minted['token_id'], 'scope': 'read', 'pinned': False})
+                                     extra={'token_id': minted['token_id'], 'scope': 'read', 'pinned': False,
+                                            'in_workspace': False})
 
     def test_the_token_and_its_pointer_are_one_transaction_of_fresh_keys(self, lambda_context):
         table = MagicMock()
         table.name = 'projects'
         table.query.return_value = {'Items': []}
-        with patch.object(h, '_now', return_value=T0):
+        # (the index's mark seen by this warm container: no pass, so no mark put)
+        with patch.object(h, '_now', return_value=T0), patch.dict(h._index_state, {'complete': True}):
             status, _ = _mock_table_call('POST', '/connect/tokens', table, lambda_context,
                                          body={'name': 'x', 'scope': 'read'})
         assert status == 200
@@ -513,6 +540,10 @@ class TestList:
         }
         assert root['can_mint_agent_runner'] is True
         assert h.GLOBAL_ENDPOINT_PATH == '/mcp/global'
+        # Inside a workspace no token is offered agents_run, whoever mints it: the admin's answer says so too.
+        event = rest_event('GET', '/connect/tokens', claims=world.claims('root'))
+        event['headers'] = {**(event.get('headers') or {}), 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}
+        assert json.loads(h.lambda_handler(event, world.context)['body'])['can_mint_agent_runner'] is False
 
     def test_newest_first_and_a_row_without_created_at_sorts_last(self, world):
         # Stored in sort-key order aaaa < mmmm < zzzz, deliberately the REVERSE of recency,
@@ -732,3 +763,67 @@ class TestTokenDetail:
         assert status == 200
         assert jobs.query.call_args.kwargs['ExclusiveStartKey'] == cursor
         assert body == {'token': gt.token_view(_stored_row(), T0), 'events': [], 'next_cursor': None}
+
+
+
+def test_a_token_minted_inside_a_workspace_records_it(world, monkeypatch):
+    """The mint request's resolved workspace (shared/request_workspace.py) goes on the row; its view names it."""
+    from shared.workspace import WorkspaceContext
+
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    context = WorkspaceContext(ws=ws, role='editor', name='Acme Outfitters', slug='acme', platform_admin=False)
+    asked: list[dict] = []
+
+    def resolved(_event, _public_error, **options):
+        asked.append(options)
+        return context
+
+    monkeypatch.setattr(mcp_workspace_pin, 'request_workspace', resolved)
+    minted = world.mint('alice', scope='read')
+    assert _row(world, minted['token_id'])[gt.WORKSPACE_ATTRIBUTE] == ws
+    assert minted['workspace_id'] == ws
+    # From the table (a removed member cannot mint there) and never as a platform admin's entry.
+    assert asked == [{'fresh': True, 'elevate': False}]
+
+
+@pytest.mark.parametrize(('groups', 'status', 'error'), [
+    ('platform-admins', 403, mcp_workspace_pin.NOT_A_MEMBER),
+    ('admins', 404, 'Workspace not found'),
+    ('users', 404, 'Workspace not found'),
+], ids=['platform-admin', 'deployment-admin', 'anyone-else'])
+def test_a_non_member_cannot_mint_a_token_for_the_workspace(world, monkeypatch, groups, status, error):
+    """A platform admin may enter the workspace, but a token's calls carry no group: only a member's would work."""
+    from shared.exceptions import NotFoundError
+
+    def not_a_member(_event, _public_error, **_options):
+        raise NotFoundError('Workspace not found')
+
+    monkeypatch.setattr(mcp_workspace_pin, 'request_workspace', not_a_member)
+    claims = {**world.claims('alice'), 'cognito:groups': groups}
+    event = rest_event('POST', '/connect/tokens', claims=claims, body={'name': 'x', 'scope': 'read'})
+    response = h.lambda_handler(event, world.context)
+    assert (response['statusCode'], json.loads(response['body'])['error']) == (status, error)
+
+
+@pytest.mark.parametrize(('username', 'role', 'by_admin'), [
+    ('alice', 'admin', True),
+    ('alice', 'editor', False),
+    ('root', 'editor', False),
+    ('root', 'viewer', False),
+], ids=['its-admin', 'its-editor', 'deployment-admin-its-editor', 'deployment-admin-its-viewer'])
+def test_a_workspace_tokens_admin_backing_is_its_makers_role_there(world, monkeypatch, username, role, by_admin):
+    """8.00.00: inside a workspace ``minted_by_admin`` is the maker's admin role in that workspace (its admin-only
+    tools, the leadership view's), never the deployment's ``admins`` group, which grants nothing there."""
+    from shared.workspace import WorkspaceContext
+
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    context = WorkspaceContext(ws=ws, role=role, name='Example Air', slug='example-air', platform_admin=False,
+                               member_role=role)
+    monkeypatch.setattr(mcp_workspace_pin, 'request_workspace', lambda _event, _error, **_options: context)
+    minted = world.mint(username, scope='read')
+    assert _row(world, minted['token_id'])['minted_by_admin'] is by_admin
+
+
+def test_a_deployment_tokens_admin_backing_is_still_the_admins_group(world):
+    assert _row(world, world.mint('root', scope='read')['token_id'])['minted_by_admin'] is True
+    assert _row(world, world.mint('alice', scope='read')['token_id'])['minted_by_admin'] is False

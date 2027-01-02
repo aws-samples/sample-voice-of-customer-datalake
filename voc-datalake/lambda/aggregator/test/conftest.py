@@ -12,6 +12,10 @@ def pytest_configure(config):
         'markers',
         'real_watermark: run the real earliest-date watermark write in record_handler',
     )
+    config.addinivalue_line(
+        'markers',
+        "real_source_counters_from: run the real per-source counters' start row write in record_handler",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -30,6 +34,24 @@ def _no_dedupe_table_unless_a_test_names_one(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _every_workspace_is_active(monkeypatch):
+    """Every workspace a record names is active, unless a test restores the real check (test_workspace_status.py):
+    the suites here have no voc-workspaces table, and the status read has its own tests."""
+    from aggregator import handler
+
+    monkeypatch.setattr(handler, 'workspace_active', lambda _scope: True)
+
+
+@pytest.fixture(autouse=True)
+def _no_stale_day_writes(monkeypatch):
+    """(8.00.00, G114) The days of a skipped record are not written, unless a test restores a recorder of its own
+    (test_inactive_stale_days.py): the suites here have no voc-workspaces table."""
+    from aggregator import handler
+
+    monkeypatch.setattr(handler, 'note_stale_days', lambda _ws, _days: None)
+
+
+@pytest.fixture(autouse=True)
 def _earliest_date_watermark(request, monkeypatch):
     """Stub the earliest-date watermark write unless a test opts in.
 
@@ -40,18 +62,29 @@ def _earliest_date_watermark(request, monkeypatch):
     `lower_earliest_date` also memoises per container; reset both ways.
     """
     from aggregator import handler
+    from shared.data_version import BatchBump
 
     handler._known_earliest_date = None
+    # A fresh batch counter per test: marks another test left are never flushed into this one's data_version.
+    monkeypatch.setattr(handler, 'data_changed', BatchBump(handler.bump_data_version))
     if request.node.get_closest_marker('real_watermark') is None:
         monkeypatch.setattr(handler, 'lower_earliest_date', lambda _date: None)
     yield
     handler._known_earliest_date = None
 
-# NO FIXTURE HERE SAYS WHICH DEPLOY WROTE IT, and that is the point. Whether an
-# item's insert ran before the persona axis moved is not a property of the item at
-# all — it is whether the archetype row its decrement names EXISTS, which
-# `update_counter` reports back and a test arranges on the table. See
-# `_reverse_a_pre_deploy_persona_row`.
+
+@pytest.fixture(autouse=True)
+def _source_counters_from_row(request, monkeypatch):
+    """Stub the per-source counters' start row (8.00.00, `mark_source_counters_from`) unless a test opts in: it is one
+    more `update_item` on the aggregates table at a scope's first INSERT, which the suites here would read as a counter
+    write. It memoises per container; reset both ways."""
+    from aggregator import handler
+
+    handler._known_source_counters_from.clear()
+    if request.node.get_closest_marker('real_source_counters_from') is None:
+        monkeypatch.setattr(handler, 'mark_source_counters_from', lambda: None)
+    yield
+    handler._known_source_counters_from.clear()
 
 
 @pytest.fixture
@@ -114,11 +147,6 @@ def sample_anonymous_feedback_item():
     field put 99.97% of a 6,239-item corpus in one `Unknown` bucket, which is why
     the axis buckets by `persona_type`. A fixture, because the two fixtures above
     both carry a name and so cannot tell the two fields apart.
-
-    Also the shape that shows the pre-deploy fallback is not triggered by an item's
-    PERSONA SHAPE: an anonymous item written before the axis moved looks exactly like
-    this one, and its insert still counted it under the old default. What separates
-    them is whether the archetype row exists, which is a fact about the table.
     """
     return {
         'pk': 'SOURCE#webscraper',
@@ -131,43 +159,6 @@ def sample_anonymous_feedback_item():
         'sentiment_score': Decimal('-0.4'),
         'urgency': 'low',
         'persona_type': 'churn_risk',
-    }
-
-
-@pytest.fixture
-def sample_pre_deploy_feedback_item():
-    """An old image arranged so the two persona derivations name DIFFERENT rows.
-
-    A `persona_name` and no `persona_type`, which is what lets a test see WHICH row a
-    write went to — an item carrying both cannot, because then only the value differs
-    and not the derivation.
-
-    ⚠️ THIS IS NOT "THE PRE-DEPLOY SHAPE", and reading it as one is a mistake this
-    fixture has invited before. `processor/handler.py` has written both persona fields
-    since the initial commit, so the axis move changed only the READER: a real
-    pre-deploy item usually carries a `persona_type` too, the dominant one being
-    `sample_anonymous_feedback_item`'s shape exactly. Nothing on an item says which
-    deploy inserted it, which is why the fallback triggers on the archetype ROW being
-    absent instead — a fact about the table, arranged per test.
-
-    The subject of TestAPreDeployImageIsReversedOnTheRowItsInsertCreated in
-    test_handler.py — the only case in which the reversal reads the old field, and
-    the reason it may.
-    """
-    return {
-        'pk': 'SOURCE#webscraper',
-        'sk': 'FEEDBACK#legacy1',
-        'feedback_id': 'legacy1',
-        'date': '2025-01-15',
-        'source_platform': 'webscraper',
-        'category': 'delivery',
-        'sentiment_label': 'neutral',
-        # No `sentiment_score`. `apply_feedback` writes the running average only for
-        # a scored item, so leaving it off keeps this fixture's writes to the
-        # counters — which is all its tests are about — without an average write
-        # needing to be filtered out of every assertion.
-        'urgency': 'low',
-        'persona_name': 'Veronica Chen',
     }
 
 

@@ -9,8 +9,9 @@ import type { DragEvent, KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { CircleX, Flag, GripVertical, Sparkles } from 'lucide-react'
+import { TruncatedText } from '../../../components/Tooltip/TruncatedText'
 import type { Ending, FormLanguage } from '../model/formsV2'
-import { textIn } from '../model/i18nText'
+import { headlineShown } from '../model/recall'
 import ActionsMenu from '../ui/ActionsMenu'
 import type { MenuAction } from '../ui/ActionsMenu'
 import type { CardDrag } from './QuestionCard'
@@ -30,8 +31,7 @@ export default function EndingCard({ ending, index, total, language, selected, h
   drag: CardDrag
 }>) {
   const { t } = useTranslation('feedbackForms')
-  const title = textIn(ending.title, language)
-  const shown = title === '' ? t('endings.untitled') : title
+  const title = headlineShown(ending.title, language)
   const onKey = (event: KeyboardEvent<HTMLLIElement>) => { moveOnArrowKeys(event, index, total, onMove) }
   const allowDrop = (event: DragEvent<HTMLLIElement>) => { event.preventDefault(); drag.onDragOver() }
   return (
@@ -45,12 +45,12 @@ export default function EndingCard({ ending, index, total, language, selected, h
         <button type="button" data-card-id={ending.id} aria-current={selected ? 'true' : undefined} onClick={onSelect}
           className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md text-left focus-ring">
           <Flag size={14} className={clsx('shrink-0', selected ? 'text-text' : 'text-muted')} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-sm text-text-strong" title={shown}>{shown}</span>
+          <TruncatedText as="span" className="min-w-0 flex-1 truncate text-sm text-text-strong" text={title === '' ? t('endings.untitled') : title} />
           {index === 0 && <span className="badge badge-muted">{t('endings.default')}</span>}
           {hasError && <span className="badge badge-danger inline-flex items-center gap-1"><CircleX size={12} aria-hidden="true" />{t('questionList.problem')}</span>}
           {aiMarked && <span className="badge badge-aim inline-flex items-center gap-1"><Sparkles size={12} aria-hidden="true" />{t('questionList.ai')}</span>}
         </button>
-        <ActionsMenu label={t('endings.cardMenu', { title: shown })} items={menu} />
+        <ActionsMenu label={t('endings.cardMenu', { title: title === '' ? t('endings.untitled') : title })} items={menu} />
       </div>
     </li>
   )

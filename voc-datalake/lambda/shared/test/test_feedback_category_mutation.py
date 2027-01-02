@@ -81,12 +81,13 @@ class TestCategoriesConfigFallsBackToDefaults:
     def test_configured_categories_are_returned_as_read(self):
         table = object()
         with patch.object(fc, 'read_categories_config', return_value=[{'name': 'a'}]) as read:
-            assert fc.categories_config(table) == [{'name': 'a'}]
-        read.assert_called_once_with(table)
+            assert fc.categories_config(table, workspace=None) == [{'name': 'a'}]
+        # The deployment's categories: no workspace scope.
+        read.assert_called_once_with(table, workspace=None)
 
     def test_empty_config_yields_one_entry_per_default_category(self):
         with patch.object(fc, 'read_categories_config', return_value=[]):
-            assert fc.categories_config(object()) == [
+            assert fc.categories_config(object(), workspace=None) == [
                 {'name': 'delivery'}, {'name': 'customer_support'}, {'name': 'product_quality'},
                 {'name': 'pricing'}, {'name': 'website'}, {'name': 'app'}, {'name': 'billing'},
                 {'name': 'returns'}, {'name': 'communication'}, {'name': 'other'},
@@ -180,7 +181,7 @@ class TestCategoryChangeBuildsTheWholeMove:
         assert fc.CATEGORY_SOURCE_MANUAL == 'manual'
 
     def test_without_subcategory_sets_four_and_removes_subcategory(self):
-        change = fc.category_change(ITEM, 'billing', None, OVERRIDE)
+        change = fc.category_change(ITEM, 'billing', None, OVERRIDE, workspace=None)
         assert change.sets == ['#cat_c = :cat_c', '#cat_g = :cat_g', '#cat_src = :cat_src', '#cat_o = :cat_o']
         assert change.removes == ['#cat_s']
         assert change.names == {'#cat_c': 'category', '#cat_s': 'subcategory', '#cat_g': 'gsi2pk',
@@ -190,7 +191,7 @@ class TestCategoryChangeBuildsTheWholeMove:
         assert change.values[':cat_o'] is OVERRIDE
 
     def test_with_subcategory_sets_five_and_removes_nothing(self):
-        change = fc.category_change(ITEM, 'billing', 'refund', OVERRIDE)
+        change = fc.category_change(ITEM, 'billing', 'refund', OVERRIDE, workspace=None)
         assert change.sets == ['#cat_c = :cat_c', '#cat_g = :cat_g', '#cat_src = :cat_src',
                                '#cat_o = :cat_o', '#cat_s = :cat_s']
         assert change.removes == []
@@ -198,21 +199,21 @@ class TestCategoryChangeBuildsTheWholeMove:
                                  ':cat_src': 'manual', ':cat_o': OVERRIDE, ':cat_s': 'refund'}
 
     def test_condition_requires_existence_and_the_category_that_was_read(self):
-        change = fc.category_change(ITEM, 'billing', None, OVERRIDE)
+        change = fc.category_change(ITEM, 'billing', None, OVERRIDE, workspace=None)
         expression, names, values = _render(change.condition)
         assert expression == '(attribute_exists(#n0) AND #n1 = :v0)'
         assert names == {'#n0': 'pk', '#n1': 'category'}
         assert values == {':v0': 'delivery'}
 
     def test_condition_for_an_uncategorised_item_requires_no_category(self):
-        change = fc.category_change({'pk': 'p', 'sk': 's'}, 'billing', None, OVERRIDE)
+        change = fc.category_change({'pk': 'p', 'sk': 's'}, 'billing', None, OVERRIDE, workspace=None)
         expression, names, values = _render(change.condition)
         assert expression == '(attribute_exists(#n0) AND attribute_not_exists(#n1))'
         assert names == {'#n0': 'pk', '#n1': 'category'}
         assert values == {}
 
     def test_an_empty_string_category_is_a_value_not_absence(self):
-        change = fc.category_change({'category': ''}, 'billing', None, OVERRIDE)
+        change = fc.category_change({'category': ''}, 'billing', None, OVERRIDE, workspace=None)
         expression, _, values = _render(change.condition)
         assert expression == '(attribute_exists(#n0) AND #n1 = :v0)'
         assert values == {':v0': ''}

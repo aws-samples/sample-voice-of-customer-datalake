@@ -3,18 +3,20 @@
  * warnings?, channel?}`, a feedback form in schema version 2 that the assistant drafts for the person with its notes
  * and warnings (each a sentence, or `{message, target?}` naming a question or ending id) and where it is meant to run,
  * shown on an approval card they edit (its name, a question left out) before Approve creates it Off
- * (`POST /feedback-forms` with `enabled: false`); the SPA's card reads the same shape with its own parser
+ * (`POST /feedback-forms` with `enabled: false`); the SPA's card reads the same shape
  * (frontend/src/assistant/approvals/formSchemas.ts). The route runs
  * the one validator (lambda/shared/forms_v2.py `validate_definition`), so this schema checks the shape, the
  * types, the id patterns and the limits a card can show problems for, and leaves the rest to the server.
  *
- * Bounds are lambda/shared/forms_v2.py's (form-draft.test.ts pins them).
+ * Bounds are lambda/shared/forms_v2.py's (form-draft.test.ts pins them). Browser-safe (zod only): the SPA's approval
+ * boundary imports it through `@stream`.
  */
 import { z } from 'zod';
 
 export const FORM_DRAFT_LIMITS = {
   maxQuestions: 30, maxOptions: 50, maxRules: 20, maxHiddenFields: 20, maxEndings: 5,
   maxNameChars: 200, maxHeadlineChars: 500, maxLongTextChars: 2000, maxNotes: 10, maxNoteChars: 300,
+  maxMatrixRows: 20, minMatrixColumns: 2, maxMatrixColumns: 10, matrixScoreLimit: 100,
 } as const;
 
 /** The app's nine locales (lambda/shared/forms_v2.py FORM_LOCALES). */
@@ -23,6 +25,7 @@ export const FORM_LOCALES = ['en', 'es', 'fr', 'de', 'pt', 'ja', 'zh', 'ko', 'pl
 export const FORM_CHANNELS = ['link', 'embed', 'in_app'] as const;
 const QUESTION_TYPES = [
   'open_text', 'single_select', 'multi_select', 'rating', 'nps', 'csat', 'ces', 'statement', 'consent', 'contact_info',
+  'matrix',
 ] as const;
 const OPS = ['equals', 'not_equals', 'includes_any', 'includes_all', 'lt', 'lte', 'gt', 'gte', 'submitted', 'skipped'] as const;
 
@@ -51,6 +54,40 @@ const option = z.strictObject({
     .optional(),
 });
 
+/** A matrix's row or column code (lambda/shared/forms_v2.py `_matrix_entries`): an option code, never a name the
+ *  answer object cannot hold (RESERVED_MATRIX_CODES, the hidden fields' reserved names). */
+const matrixCode = z.string().regex(OPTION_CODE)
+  .refine((code) => !RESERVED_HIDDEN_IDS.includes(code), { error: 'is a reserved name; choose another' });
+const matrixRow = z.strictObject({ code: matrixCode, label: i18n(200) });
+/** A matrix's displays (forms_v2.py MATRIX_DISPLAYS). */
+const MATRIX_DISPLAYS: readonly string[] = ['auto', 'grid', 'stacked'];
+const matrixColumn = z.strictObject({
+  code: matrixCode, label: i18n(200),
+  score: z.number().int().min(-FORM_DRAFT_LIMITS.matrixScoreLimit).max(FORM_DRAFT_LIMITS.matrixScoreLimit).optional(),
+});
+
+/** A matrix's rules a card can show (forms_v2.py `_matrix`): its rows and columns, each code once, a matrix's own
+ *  display, and `min_rows` on an optional matrix only, at most its rows (a required one asks for every row). */
+function checkMatrix(q: { type: string; required: boolean; display?: string; rows?: Array<{ code: string }>;
+  columns?: Array<{ code: string }>; min_rows?: number }, ctx: z.RefinementCtx): void {
+  if (q.type !== 'matrix') return;
+  for (const key of ['rows', 'columns'] as const) {
+    const codes = (q[key] ?? []).map((entry) => entry.code);
+    if (q[key] === undefined) ctx.addIssue({ code: 'custom', path: [key], message: `a matrix needs its ${key}` });
+    else if (new Set(codes).size !== codes.length) {
+      ctx.addIssue({ code: 'custom', path: [key], message: `a ${key} code is used twice` });
+    }
+  }
+  if (q.display !== undefined && !MATRIX_DISPLAYS.includes(q.display)) {
+    ctx.addIssue({ code: 'custom', path: ['display'], message: 'a matrix is shown auto, grid or stacked' });
+  }
+  if (q.min_rows === undefined) return;
+  if (q.required) ctx.addIssue({ code: 'custom', path: ['min_rows'], message: 'min_rows is for an optional matrix' });
+  else if (q.min_rows > (q.rows ?? []).length) {
+    ctx.addIssue({ code: 'custom', path: ['min_rows'], message: 'min_rows is more than its rows' });
+  }
+}
+
 /** One question: the common fields strictly, the per-type ones by name (the server refuses those of another type). */
 const question = z.strictObject({
   id: z.string().regex(QUESTION_ID),
@@ -68,7 +105,8 @@ const question = z.strictObject({
   other: z.strictObject({ enabled: z.boolean(), label: i18n(200).optional(), placeholder: i18n(200).optional() }).optional(),
   none: z.strictObject({ enabled: z.boolean(), label: i18n(200).optional() }).optional(),
   shuffle: z.enum(['none', 'all', 'except_last']).optional(),
-  display: z.enum(['auto', 'list', 'dropdown', 'chips']).optional(),
+  /** A choice's `auto`/`list`/`dropdown`/`chips`; a matrix's `auto`/`grid`/`stacked` (the server checks which). */
+  display: z.enum(['auto', 'list', 'dropdown', 'chips', 'grid', 'stacked']).optional(),
   min: z.number().int().min(1).optional(),
   max: z.number().int().min(1).optional(),
   scale: z.enum(['star', 'number', 'smiley']).optional(),
@@ -79,7 +117,11 @@ const question = z.strictObject({
   label: i18n(FORM_DRAFT_LIMITS.maxLongTextChars).optional(),
   fields: z.partialRecord(z.enum(['name', 'email', 'phone', 'company']),
     z.strictObject({ show: z.boolean(), required: z.boolean() })).optional(),
-});
+  rows: z.array(matrixRow).min(1).max(FORM_DRAFT_LIMITS.maxMatrixRows).optional(),
+  columns: z.array(matrixColumn).min(FORM_DRAFT_LIMITS.minMatrixColumns).max(FORM_DRAFT_LIMITS.maxMatrixColumns).optional(),
+  shuffle_rows: z.boolean().optional(),
+  min_rows: z.number().int().min(1).optional(),
+}).superRefine(checkMatrix);
 
 const ending = z.strictObject({
   id: z.string().regex(ENDING_ID),

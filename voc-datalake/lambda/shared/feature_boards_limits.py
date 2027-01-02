@@ -5,13 +5,14 @@ instead: per poster per board per UTC day at most 20 new requests and 100 +1s, a
 most 500 new requests a day. Over a limit the route answers 429 ``rate_limited``. Admins are
 never limited; boards of other audiences are not either (their posters are known people).
 
-Counters are atomic rows in the feature-requests table, ``RATE#{board_id}#{email sha256}#{day}``
-(the board-wide one uses ``*`` for the hash) / ``COUNT``, with a ``ttl`` two days out. A new
+Counters are atomic rows in the feature-requests table, ``RATE#{board_id}#{poster digest}#{day}``
+(the board-wide one uses ``*`` for the digest; since 8.00.00 the digest is the address's HMAC under the deployment's
+digest key, shared/deployment_digest.py, before it a bare sha256 whose rows expire with their ``ttl``) / ``COUNT``,
+with a ``ttl`` two days out. A new
 request charges its poster and the board in ONE transaction, so a refused one counts nowhere.
 """
 from __future__ import annotations
 
-import hashlib
 import time
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -19,10 +20,13 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
+from shared.deployment_digest import address_digest
 from shared.engagement_identity import BoardViewer
 from shared.exceptions import TooManyRequestsError
 from shared.feature_boards_audience import audience_of
 from shared.logging import logger
+from shared.scoped_keys import scoped_pk
+from shared.ws_repo import WorkspaceScope
 
 MAX_REQUESTS_PER_POSTER: Final = 20
 MAX_SUPPORTS_PER_POSTER: Final = 100
@@ -36,9 +40,14 @@ def _day() -> str:
     return datetime.now(UTC).strftime('%Y-%m-%d')
 
 
-def rate_key(board_id: str, email_lc: str | None, day: str) -> dict[str, str]:
-    poster = hashlib.sha256(email_lc.encode()).hexdigest() if email_lc else _BOARD_WIDE
-    return {'pk': f'RATE#{board_id}#{poster}#{day}', 'sk': 'COUNT'}
+def rate_key(board_id: str, email_lc: str | None, day: str, *,
+             workspace: WorkspaceScope | None = None) -> dict[str, str]:
+    """A day's counter of a poster (or the whole board, ``*``) on a board of the scope (``WS#{ws}#`` before it in a
+    workspace: its counters are its own)."""
+    # (8.00.00, G79) keyed by the deployment's digest key (shared/deployment_digest.py): a reader of the table who knows
+    # an address cannot tell whether that person posted
+    poster = address_digest(email_lc) if email_lc else _BOARD_WIDE
+    return {'pk': scoped_pk(workspace, f'RATE#{board_id}#{poster}#{day}'), 'sk': 'COUNT'}
 
 
 def is_limited(board: dict[str, Any], viewer: BoardViewer) -> bool:
@@ -54,12 +63,14 @@ def _increment(key: dict[str, str], counter: str, cap: int) -> dict[str, Any]:
             'ExpressionAttributeValues': {':one': 1, ':cap': cap, ':ttl': int(time.time()) + RATE_TTL_SECONDS}}
 
 
-def charge_request(table: Any, board: dict[str, Any], viewer: BoardViewer) -> None:
-    """Count one new request on an ``anyone`` board, or 429 ``rate_limited``."""
+def charge_request(table: Any, board: dict[str, Any], viewer: BoardViewer, *,
+                   workspace: WorkspaceScope | None = None) -> None:
+    """Count one new request on an ``anyone`` board of the scope, or 429 ``rate_limited``."""
     if not is_limited(board, viewer):
         return
     board_id, day = str(board['board_id']), _day()
-    items = [{'Update': {'TableName': table.name, **_increment(rate_key(board_id, email, day), 'requests', cap)}}
+    items = [{'Update': {'TableName': table.name,
+                         **_increment(rate_key(board_id, email, day, workspace=workspace), 'requests', cap)}}
              for email, cap in ((viewer.email, MAX_REQUESTS_PER_POSTER), (None, MAX_REQUESTS_PER_BOARD))]
     try:
         table.meta.client.transact_write_items(TransactItems=items)
@@ -69,12 +80,13 @@ def charge_request(table: Any, board: dict[str, Any], viewer: BoardViewer) -> No
         raise
 
 
-def charge_support(table: Any, board: dict[str, Any], viewer: BoardViewer) -> dict[str, str] | None:
-    """Count one new +1 on an ``anyone`` board, or 429 ``rate_limited``. Returns the counter's key
+def charge_support(table: Any, board: dict[str, Any], viewer: BoardViewer, *,
+                   workspace: WorkspaceScope | None = None) -> dict[str, str] | None:
+    """Count one new +1 on an ``anyone`` board of the scope, or 429 ``rate_limited``. Returns the counter's key
     (for ``refund_support``), None when the board is not limited."""
     if not is_limited(board, viewer):
         return None
-    key = rate_key(str(board['board_id']), viewer.email, _day())
+    key = rate_key(str(board['board_id']), viewer.email, _day(), workspace=workspace)
     try:
         table.update_item(**_increment(key, 'supports', MAX_SUPPORTS_PER_POSTER))
     except ClientError as error:

@@ -13,6 +13,10 @@
  * - focus moves into the dialog on open and returns to the trigger on close
  * - Tab is trapped inside the dialog, in both directions
  *
+ * LAYER: a shell renders through a portal into `document.body`, so its z-[70] holds over the assistant launcher and
+ * floating panel (z-50) whatever stacking context its trigger sits in; a shell inside another open shell renders in
+ * place, inside the outer panel (see `shellLayer`).
+ *
  * STACKING: Escape and Tab are handled in one document-level listener that acts
  * only for the top-most open shell, determined by document position (see
  * `openShells`). ConfirmModal is used as an unsaved-changes guard inside other
@@ -62,11 +66,13 @@
  * @module components/ModalShell
  */
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   bodyOf, focusable, holdsFrame, isFrameNode, nestedDocuments, tabAcrossFrame, tabWithinPanel,
 } from './frameFocus'
 import { useFrameEscape } from './useFrameEscape'
+import { InsideShell, useInsideShell } from './shellLayer'
 import { noCleanup } from '../../hooks/noCleanup'
 
 interface ModalShellBaseProps {
@@ -133,8 +139,9 @@ const openShells: HTMLElement[] = []
  * the fullscreen assistant (z-[60]) — an aria-modal dialog must cover everything, or the launcher stays clickable over
  * its backdrop. m-0: a consumer inside a `space-y-*` parent gave this fixed wrapper a margin-bottom (Tailwind v4
  * spaces with margin-block-end), which shrank it and left an un-dimmed, clickable strip of page along the bottom edge.
- * text-start: the shell renders where its trigger sits, so a trigger in a `text-right` (or centred) wrapper
- * passed its alignment to every title, label and hint of the dialog; a dialog starts from the start.
+ * text-start (7.49.00): a nested shell renders inside its outer panel (and, before 8.00.00, every shell rendered where
+ * its trigger sat), so a `text-right` (or centred) wrapper passed its alignment to every title, label and hint of the
+ * dialog; a dialog starts from the start.
  */
 const SHELL_WRAPPER = 'fixed inset-0 z-[70] m-0 flex text-start'
 
@@ -167,6 +174,7 @@ export default function ModalShell({
   dismissable = true,
 }: ModalShellProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const nested = useInsideShell()
 
   /**
    * The latest `onClose` and `dismissable`, read through a ref by the keydown
@@ -471,7 +479,7 @@ export default function ModalShell({
 
   if (!isOpen) return null
 
-  return (
+  const shell = (
     // (SHELL_WRAPPER says why z-[70], m-0 and text-start.)
     <div className={clsx(SHELL_WRAPPER, WRAPPER_PLACEMENT[placement])}>
       {/* Overlay is a sibling of the panel, not its container, so clicks inside
@@ -497,8 +505,10 @@ export default function ModalShell({
         tabIndex={-1}
         className={clsx(PANEL_PLACEMENT[placement], panelClassName)}
       >
-        {children}
+        <InsideShell.Provider value>{children}</InsideShell.Provider>
       </div>
     </div>
   )
+  // The outermost shell leaves the page's stacking contexts; a nested one stays in its outer panel (LAYER above).
+  return nested ? shell : createPortal(shell, document.body)
 }

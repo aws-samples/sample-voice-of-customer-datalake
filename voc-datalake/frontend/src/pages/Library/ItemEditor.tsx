@@ -1,21 +1,21 @@
 /**
- * @fileoverview A library item's details, edited: its title, short name, source, date, tags and its project.
- * Saved with the version it was opened at (`expected_version`): when someone changed it meanwhile the server
- * answers 409 `stale`, the editor says so and offers to reload it; a short name another item has is said beside the
- * field.
+ * @fileoverview A library item's details, edited: its title, short name, source, date, tags and (where projects can
+ * be linked) its project. Saved with the version it was opened at (`expected_version`): when someone changed it
+ * meanwhile the server answers 409 `stale`, the editor says so and offers to reload it; a short name another item
+ * has is said beside the field.
  *
  * @module pages/Library/ItemEditor
  */
 import { useState } from 'react'
-import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Loader2, RefreshCw } from 'lucide-react'
+import { LabeledField } from '../../components/LabeledField/LabeledField'
 import Notice from '../../components/Notice/Notice'
 import { libraryApi, libraryKeys } from '../../api/libraryApi'
 import type { LibraryEditBody } from '../../api/libraryApi'
 import type { LibraryItem } from '../../api/librarySchema'
-import { failureText, libraryFailure } from './libraryErrors'
+import { libraryFailureText, libraryFailure } from './libraryErrors'
 import { isSlug, parseLibraryTags, tagsProblem } from './libraryFormats'
 import type { ProjectOption } from './libraryFilters'
 
@@ -52,7 +52,6 @@ function changesOf(item: LibraryItem, fields: EditFields): LibraryEditBody {
 function invalid(fields: EditFields): boolean {
   return fields.title.trim() === '' || !isSlug(fields.slug.trim()) || tagsProblem(parseLibraryTags(fields.tags)) !== null
 }
-
 
 export default function ItemEditor({ item, projects, onDone, onReload }: Readonly<{
   item: LibraryItem
@@ -91,7 +90,7 @@ export default function ItemEditor({ item, projects, onDone, onReload }: Readonl
         {(id) => <input id={id} className="input" value={fields.title} maxLength={200} required disabled={disabled}
           onChange={(event) => set({ title: event.target.value })} />}
       </LabeledField>
-      <LabeledField label={t('fields.slug')} hint={failure === 'slugTaken' ? failureText(t, failure) : t('fields.slugHint')}>
+      <LabeledField label={t('fields.slug')} hint={failure === 'slugTaken' ? libraryFailureText(t, failure) : t('fields.slugHint')}>
         {(id) => <input id={id} className="input font-mono" value={fields.slug} maxLength={64} required disabled={disabled}
           aria-describedby={`${id}-hint`} aria-invalid={failure === 'slugTaken' || !isSlug(fields.slug.trim())}
           onChange={(event) => set({ slug: event.target.value.toLowerCase() })} />}
@@ -119,11 +118,11 @@ export default function ItemEditor({ item, projects, onDone, onReload }: Readonl
         </LabeledField>
       )}
       {failure === 'stale' ? (
-        <Notice variant="banner" tone="warn" role="alert" icon={RefreshCw} text={failureText(t, failure)}
+        <Notice variant="banner" tone="warn" role="alert" icon={RefreshCw} text={libraryFailureText(t, failure)}
           action={{ label: t('edit.reload'), icon: RefreshCw, onClick: () => void reload() }} />
       ) : null}
       {failure !== null && failure !== 'stale' && failure !== 'slugTaken'
-        ? <p role="alert" className="text-sm text-danger">{failureText(t, failure)}</p>
+        ? <p role="alert" className="text-sm text-danger">{libraryFailureText(t, failure)}</p>
         : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-secondary" onClick={onDone} disabled={disabled}>{t('edit.cancel')}</button>

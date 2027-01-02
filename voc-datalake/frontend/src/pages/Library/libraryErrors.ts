@@ -9,10 +9,12 @@ import type { TFunction } from 'i18next'
 import { LibraryUploadError } from '../../api/libraryApi'
 import { apiErrorCode } from '../../lib/errors'
 import { apiErrorStatus } from '../../api/apiErrorStatus'
+import { LINK_UNAVAILABLE_CODE } from '../../workspace/projectLinks'
 
 export type LibraryFailure =
   | 'slugTaken' | 'libraryFull' | 'unsupported' | 'tooLarge' | 'stale' | 'notUploaded' | 'uploadMismatch'
-  | 'forbidden' | 'deleteForbidden' | 'notFound' | 'notFailed' | 'uploadRefused' | 'network' | 'other'
+  | 'forbidden' | 'deleteForbidden' | 'notFound' | 'notFailed' | 'linkUnavailable' | 'uploadRefused' | 'network'
+  | 'other'
 
 const BY_CODE: Readonly<Record<string, LibraryFailure>> = {
   slug_taken: 'slugTaken',
@@ -23,6 +25,9 @@ const BY_CODE: Readonly<Record<string, LibraryFailure>> = {
   not_uploaded: 'notUploaded',
   upload_mismatch: 'uploadMismatch',
   not_failed: 'notFailed',
+  /** A workspace's library refusing a project link before the projects' switch (library_routes.py
+   *  `NOT_IN_A_WORKSPACE_CODE`). */
+  [LINK_UNAVAILABLE_CODE]: 'linkUnavailable',
 }
 
 const BY_STATUS: Readonly<Record<number, LibraryFailure>> = { 403: 'forbidden', 404: 'notFound' }
@@ -39,6 +44,7 @@ const MESSAGES: Readonly<Record<LibraryFailure, { readonly messageKey: string }>
   deleteForbidden: { messageKey: 'library:errors.deleteForbidden' },
   notFound: { messageKey: 'library:errors.notFound' },
   notFailed: { messageKey: 'library:errors.notFailed' },
+  linkUnavailable: { messageKey: 'library:errors.linkUnavailable' },
   uploadRefused: { messageKey: 'library:errors.uploadRefused' },
   network: { messageKey: 'library:errors.network' },
   other: { messageKey: 'library:errors.other' },
@@ -53,6 +59,6 @@ export function libraryFailure(error: unknown, action: 'write' | 'delete' = 'wri
   return byStatus === 'forbidden' && action === 'delete' ? 'deleteForbidden' : byStatus
 }
 
-export function failureText(t: TFunction, failure: LibraryFailure): string {
+export function libraryFailureText(t: TFunction, failure: LibraryFailure): string {
   return t(MESSAGES[failure].messageKey)
 }

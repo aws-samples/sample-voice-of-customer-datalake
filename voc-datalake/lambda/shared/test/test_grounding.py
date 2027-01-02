@@ -15,6 +15,7 @@ from shared.category_access import CategoryScope
 from shared.company_context import COMPANY_CONTEXT_PK, user_context_pk
 from shared.grounding import POLICY_PRIVATE, POLICY_SHARED, build_grounding, memory_block
 from shared.test.memory_fixtures import candidate, memory_world
+from shared.ws_repo import WorkspaceScope
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 
@@ -36,7 +37,7 @@ def world(monkeypatch):
 
 def _ground(world, policy, **kwargs):
     return build_grounding(query='how fast are refunds', policy=policy, aggregates_table=world.aggregates,
-                           memory_table=world.memory, caller_sub='sub-user', **kwargs)
+                           memory_table=world.memory, caller_sub='sub-user', workspace=None, **kwargs)
 
 
 class TestSharedPolicy:
@@ -65,14 +66,14 @@ class TestPrivatePolicy:
 
     def test_never_reports_personal_ids(self, world):
         result = _ground(world, POLICY_PRIVATE)
-        personal = {r['memory_id'] for r in world.memories(store.scope_pk('personal', 'sub-user'))}
+        personal = {r['memory_id'] for r in world.memories(store.scope_pk('personal', 'sub-user', workspace=None))}
         assert personal
         assert not personal & set(result.memory_ids)
 
 
 class TestDegrades:
     def test_nothing_configured_is_empty(self):
-        assert build_grounding(query='q', policy=POLICY_SHARED) == grounding.Grounding()
+        assert build_grounding(query='q', policy=POLICY_SHARED, workspace=None) == grounding.Grounding()
 
     def test_failed_recall_keeps_the_context(self, world):
         with patch.object(grounding.memory_store, 'retrieve', side_effect=RuntimeError('boom')):
@@ -81,18 +82,28 @@ class TestDegrades:
 
     def test_blank_query_skips_recall(self, world):
         with patch.object(grounding.memory_store, 'retrieve') as retrieve:
-            build_grounding(query='  ', policy=POLICY_SHARED, memory_table=world.memory)
+            build_grounding(query='  ', policy=POLICY_SHARED, memory_table=world.memory, workspace=None)
         retrieve.assert_not_called()
 
     def test_unknown_policy_raises(self):
         with pytest.raises(ValueError, match="Unknown grounding policy: 'public'"):
-            build_grounding(query='q', policy='public')
+            build_grounding(query='q', policy='public', workspace=None)
 
     def test_scope_is_passed_to_retrieve(self, world):
         scope = CategoryScope(all=False, categories=frozenset({'billing'}))
         with patch.object(grounding.memory_store, 'retrieve', return_value=[]) as retrieve:
             _ground(world, POLICY_SHARED, scope=scope)
         assert retrieve.call_args.kwargs['scope'] is scope
+
+    def test_the_recall_reads_the_store_of_the_scope_it_is_handed(self, world):
+        """(8.00.00) ``_recall`` passes the workspace it is handed on to the memory store, never a literal
+        deployment in its place (build_grounding hands it the deployment's, the only one it recalls in today)."""
+        workspace = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        with patch.object(grounding.memory_store, 'retrieve', return_value=[]) as retrieve:
+            grounding._recall(world.memory, 'refunds', policy=POLICY_SHARED, caller_sub=None, scope=None,
+                              hidden=None, kinds=None, k=3, workspace=workspace)
+            _ground(world, POLICY_SHARED)
+        assert [call.kwargs['workspace'] for call in retrieve.call_args_list] == [workspace, None]
 
 
 class TestMemoryBlock:

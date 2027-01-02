@@ -1,7 +1,8 @@
 """Per-day, per-source usefulness band counters (docs/data-quality.md)."""
 import pytest
 
-from aggregator.handler import counter_dimensions, counter_keys, get_metric_type, usefulness_bucket
+from aggregator.handler import counter_dimensions, counter_keys, get_metric_type
+from shared.counter_dimensions import usefulness_bucket
 
 DAY = '2026-10-01'
 ITEM = {'source_platform': 'webscraper', 'category': 'billing', 'sentiment_label': 'negative', 'date': DAY}

@@ -10,6 +10,7 @@
  * new call site cannot silently read every row.
  */
 import { z } from 'zod';
+import { sourceKeyOrName } from './source-key.js';
 
 /**
  * The source rule: `all` hides nothing, `allow` admits exactly `sources`, `deny`
@@ -78,13 +79,18 @@ export function admitsCategory(scope: CategoryScope, category: string | undefine
   return scope.categories.has(category);
 }
 
-/** Whether an item from `source` (its `source_platform`) passes the SOURCE rule. */
+/**
+ * Whether an item from `source` (its `source_platform`) passes the SOURCE rule. A grant or a restriction names a
+ * source id; a name outside the id format (a scraper's `Shop Reviews`) is matched by its key (`shop_reviews`) as well
+ * as by itself, as `lambda/shared/category_access.py` `admits_source` does (8.00.00).
+ */
 function admitsSource(scope: CategoryScope, source: string | undefined): boolean {
   const name = source ?? '';
+  const forms = [name, sourceKeyOrName(name)];
   switch (scope.sourceRule) {
     case 'all': return true;
-    case 'allow': return scope.sources.has(name);
-    case 'deny': return !scope.sourcesDenied.has(name);
+    case 'allow': return forms.some((form) => scope.sources.has(form));
+    case 'deny': return !forms.some((form) => scope.sourcesDenied.has(form));
     case 'none': return false;
   }
 }

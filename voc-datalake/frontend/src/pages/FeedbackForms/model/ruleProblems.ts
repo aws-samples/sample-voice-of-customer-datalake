@@ -1,6 +1,6 @@
 /**
  * @fileoverview What is wrong with a question's rules (UX §5.5), rule by rule: an operator the server refuses for
- * the question's type (`schemas/form-logic-ops.json`, as a consent's `equals` written earlier), a target that
+ * the question's type (`schemas/form-logic-ops.json`, as a consent's `equals` written before 7.58.02), a target that
  * no longer exists or is now earlier, a missing value, an option that was removed, a number outside the scale
  * (errors, which block Save); a `skipped` rule on a required question and a rule an earlier one always pre-empts
  * (warnings); a rule that sends everyone it catches where they would go without it (a note).
@@ -9,7 +9,7 @@
  */
 import type { FormV2, Question, Rule } from './formsV2'
 import { isScale } from './formsV2'
-import { textIn } from './i18nText'
+import { headlineShown } from './recall'
 import { matchesEverything, opTakesValue, opsFor, ruleCodes, scaleOf, scaleValues, splitOtherwise, valueCodes } from './rules'
 import { noMatchTarget } from './paths'
 import { serverTakesOp } from './logicOps'
@@ -156,7 +156,7 @@ function noEffectNote(form: FormV2, index: number, question: Question, rules: re
   if (caughtElsewhere) return null
   const number = form.questions.findIndex((other) => other.id === target) + 1
   if (number > 0) return { severity: 'note', code: 'whereAnyway', params: { number } }
-  return { severity: 'note', code: 'whereAnywayEnding', params: { title: textIn(form.endings.find((e) => e.id === target)?.title, form.language) } }
+  return { severity: 'note', code: 'whereAnywayEnding', params: { title: headlineShown(form.endings.find((e) => e.id === target)?.title, form.language) } }
 }
 
 /** Every problem of the question at `index`'s rules (its Otherwise checked for its target only). */

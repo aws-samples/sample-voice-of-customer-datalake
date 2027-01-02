@@ -1,11 +1,20 @@
 """Test fixtures for persona generator job."""
 
+import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 # Import shared fixtures
 from jobs.conftest import *  # noqa: F403 — every shared job fixture
+
+# api/projects.py imports its sibling modules by bare name, as api/test/conftest.py arranges for the api tests, so a
+# test here that imports it (test_persona_generation_workspace.py) needs lambda/api on the path even when it runs
+# alone. Appended, so nothing of lambda/ is shadowed.
+_API_DIR = str(Path(__file__).resolve().parents[3] / 'api')
+if _API_DIR not in sys.path:
+    sys.path.append(_API_DIR)
 
 
 @pytest.fixture

@@ -1,0 +1,22 @@
+{
+  "description": "A source's name in the source id format (8.00.00): the key a source profile, the restricted-source rule and an access list's grants are matched on, so a scraper whose name has spaces, capitals or dots (`Shop Reviews`, `www.example.com`) binds to the profile `shop_reviews` / `www_example_com`. A name already in the id format is its own key. Otherwise: decomposed (NFKD), its combining accents (U+0300-U+036F) dropped, lower-cased, every run of characters outside a-z, 0-9, `_` and `-` replaced by one `_`, then `_` and `-` trimmed from both ends; no key (null) when the result is empty or longer than 48 characters. ONE rule, three implementations pinned by these cases: lambda/shared/source_keys.py (the API, the processor, every Python reader), lambda/stream/src/tools/source-key.ts (the assistant's own reads), and the web app, which imports the stream's.",
+  "cases": [
+    { "input": "shop_reviews", "output": "shop_reviews" },
+    { "input": "a--b_", "output": "a--b_" },
+    { "input": "Shop Reviews", "output": "shop_reviews" },
+    { "input": "  Shop   Reviews  ", "output": "shop_reviews" },
+    { "input": "www.example.com", "output": "www_example_com" },
+    { "input": "Example Air (EU)", "output": "example_air_eu" },
+    { "input": "Café Reviews", "output": "cafe_reviews" },
+    { "input": "_internal", "output": "internal" },
+    { "input": "-dash-", "output": "dash" },
+    { "input": "Support", "output": "support" },
+    { "input": "a#b", "output": "a_b" },
+    { "input": "", "output": null },
+    { "input": "   ", "output": null },
+    { "input": "!!!", "output": null },
+    { "input": "日本語", "output": null },
+    { "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "output": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    { "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "output": null }
+  ]
+}

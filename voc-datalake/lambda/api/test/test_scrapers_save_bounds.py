@@ -59,8 +59,11 @@ def save(api_gateway_event, lambda_context):
             secrets.get_secret_value.return_value = {
                 'SecretString': json.dumps({'webscraper_configs': json.dumps(stored or [])})
             }
+            # A stored id is an update, anything else a create, as the web app sends them (`mode` required, 8.00.00).
+            known = {config.get('id') for config in stored or [] if isinstance(config, dict)}
+            mode = 'update' if isinstance(scraper, dict) and scraper.get('id') in known else 'create'
             response = lambda_handler(
-                api_gateway_event(method='POST', path='/scrapers', body={'scraper': scraper}),
+                api_gateway_event(method='POST', path='/scrapers', body={'scraper': scraper, 'mode': mode}),
                 lambda_context,
             )
         return response['statusCode'], json.loads(response['body']), put
@@ -110,3 +113,23 @@ class TestRadarBrand:
         status, body, put = save({**EDITOR_SCRAPER, 'radar_brand': bad})
         assert (status, put.call_count) == (400, 0)
         assert 'Radar brand key' in json.dumps(body)
+
+
+class TestIgnoreRobotsTxt:
+    """`ignore_robots_txt` (an admin's opt-out of the site's robots.txt, docs/scrapers.md "robots.txt"): true or
+    false is stored as sent, absent stays absent (the ingestor then honours robots.txt), anything else is a 400."""
+
+    @pytest.mark.parametrize('flag', [True, False])
+    def test_a_boolean_is_stored_on_the_scraper(self, save, flag):
+        status, body, put = save({**EDITOR_SCRAPER, 'ignore_robots_txt': flag})
+        assert (status, _stored_scraper(put)['ignore_robots_txt']) == (200, flag), body
+
+    def test_absent_is_not_written_in(self, save):
+        _, _, put = save(EDITOR_SCRAPER)
+        assert 'ignore_robots_txt' not in _stored_scraper(put)
+
+    @pytest.mark.parametrize('bad', ['true', 1, 0, 'yes', [], {}])
+    def test_anything_but_a_boolean_is_a_400_and_nothing_is_written(self, save, bad):
+        status, body, put = save({**EDITOR_SCRAPER, 'ignore_robots_txt': bad})
+        assert (status, put.call_count) == (400, 0)
+        assert 'ignore_robots_txt must be true or false' in json.dumps(body)

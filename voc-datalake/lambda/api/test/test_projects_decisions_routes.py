@@ -34,6 +34,7 @@ class TestDecisionRoutes:
     def test_pursue_starts_a_prfaq_job_with_the_decision_as_reference(self, api_gateway_event, lambda_context):
         with patch('shared.decision_records.stored_decision', return_value=DECISION), \
                 patch('shared.decision_records.record_seeded_prfaq') as record, \
+                patch('projects_handler.ensure_document_feedback'), \
                 patch('projects_handler.create_job', return_value=('job-1', {})) as create_job, \
                 patch('projects_handler.invoke_lambda_async'):
             response, body = _call(api_gateway_event, lambda_context, 'POST', '/decisions/doc_1/pursue')
@@ -56,7 +57,7 @@ def test_the_generic_document_edit_refuses_a_decision():
 
     with patch('projects._source_document_item', return_value=DECISION), \
             patch('projects.projects_table'), pytest.raises(ValidationError, match='decisions'):
-        projects.update_document('proj-123', 'doc_1', {'content': 'x'})
+        projects.update_document('proj-123', 'doc_1', {'content': 'x'}, workspace=None)
 
 
 def test_restoring_a_decision_version_is_refused():
@@ -64,4 +65,4 @@ def test_restoring_a_decision_version_is_refused():
 
     with patch('projects._source_document_item', return_value=DECISION), \
             patch('projects.projects_table'), pytest.raises(ValidationError, match='decisions'):
-        projects.restore_document('proj-123', 'doc_1', 'r1', {})
+        projects.restore_document('proj-123', 'doc_1', 'r1', {}, actor={'sub': 'u1', 'kind': 'user'}, workspace=None)

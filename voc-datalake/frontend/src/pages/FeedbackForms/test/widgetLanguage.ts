@@ -1,7 +1,7 @@
 /**
  * @fileoverview What the public widget (lambda/api/static/feedback-widget.js) does with a version 1 form's
- * `language` (7.04.00): `feedbackWidget.test.ts` runs the real widget and pins both of these to it. (The builder's
- * preview runs the real widget since 7.04.00, so nothing else needs them.)
+ * `language` (7.54.00): `feedbackWidget.test.ts` runs the real widget and pins both of these to it. (The builder's
+ * preview runs the real widget since 7.55.00, so nothing else needs them.)
  * @module pages/FeedbackForms/test/widgetLanguage
  */
 import { isSupportedLanguage } from '../../../i18n/languages'

@@ -14,7 +14,6 @@
 //   STRYKER_DRY_RUN_TIMEOUT_MINUTES  the initial test run's timeout (default 30)
 //   STRYKER_INCREMENTAL_FILE / STRYKER_JSON_REPORT  set by mutate-ts.sh: one cache and report per target set
 //   STRYKER_VITEST_CONFIG  set by mutate-ts.sh --exclude-spec: the package's vitest config minus some specs
-//   STRYKER_TYPECHECK_OFF  set by mutate-ts.sh: a glob of the mutated files (disableTypeChecks)
 //
 // `inPlace: true`: Stryker instruments the mutated files where they are instead of copying the package
 // into a sandbox. The specs read files across packages (the frontend's lockstep specs read the stream
@@ -34,11 +33,11 @@ export function strykerConfig({ mutate, vitestConfig, ignorePatterns = [] }) {
     vitest: { configFile: env.STRYKER_VITEST_CONFIG ?? vitestConfig },
     mutate,
     inPlace: true,
-    // `// @ts-nocheck` on the instrumented files only: the CDK suite synthesizes the app out of process
-    // through ts-node, which type-checks and rejects an instrumented file without it. The default glob
-    // would rewrite (and, on restore, re-create without the exec bit) every .js/.ts/.mjs file of the
-    // package in place; mutate-ts.sh passes the exact files it mutates.
-    disableTypeChecks: env.STRYKER_TYPECHECK_OFF ?? false,
+    // No `// @ts-nocheck` on any file: nothing type-checks an instrumented file (vitest transpiles, and the CDK
+    // suite's out-of-process synth runs ts-node with TS_NODE_TRANSPILE_ONLY since 7.613.00, which is why the
+    // instrumented files once needed it). Stated `false`, not left out: Stryker's default (`true`) would
+    // rewrite every .js/.ts/.mjs file of the package in place, and re-create it without its exec bit on restore.
+    disableTypeChecks: false,
     coverageAnalysis: 'perTest',
     concurrency: Number(env.STRYKER_CONCURRENCY ?? 2),
     incremental: env.STRYKER_INCREMENTAL !== '0',

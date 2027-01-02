@@ -4,7 +4,7 @@
  */
 import { expect, type Locator, type Page, type Request, type Response, type TestInfo } from '@playwright/test'
 import { isRecord } from './guards'
-import { apiUrl, siteUrl, type Role } from './env'
+import { apiUrl, appPath, routerPath, siteUrl, type Role } from './env'
 import { StepRecorder, type StepRecord } from './recorder'
 
 export function roleOf(testInfo: TestInfo): Role {
@@ -30,14 +30,19 @@ export type PinnedRange = 'all' | '24h' | '48h' | '7d' | '14d' | '30d' | '90d'
  * Pins the time range before the SPA boots (configStore `voc-config`, persist
  * version 3, partial state; an older version would migrate a pinned `7d` to the
  * 14-day default): the saved session already carries a `voc-config`;
- * only the range changes.
+ * only the range changes. Under `/workspace/{slug}/` the page's own record,
+ * `voc-config:w/{slug}` (src/workspace/workspaceStorage.ts), is pinned instead,
+ * read from the address at each page load (the app's slug shape; a reserved
+ * word such as `/workspace/admin/` is a not-found page there, which shows no range).
  */
 export async function pinTimeRange(page: Page, range: PinnedRange): Promise<void> {
   await page.addInitScript((timeRange: string) => {
-    const raw = window.localStorage.getItem('voc-config')
+    const slug = /^\/workspace\/([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?=\/|$)/.exec(window.location.pathname)?.[1]
+    const key = slug === undefined ? 'voc-config' : `voc-config:w/${slug}`
+    const raw = window.localStorage.getItem(key)
     let blob: { state?: Record<string, unknown>; version?: number } = {}
     try { blob = raw === null ? {} : JSON.parse(raw) } catch { blob = {} }
-    window.localStorage.setItem('voc-config', JSON.stringify({ ...blob, state: { ...(blob.state ?? {}), timeRange }, version: 3 }))
+    window.localStorage.setItem(key, JSON.stringify({ ...blob, state: { ...(blob.state ?? {}), timeRange }, version: 3 }))
   }, range)
 }
 
@@ -112,8 +117,14 @@ export async function assertStep(page: Page, role: Role, step: string, action: (
   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
 }
 
+/** The full URL of `pathname`; an app page opens inside the run's workspace (`E2E_WORKSPACE`, lib/env.ts `appPath`). */
 export function site(pathname: string): string {
-  return `${siteUrl()}${pathname}`
+  return `${siteUrl()}${appPath(pathname)}`
+}
+
+/** The page reaches Home: `/`, or the run's workspace root (`/workspace/<slug>`, which no `/\/$/` pattern matches). */
+export async function expectHome(page: Page): Promise<void> {
+  await expect.poll(() => routerPath(new URL(page.url()).pathname), 'on Home').toBe('/')
 }
 
 /** A response (or request) to the app's own API with this method and a path matching `pathPattern`. */

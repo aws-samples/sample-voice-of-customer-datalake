@@ -15,7 +15,9 @@ from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
+from shared import aws
 from shared.avatar import AVATAR_OWNER_METADATA_KEY
+from shared.category_access import NOTHING, UNRESTRICTED
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
 BUCKET = os.environ['RAW_DATA_BUCKET']
@@ -41,10 +43,19 @@ def _persona(container, persona_id, *, name, created_at='2026-10-01T00:00:00+00:
             'created_at': created_at, 'updated_at': created_at, **extra}
 
 
+def _signed(uri: str, *, workspace: object) -> str:
+    """The avatar signer's stand-in: the deployment's avatar only."""
+    assert workspace is None
+    return f'signed:{uri}'
+
+
 @pytest.fixture
 def world(monkeypatch) -> Iterator[dict]:
     monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'projects-assist')
     with mock_aws():
+        # shared.aws caches its S3 client: one an earlier module built outside moto must not serve this world's avatar
+        # copies (the promote and copy-in cases went red after test_projects_mutation_1266_2671.py).
+        monkeypatch.setattr(aws, '_s3_client', None)
         table = pk_sk_table('projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
         jobs = pk_sk_table('jobs')
         s3 = boto3.client('s3', region_name='us-east-1')
@@ -58,7 +69,8 @@ def world(monkeypatch) -> Iterator[dict]:
         table.put_item(Item=_persona('p3', 'persona_c', name='Cy'))
         invoke = MagicMock()
         with ExitStack() as stack:
-            for target in ('projects_handler.get_projects_table', 'shared.company_personas_routes.get_projects_table'):
+            for target in ('projects_handler.get_projects_table', 'shared.company_personas_routes.get_projects_table',
+                           'shared.persona_grounding_routes.get_projects_table'):
                 stack.enter_context(patch(target, return_value=table))
             stack.enter_context(patch('projects.projects_table', table))
             for target in ('projects_handler.get_jobs_table', 'shared.jobs.get_jobs_table',
@@ -67,7 +79,7 @@ def world(monkeypatch) -> Iterator[dict]:
             stack.enter_context(patch('projects_handler.invoke_lambda_async', invoke))
             stack.enter_context(patch('shared.assist_jobs.invoke_lambda_async', invoke))
             stack.enter_context(patch('projects_handler.ensure_persona_feedback'))
-            stack.enter_context(patch('projects.get_avatar_cdn_url', side_effect=lambda uri: f'signed:{uri}'))
+            stack.enter_context(patch('projects.get_avatar_cdn_url', side_effect=_signed))
             yield {'table': table, 'jobs': jobs, 's3': s3, 'invoke': invoke}
 
 
@@ -97,7 +109,8 @@ def _promote(call, persona_id='persona_a'):
 class TestTheContainerIsNotAProject:
     @pytest.mark.parametrize('claims', [ADMIN, STRANGER])
     @pytest.mark.parametrize(('method', 'path'), [
-        ('GET', f'/projects/{CONTAINER}'), ('GET', f'/projects/{CONTAINER}/documents'),
+        # (8.00.00: an unknown route is its own 404, so each case is a route the API has; documents takes a POST)
+        ('GET', f'/projects/{CONTAINER}'), ('POST', f'/projects/{CONTAINER}/documents'),
         ('DELETE', f'/projects/{CONTAINER}'), ('PUT', f'/projects/{CONTAINER}/personas/x'),
         ('DELETE', f'/projects/{CONTAINER}/personas/x'), ('GET', f'/projects/{CONTAINER}/jobs'),
         ('POST', f'/projects/{CONTAINER}/personas/copy'),
@@ -162,6 +175,80 @@ class TestLibraryReads:
         assert 'copied_by' not in reader['copied_from']
         assert reader['copied_from']['project_id'] == 'p1'
         assert admin['copied_from']['copied_by'] == 'admin-sub'
+
+
+EVIDENCE = {
+    'input_feedback_ids': ['fb_open', 'fb_closed', 'fb_corpus'],
+    'source_feedback_ids': ['fb_open', 'fb_closed'],
+    'evidence_feedback_ids': ['fb_closed', 'fb_open'],
+    'quotes': [{'text': 'It never loads', 'source_feedback_id': 'fb_closed'},
+               {'text': 'Love the app', 'source_feedback_id': 'fb_open'}, {'text': 'Written by hand'}],
+    'evidence_updates': [{'at': '2026-10-02', 'reason': 'manual_refresh', 'feedback_ids': ['fb_closed', 'fb_new']}],
+}
+
+
+class TestLibraryEvidenceIsTheReaders:
+    """G29: every reader sees every archetype, but a review id, or a quote of a review, only when their category and
+    source access opens it in the request's scope; the corpus never reaches a reader whose access is limited."""
+
+    def _read(self, call, world, scope, visible=('fb_open',)):
+        world['table'].put_item(Item=_persona(CONTAINER, 'cited', name='Cited', **EVIDENCE))
+        asked: list[list[str]] = []
+
+        def visible_ids(_reader, ids, *, workspace):
+            assert workspace is None
+            asked.append(list(ids))
+            return [one for one in ids if one in visible]
+
+        with patch('shared.category_gate.scope_for_event', return_value=scope) as access, \
+                patch('shared.persona_grounding_routes.get_aggregates_table', return_value=object()), \
+                patch('shared.persona_grounding_routes.get_feedback_table', return_value=object()), \
+                patch('shared.company_personas_routes.persona_grounding.visible_ids', side_effect=visible_ids):
+            status, body = call('GET', '/company-personas', STRANGER)
+        assert status == 200
+        return body['personas'][0], access, asked
+
+    def test_a_reader_with_limited_access_sees_only_the_reviews_they_may_open(self, call, world):
+        persona, _access, asked = self._read(call, world, NOTHING)
+
+        assert asked == [['fb_closed', 'fb_new', 'fb_open']]
+        assert (persona['name'], persona['tagline']) == ('Cited', 'Cited tagline')
+        assert 'input_feedback_ids' not in persona
+        assert persona['source_feedback_ids'] == ['fb_open']
+        assert persona['evidence_feedback_ids'] == ['fb_open']
+        assert [quote['text'] for quote in persona['quotes']] == ['Love the app', 'Written by hand']
+        assert persona['evidence_updates'][0]['feedback_ids'] == []
+        assert persona['evidence_updates'][0]['reason'] == 'manual_refresh'
+
+    def test_a_reader_who_sees_every_category_gets_the_persona_whole_with_no_review_read(self, call, world):
+        persona, access, asked = self._read(call, world, UNRESTRICTED)
+
+        assert access.call_count == 1
+        assert asked == []
+        assert {key: persona[key] for key in EVIDENCE} == EVIDENCE
+
+    def test_a_copy_into_a_project_carries_only_the_reviews_the_copier_may_open(self, call, world):
+        world['table'].put_item(Item=_persona(CONTAINER, 'cited', name='Cited', **EVIDENCE))
+        with patch('shared.category_gate.scope_for_event', return_value=NOTHING), \
+                patch('shared.persona_grounding_routes.get_aggregates_table', return_value=object()), \
+                patch('shared.persona_grounding_routes.get_feedback_table', return_value=object()), \
+                patch('shared.company_personas_routes.persona_grounding.visible_ids',
+                      side_effect=lambda _reader, ids, **_scope: [one for one in ids if one == 'fb_open']):
+            status, body = call('POST', '/projects/p2/personas/copy', OWNER,
+                                body={'source': {'scope': 'company'}, 'persona_ids': ['cited']})
+
+        assert status == 201
+        [copy] = [item for item in world['table'].scan()['Items']
+                  if item['pk'] == 'PROJECT#p2' and item['sk'] == f"PERSONA#{body['personas'][0]['persona_id']}"]
+        assert 'input_feedback_ids' not in copy
+        assert (copy['source_feedback_ids'], copy['evidence_feedback_ids']) == (['fb_open'], ['fb_open'])
+        assert [quote['text'] for quote in copy['quotes']] == ['Love the app', 'Written by hand']
+
+    def test_a_library_naming_no_review_reads_no_access(self, call, world):
+        world['table'].put_item(Item=_persona(CONTAINER, 'plain', name='Plain'))
+        with patch('shared.category_gate.scope_for_event') as access:
+            assert call('GET', '/company-personas', STRANGER)[0] == 200
+        access.assert_not_called()
 
 
 class TestLibraryWritesAreAdminOnly:

@@ -6,10 +6,19 @@
  *
  * @module pages/Agents/agentDraft
  */
-import { agentFormSchema, API_AGENT_LIMITS } from '../../api/agentsApi'
-import type { Agent, AgentForm } from '../../api/agentsApi'
+import {
+  agentFormSchema, API_AGENT_LIMITS, API_ENGINEERING_LIMITS, ENGINEERING_TRIGGER_KINDS, engineeringAgentFormSchema, TRIGGER_KINDS,
+} from '../../api/agentsApi'
+import type { Agent, AgentForm, AgentTrigger } from '../../api/agentsApi'
+import type { GateDecider } from '../../api/workflowsApi'
 
-export type AgentDraft = Omit<AgentForm, 'workflow_id'> & { workflow_id: string | null }
+/** The draft the form edits: an engineering agent's `engineering` settings are set up on their own card
+ *  (Automations/SetupDrawer.tsx), never through the draft. `gate_decider` (8.00.00): who decides at its runs' gates,
+ *  null = its workflow's (an engineering agent's always null: its board decides). */
+export type AgentDraft = Omit<AgentForm, 'workflow_id' | 'engineering'> & {
+  workflow_id: string | null
+  gate_decider: GateDecider | null
+}
 
 export function draftOf(agent: Agent): AgentDraft {
   return {
@@ -23,12 +32,14 @@ export function draftOf(agent: Agent): AgentDraft {
     output: agent.output,
     workflow_id: agent.workflow_id,
     budget: agent.budget,
+    gate_decider: agent.gate_decider,
   }
 }
 
 /** Every editable field of the draft (what PUT may send). */
 export const DRAFT_KEYS = [
   'name', 'description', 'scope', 'instructions', 'personas', 'triggers', 'models', 'output', 'workflow_id', 'budget',
+  'gate_decider',
 ] as const satisfies readonly (keyof AgentDraft)[]
 
 /** The draft's fields whose value differs from the stored agent's. */
@@ -61,14 +72,38 @@ const FIELD_PROBLEMS: Readonly<Record<string, DraftProblem>> = {
 }
 const OTHER_PROBLEM: DraftProblem = { key: 'validation.other' }
 
-/** The PUT body when valid, else what to fix — one plain message per field, never Zod's wording. */
-export function checkUpdate(changes: Partial<AgentDraft>): { body: Partial<AgentForm> } | { errors: DraftProblem[] } {
+/** An engineering agent's own message for its shorter instructions. */
+const ENGINEERING_INSTRUCTIONS: DraftProblem = {
+  key: 'validation.instructions', values: { max: API_ENGINEERING_LIMITS.maxInstructionsChars },
+}
+
+/**
+ * The PUT body when valid, else what to fix — one plain message per field, never Zod's wording. An engineering agent
+ * (``engineering``) is held to its own bounds and may have a ``github_issue`` trigger.
+ */
+export function checkUpdate(changes: Partial<AgentDraft>, engineering = false):
+  { body: Partial<AgentForm> } | { errors: DraftProblem[] } {
   const { workflow_id: workflowId, ...rest } = changes
   const candidate = workflowId === null || workflowId === undefined ? rest : { ...rest, workflow_id: workflowId }
-  const parsed = agentFormSchema.partial().safeParse(candidate)
+  const parsed = (engineering ? engineeringAgentFormSchema : agentFormSchema).partial().safeParse(candidate)
   if (parsed.success) return { body: parsed.data }
-  const problems = parsed.error.issues.map((issue) => FIELD_PROBLEMS[String(issue.path[0])] ?? OTHER_PROBLEM)
+  const problems = parsed.error.issues.map((issue) => {
+    const field = String(issue.path[0])
+    if (engineering && field === 'instructions') return ENGINEERING_INSTRUCTIONS
+    return FIELD_PROBLEMS[field] ?? OTHER_PROBLEM
+  })
   return { errors: [...new Set(problems)] }
+}
+
+/**
+ * The trigger kinds an agent may add: an engineering agent's, with one GitHub issue trigger at most. A threshold is
+ * offered beside the scope's sources too (8.00.00): it then counts only those sources, per category or subcategory.
+ */
+export function addableKinds(draft: Pick<AgentDraft, 'triggers'>, engineering: boolean):
+  readonly AgentTrigger['kind'][] {
+  const kinds: readonly AgentTrigger['kind'][] = engineering ? ENGINEERING_TRIGGER_KINDS : TRIGGER_KINDS
+  const hasIssue = draft.triggers.some((trigger) => trigger.kind === 'github_issue')
+  return kinds.filter((kind) => !(kind === 'github_issue' && hasIssue))
 }
 
 /** A whole number clamped to [min, max]; blank / NaN keeps the fallback. */

@@ -33,7 +33,8 @@
     "descriptionPlaceholder": "De quoi traite ce projet ?",
     "nameLabel": "Nom du projet",
     "namePlaceholder": "ex. Améliorations produit Q1",
-    "title": "Créer un nouveau projet"
+    "title": "Créer un nouveau projet",
+    "workspaceCheckFailed": "Impossible de vérifier si cet espace de travail partage encore les données du déploiement : aucun projet ne peut donc être créé ici pour le moment. Réessayez dans un instant."
   },
   "deleteModal": {
     "confirm": "Supprimer",
@@ -83,6 +84,7 @@
     "noMembers": "Personne n'a encore été invité.",
     "noOwner": "Aucun propriétaire",
     "noResults": "Aucun utilisateur correspondant",
+    "moreResults": "D'autres personnes correspondent que celles affichées. Saisissez davantage du nom ou de l'e-mail pour affiner la liste.",
     "owner": "Propriétaire",
     "readOnlyNotice": "Seul le propriétaire du projet ou un administrateur peut modifier le partage.",
     "remove": "Retirer {{name}}",
@@ -109,6 +111,7 @@
     "private": "Privé",
     "privateHint": "Seuls le propriétaire, les membres invités et les administrateurs peuvent le voir.",
     "public": "Public",
-    "publicHint": "Tout le monde dans cet espace de travail peut le consulter et le modifier."
+    "publicHint": "Tout le monde dans cet espace de travail peut le consulter et le modifier.",
+    "publicHintDeployment": "Tout le monde dans le déploiement peut le consulter et le modifier : les projets sont partagés dans tout le déploiement tant que les espaces de travail ne sont pas activés."
   }
 }

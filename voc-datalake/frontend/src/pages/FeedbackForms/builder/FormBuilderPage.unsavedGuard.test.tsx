@@ -14,11 +14,13 @@ const api = vi.hoisted(() => ({
   getForm: vi.fn<(formId: string) => Promise<LoadedForm>>(),
 }))
 
-vi.mock('../preview/PreviewFrame', async () => import('../test/previewFrameStub'))
+vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../api/feedbackFormsV2Api')>()
+  return { ...real, feedbackFormsV2Api: { ...real.feedbackFormsV2Api, ...api } }
+})
 vi.mock('../../../store/configStore', async () => (await import('../feedback-forms-fixtures')).configStoreModule())
-vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) =>
-  (await import('../test/formsApiMock')).formsApiWith(importOriginal, api))
 vi.mock('../../../hooks/useCategories', () => ({ useCategoriesConfig: () => ({ data: { categories: [] } }) }))
+vi.mock('../preview/PreviewFrame', async () => import('../test/previewFrameStub'))
 
 import FormBuilderPage from './FormBuilderPage'
 import { STORED_META, sampleForm } from '../test/draftHarness'

@@ -14,6 +14,7 @@ import type {
   ServerToolDefinition,
   ServerToolResult,
 } from '../../types.js';
+import type { SessionStore } from '../../session/store.js';
 import type { Emitter } from '../emitter.js';
 import { enforceLimits, parseForwardedProps, parseRunAgentInput } from '../input.js';
 import { toolsetOf } from '../../tools/registry.js';
@@ -25,6 +26,11 @@ export function parseRunInput(bodyText: string): { input: RunAgentInput; props: 
   enforceLimits(input);
   return { input, props };
 }
+
+/** A session store holding no session: nothing to load, no cancel asked, every put written. */
+export const emptySessionStore: SessionStore = {
+  load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written'),
+};
 
 export function recordingEmitter(): { emitter: Emitter; events: BaseEvent[] } {
   const events: BaseEvent[] = [];

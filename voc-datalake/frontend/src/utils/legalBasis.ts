@@ -6,6 +6,7 @@
  * @module utils/legalBasis
  */
 
+import { trimEnds } from '@stream/lib/trim-ends'
 import { looksLikeEmail } from './looksLikeEmail'
 
 /** `shared/legal_basis.py` MAX_LEGAL_BASIS_CHARS. */
@@ -20,15 +21,6 @@ const PHONE_SEPARATOR = /[ .()-]/
 const LEADING_PUNCTUATION = new Set(['(', '"', "'", '<'])
 const TRAILING_PUNCTUATION = new Set([')', '"', "'", '>', '.', ',', ';', ':', '!', '?'])
 
-/** `word` without the punctuation around it (a linear scan, no backtracking regex; the marks are ASCII). */
-function unwrapped(word: string): string {
-  const chars = word.split('')
-  const start = chars.findIndex((char) => !LEADING_PUNCTUATION.has(char))
-  if (start === -1) return ''
-  const trailing = chars.slice().reverse().findIndex((char) => !TRAILING_PUNCTUATION.has(char))
-  return word.slice(start, word.length - trailing)
-}
-
 function looksLikePhone(run: string): boolean {
   const digits = run.replaceAll(/\D/g, '').length
   return digits >= MIN_PHONE_DIGITS && (run.startsWith('+') || PHONE_SEPARATOR.test(run.trim()))
@@ -42,7 +34,7 @@ function looksLikePhone(run: string): boolean {
  * a bare ticket number ("#123456789") passes.
  */
 export function hasContactData(value: string): boolean {
-  if (value.split(/\s+/).some((word) => looksLikeEmail(unwrapped(word)))) return true
+  if (value.split(/\s+/).some((word) => looksLikeEmail(trimEnds(word, LEADING_PUNCTUATION, TRAILING_PUNCTUATION)))) return true
   return [...value.matchAll(DIGIT_RUN)].some(([run]) => looksLikePhone(run))
 }
 

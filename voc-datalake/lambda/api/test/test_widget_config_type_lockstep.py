@@ -45,7 +45,7 @@ def _interface_body(source: str, name: str) -> str:
 
 
 def _declared_config_fields() -> set[str]:
-    """Field names on `FeedbackFormConfig` (schema version 2: it extends no base since 7.04.00).
+    """Field names on `FeedbackFormConfig` (schema version 2: it extends no base since 7.55.00).
 
     Only top-level members count: a nested object's own keys (`theme`'s colours,
     `custom_fields`' entries) are not fields of the response body.
@@ -60,7 +60,7 @@ def _declared_config_fields() -> set[str]:
     source = path.read_text(encoding='utf-8')
 
     fields: set[str] = set()
-    # Schema version 2 (7.04.00): the public config no longer extends the version 1 FeedbackFormFields.
+    # Schema version 2 (7.55.00): the public config no longer extends the version 1 FeedbackFormFields.
     for name in ('FeedbackFormConfig',):
         declared_here = set()
         for line in _interface_body(source, name).split('\n'):

@@ -9,10 +9,10 @@
  * - the embeddable feedback-form widget's default theme, which is DATA stored on
  *   the form and rendered on the customer's own page.
  *
- * The widget's default theme (pages/FeedbackForms/model/formsV2.ts `DEFAULT_THEME`) takes
- * its colours from here; the print files inline the same Kiro Light hexes (the values in
- * the design doc's Colour tables)
- * instead of each file inventing its own blues and purples (E2E F6/F12).
+ * The widget forms' default theme (pages/FeedbackForms/model/formsV2.ts
+ * DEFAULT_THEME) takes its colours from here; the print files inline the same
+ * Kiro Light hexes (the values in the design doc's Colour tables) instead of
+ * each file inventing its own blues and purples (E2E F6/F12).
  * `printPalette.test.ts` pins every value below, and every hex a print file uses,
  * to the `[data-theme="kiro-light"]` block of index.css, so they cannot drift.
  *

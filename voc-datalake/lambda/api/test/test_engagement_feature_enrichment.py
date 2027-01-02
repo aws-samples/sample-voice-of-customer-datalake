@@ -210,12 +210,64 @@ def test_every_stored_result_is_kept_as_a_version(world, lambda_context):
     assert all('reporter_email' not in v and 'gsi1pk' not in v for v in versions)
 
 
-def test_a_failed_version_write_keeps_the_stored_result(world, lambda_context):
+def _transaction_error(code: str) -> ClientError:
+    return ClientError({'Error': {'Code': 'TransactionCanceledException', 'Message': 'cancelled'},
+                        'CancellationReasons': [{'Code': 'None'}, {'Code': code}]}, 'TransactWriteItems')
+
+
+def _not_kept_when_writes_fail(world, request_id: str, error: Exception) -> None:
+    """Enriching ``request_id`` with every version write failing with ``error`` (no pause between tries): not kept,
+    the request holds no result."""
+    with _model(), patch.object(world.requests.meta.client, 'transact_write_items', side_effect=error), \
+            patch('shared.feature_requests_store._pause', lambda _attempt: None):
+        outcome = enrich.enrich_request(world.requests, require_request(world.requests, request_id), [])
+    assert outcome == enrich.OUTCOME_NOT_KEPT
+    assert 'enrichment' not in require_request(world.requests, request_id)
+
+
+def test_a_failed_version_write_stores_nothing(world, lambda_context):
+    """TENETS.md D1 (8.00.00): a result is never stored without its kept version; the request stays stale."""
     request_id = _file(lambda_context)['request_id']
-    error = ClientError({'Error': {'Code': 'InternalServerError', 'Message': 'boom'}}, 'PutItem')
-    with _model(), patch.object(world.requests, 'put_item', side_effect=error):
-        assert enrich.enrich_request(world.requests, require_request(world.requests, request_id), []) == 'ok'
+    _not_kept_when_writes_fail(world, request_id, ClientError(
+        {'Error': {'Code': 'InternalServerError', 'Message': 'boom'}}, 'TransactWriteItems'))
+    assert _versions(world, request_id) == []
+    assert enrich.wants_backfill(require_request(world.requests, request_id))
+
+
+def test_a_version_write_meeting_a_conflict_is_tried_again_and_kept(world, lambda_context):
+    request_id = _file(lambda_context)['request_id']
+    real = world.requests.meta.client.transact_write_items
+    calls: list[int] = []
+
+    def transact(**kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise _transaction_error('TransactionConflict')
+        return real(**kwargs)
+
+    with _model(), patch.object(world.requests.meta.client, 'transact_write_items', transact), \
+            patch('shared.feature_requests_store._pause', lambda _attempt: None):
+        outcome = enrich.enrich_request(world.requests, require_request(world.requests, request_id), [])
+    assert (outcome, len(calls)) == ('ok', 2)
     assert require_request(world.requests, request_id)['enrichment']['status'] == 'ok'
+    assert len(_versions(world, request_id)) == 1
+
+
+def test_a_version_write_that_keeps_conflicting_stores_nothing(world, lambda_context):
+    request_id = _file(lambda_context)['request_id']
+    _not_kept_when_writes_fail(world, request_id, _transaction_error('TransactionConflict'))
+
+
+def test_a_result_already_kept_is_stored_on_the_row(world, lambda_context):
+    """The same result replayed (its version row there): the row gets it, no second version."""
+    request_id = _file(lambda_context)['request_id']
+    request = require_request(world.requests, request_id)
+    result = {**enrich.failed_enrichment(enrich.text_sha16(request)), 'status': 'ok'}
+    world.requests.put_item(Item={**enrich.enrichment_version_key(request_id, result), 'request_id': request_id,
+                                  'enrichment': result})
+    assert enrich.store_enrichment(world.requests, request, result) is True
+    assert require_request(world.requests, request_id)['enrichment']['status'] == 'ok'
+    assert len(_versions(world, request_id)) == 1
 
 
 def test_deleting_a_request_deletes_its_kept_versions(world, lambda_context):
@@ -242,11 +294,12 @@ def test_a_failed_result_keeps_no_version(world, lambda_context):
     assert _versions(world, request_id) == []
 
 
-def test_a_result_without_its_key_parts_is_stored_and_not_kept(world, lambda_context):
-    """The version write is best-effort for a malformed result too: the stored enrichment stands."""
+def test_a_result_without_its_key_parts_is_not_stored(world, lambda_context):
+    """A model's result that cannot be kept as a version is not stored either (TENETS.md D1, 8.00.00)."""
     request_id = _file(lambda_context)['request_id']
     request = require_request(world.requests, request_id)
     result = {**enrich.failed_enrichment(enrich.text_sha16(request)), 'status': 'ok', 'enriched_at': ''}
-    assert enrich.store_enrichment(world.requests, request, result) is True
-    assert require_request(world.requests, request_id)['enrichment']['status'] == 'ok'
+    with pytest.raises(enrich.EnrichmentNotKept):
+        enrich.store_enrichment(world.requests, request, result)
+    assert 'enrichment' not in require_request(world.requests, request_id)
     assert _versions(world, request_id) == []

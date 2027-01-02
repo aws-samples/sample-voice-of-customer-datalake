@@ -109,8 +109,7 @@ if [[ ${#EXCLUDE[@]} -gt 0 ]]; then
   export STRYKER_VITEST_CONFIG=.cache/stryker/vitest.config.mts
   echo "    leaving out ${#EXCLUDE[@]} spec(s): ${EXCLUDE[*]}"
 fi
-if [[ ${#FILES[@]} -eq 1 ]]; then NOCHECK="${FILES[0]}"; else NOCHECK="{$(IFS=,; echo "${FILES[*]}")}"; fi
-STRYKER_TYPECHECK_OFF="$NOCHECK" STRYKER_PER_FILE=1 STRYKER_JSON_REPORT="$REPORT" STRYKER_INCREMENTAL_FILE=".cache/stryker/incremental-$SLUG.json" \
+STRYKER_PER_FILE=1 STRYKER_JSON_REPORT="$REPORT" STRYKER_INCREMENTAL_FILE=".cache/stryker/incremental-$SLUG.json" \
   npx stryker run ${SCOPE[@]+"${SCOPE[@]}"} ${FORCE[@]+"${FORCE[@]}"} > ".cache/stryker/run-$SLUG.log" 2>&1 || true
 echo "==> Done in $((SECONDS - started)) s (log: $PKG_DIR/.cache/stryker/run-$SLUG.log)"
 if [[ ! -f "$REPORT" ]]; then

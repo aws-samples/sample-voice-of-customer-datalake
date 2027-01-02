@@ -1,7 +1,8 @@
 """`shared/ai_writing.py`: who may have the AI write a PR/FAQ or PRD (docs/ways-of-working.md).
 
 The rules matrix below is written out by hand from the doc's tables, not derived from
-the code, so a change to the rules has to change this table too.
+the code, so a change to the rules has to change this table too. Since 8.00.00 a custom
+document is gated for an autonomous caller (AI-driven only), never for a person's own write.
 """
 from __future__ import annotations
 
@@ -29,32 +30,32 @@ INTERACTIVE, AUTONOMOUS = 'interactive', 'autonomous'
 MATRIX: dict[tuple[str, str], tuple[bool, bool]] = {
     ('HD', 'prfaq'): (False, False),
     ('HD', 'prd'): (False, False),
-    ('HD', 'custom'): (True, True),
+    ('HD', 'custom'): (True, False),
     ('HD', 'prototype'): (True, True),
     ('HD', 'research'): (True, True),
     ('HD+prfaq', 'prfaq'): (True, False),
     ('HD+prfaq', 'prd'): (False, False),
-    ('HD+prfaq', 'custom'): (True, True),
+    ('HD+prfaq', 'custom'): (True, False),
     ('HD+prfaq', 'prototype'): (True, True),
     ('HD+prfaq', 'research'): (True, True),
     ('HD+prd', 'prfaq'): (False, False),
     ('HD+prd', 'prd'): (True, False),
-    ('HD+prd', 'custom'): (True, True),
+    ('HD+prd', 'custom'): (True, False),
     ('HD+prd', 'prototype'): (True, True),
     ('HD+prd', 'research'): (True, True),
     ('HD+both', 'prfaq'): (True, False),
     ('HD+both', 'prd'): (True, False),
-    ('HD+both', 'custom'): (True, True),
+    ('HD+both', 'custom'): (True, False),
     ('HD+both', 'prototype'): (True, True),
     ('HD+both', 'research'): (True, True),
     ('AA', 'prfaq'): (True, False),
     ('AA', 'prd'): (True, False),
-    ('AA', 'custom'): (True, True),
+    ('AA', 'custom'): (True, False),
     ('AA', 'prototype'): (True, True),
     ('AA', 'research'): (True, True),
     ('AA+both', 'prfaq'): (True, False),
     ('AA+both', 'prd'): (True, False),
-    ('AA+both', 'custom'): (True, True),
+    ('AA+both', 'custom'): (True, False),
     ('AA+both', 'prototype'): (True, True),
     ('AA+both', 'research'): (True, True),
     ('AD', 'prfaq'): (True, True),
@@ -104,7 +105,8 @@ class TestTheRules:
             self, mode: str, doc_type: str, kind: str, allowed: bool):
         with patch.object(ai_mode, 'get_ai_mode', return_value=MODES[mode]):
             if allowed:
-                assert ai_writing.require_ai_writing(MagicMock(), 'sub-ada', doc_type, kind) is None
+                expected = MODES[mode] if ai_writing.is_gated(doc_type, kind) else None
+                assert ai_writing.require_ai_writing(MagicMock(), 'sub-ada', doc_type, kind) == expected
             else:
                 assert _refusal(MagicMock(), 'sub-ada', doc_type, kind).status_code == 403
 
@@ -112,10 +114,30 @@ class TestTheRules:
         doc_types = ('prfaq', 'prd', 'custom', 'prototype', 'research')
         assert set(MATRIX) == {(mode, doc_type) for mode in MODES for doc_type in doc_types}
 
-    def test_only_prfaq_and_prd_are_gated(self):
+    def test_only_prfaq_and_prd_are_gated_for_a_person(self):
         assert ai_writing.GATED_DOC_TYPES == ('prfaq', 'prd')
         assert [t for t in ('prfaq', 'prd', 'custom', 'prototype', 'research', 'decision', None, 7, 'PRD')
-                if ai_writing.is_gated(t)] == ['prfaq', 'prd']
+                if ai_writing.is_gated(t, INTERACTIVE)] == ['prfaq', 'prd']
+
+    @pytest.mark.parametrize('kind', [AUTONOMOUS, '', 'agent'])
+    def test_a_custom_document_is_also_gated_for_an_autonomous_caller(self, kind: str):
+        """8.00.00 (G171): MCP documents_create, the agent custom_llm step and a merge into custom."""
+        assert ai_writing.AUTONOMOUS_GATED_DOC_TYPES == ('custom',)
+        assert [t for t in ('prfaq', 'prd', 'custom', 'prototype', 'research', 'focus_group', 'persona_interview',
+                            'validation_plan', 'validation_report', 'validation_run', None, 'CUSTOM')
+                if ai_writing.is_gated(t, kind)] == ['prfaq', 'prd', 'custom']
+
+    def test_an_autonomous_custom_document_refusal_names_it(self):
+        with patch.object(ai_mode, 'get_ai_mode', return_value=AA):
+            refusal = _refusal(MagicMock(), 'sub-ada', 'custom', AUTONOMOUS)
+        assert refusal.message == ('Agents and plans write a custom document only for people working AI-driven. '
+                                  'Write it in the editor, or ask an administrator to change your way of working.')
+        assert refusal.message.startswith(ai_writing.AUTONOMOUS_REFUSAL_PREFIX)
+
+    def test_a_persons_custom_document_reads_no_mode(self):
+        table = MagicMock()
+        assert ai_writing.require_ai_writing(table, 'sub-ada', 'custom', INTERACTIVE) is None
+        table.get_item.assert_not_called()
 
     @pytest.mark.parametrize('kind', ['', 'Interactive', 'agent', 'other'])
     def test_an_unknown_kind_is_treated_as_autonomous_for_an_assisted_person(self, kind: str):
@@ -173,6 +195,7 @@ class TestFailingClosed:
         error = _refusal(table, 'sub-ada', 'prfaq', kind)
 
         assert (error.status_code, error.message) == (403, UNREADABLE)
+        assert isinstance(error, ai_writing.ModeUnreadableError)
         assert error.__cause__ is failure
 
     def test_an_unexpected_error_is_not_swallowed_as_a_refusal(self):
@@ -182,25 +205,32 @@ class TestFailingClosed:
         with pytest.raises(RuntimeError):
             ai_writing.require_ai_writing(table, 'sub-ada', 'prd', INTERACTIVE)
 
-    @pytest.mark.parametrize('doc_type', ['custom', 'prototype', 'research', None])
-    def test_an_ungated_type_never_reads_and_never_refuses_even_without_a_person(self, doc_type: object):
+    # A custom document is gated for an autonomous caller since 8.00.00 (G171, the matrix above): ungated only when a
+    # person writes it (interactive); the other types are ungated in every kind of call.
+    @pytest.mark.parametrize(('doc_type', 'kind'), [
+        ('custom', INTERACTIVE), ('prototype', AUTONOMOUS), ('research', AUTONOMOUS), (None, AUTONOMOUS),
+        ('prototype', INTERACTIVE),
+    ])
+    def test_an_ungated_type_never_reads_and_never_refuses_even_without_a_person(self, doc_type: object, kind: str):
         table = MagicMock()
         table.get_item.side_effect = BotoCoreError()
 
-        assert ai_writing.require_ai_writing(table, '', doc_type, AUTONOMOUS) is None
+        assert ai_writing.require_ai_writing(table, '', doc_type, kind) is None
         table.get_item.assert_not_called()
 
     def test_no_mode_row_is_ai_driven_and_allows_autonomous_writing(self):
         table = _table_with(None)
 
-        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', AUTONOMOUS) is None
+        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', AUTONOMOUS) == ai_mode.AiMode(
+            mode=ai_mode.MODE_AI_DRIVEN)
         table.get_item.assert_called_once_with(
             Key={'pk': 'USERFLAGS#sub-ada', 'sk': 'ai_mode'}, ConsistentRead=True)
 
     def test_the_stored_row_of_the_subject_decides(self):
         table = _table_with({'mode': 'human_driven', 'ai_writing_prd': True})
 
-        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', INTERACTIVE) is None
+        assert ai_writing.require_ai_writing(table, 'sub-ada', 'prd', INTERACTIVE) == ai_mode.AiMode(
+            mode=ai_mode.MODE_HUMAN_DRIVEN, unlocked=frozenset({'prd'}))
         assert _refusal(table, 'sub-ada', 'prfaq', INTERACTIVE).message == HD_PRFAQ_COACHING
 
 
@@ -229,3 +259,41 @@ class TestTheRefusalTexts:
 
     def test_a_missing_person_on_an_interactive_call_gets_the_coaching_text(self):
         assert _refusal(MagicMock(), '', 'prd', INTERACTIVE).message == HD_PRD_COACHING
+
+
+class TestTheProductDescription:
+    """7.104.00 (round 2, F1): an autonomous write of the product description reads a person's way of working as a
+    PR/FAQ's does (``_mode_of``), for the people ``written_for`` names, the PR/FAQ and PRD gate's own rule."""
+
+    @pytest.mark.parametrize(('owner', 'people'), [
+        ('sub-owner', ('sub-ada', 'sub-owner')), ('sub-ada', ('sub-ada',)), ('', ('sub-ada',)), (None, ('sub-ada',)),
+        (7, ('sub-ada',)), ('agent:ag_1', ('sub-ada',)), ('mcp:tok_1', ('sub-ada',)),
+    ], ids=['another-person', 'the-same-person', 'blank', 'none', 'not-text', 'an-agent', 'a-token'])
+    def test_it_is_written_for_the_caller_and_an_owner_who_is_another_person(self, owner: object, people: tuple):
+        assert ai_writing.written_for('sub-ada', owner) == people
+
+    @pytest.mark.parametrize(('row', 'refused'), [
+        (None, False), ({'mode': 'ai_driven'}, False), ({'mode': 'ai_assisted'}, True),
+        ({'mode': 'human_driven', 'ai_writing_prd': True, 'ai_writing_prfaq': True}, True)])
+    def test_only_ai_driven_people_have_it_written(self, row: dict | None, refused: bool):
+        table = _table_with(row)
+        if not refused:
+            ai_writing.require_autonomous_writing(table, ('sub-ada', 'sub-owner'))
+            assert table.get_item.call_count == 2
+            return
+        with pytest.raises(AuthorizationError) as caught:
+            ai_writing.require_autonomous_writing(table, ('sub-ada', 'sub-owner'))
+        assert (caught.value.status_code, caught.value.code) == (403, 'ai_writing_refused')
+        assert caught.value.message.startswith(ai_writing.AUTONOMOUS_REFUSAL_PREFIX)
+
+    @pytest.mark.parametrize('subject', ['', 'agent:ag_1'])
+    def test_no_person_or_an_unreadable_mode_fails_closed(self, subject: str):
+        table = _table_with({'mode': 'ai_driven'})
+        with pytest.raises(AuthorizationError) as caught:
+            ai_writing.require_autonomous_writing(table, (subject,))
+        assert caught.value.code == 'ai_writing_refused'
+        table.get_item.assert_not_called()
+        failing = MagicMock()
+        failing.get_item.side_effect = BotoCoreError()
+        with pytest.raises(ai_writing.ModeUnreadableError):
+            ai_writing.require_autonomous_writing(failing, ('sub-ada',))

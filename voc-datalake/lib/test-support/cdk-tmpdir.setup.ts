@@ -15,36 +15,19 @@
  * A worker that is killed (a Stryker timeout, Ctrl-C) never reaches `afterAll`; the next file sweeps the
  * directories whose worker process no longer exists.
  */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
 import { afterAll } from 'vitest';
 
+import { removeDirsOfDeadProcesses } from './synth-cache';
+
 const systemTmpdir = os.tmpdir;
 const BASE = join(systemTmpdir(), 'voc-cdk-tests');
 
-/** True while process `pid` exists (EPERM: it exists but belongs to another user). */
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM';
-  }
-}
-
-/** Remove `<BASE>/<pid>-<random>` directories left by worker processes that are gone. */
-function sweepOrphans(): void {
-  for (const name of readdirSync(BASE)) {
-    const pid = Number.parseInt(name.split('-')[0] ?? '', 10);
-    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && !isAlive(pid)) {
-      rmSync(join(BASE, name), { recursive: true, force: true });
-    }
-  }
-}
-
 mkdirSync(BASE, { recursive: true });
-sweepOrphans();
+// The `<BASE>/<pid>-<random>` directories of worker processes that are gone.
+removeDirsOfDeadProcesses(BASE, '');
 const fileTmpDir = mkdtempSync(join(BASE, `${process.pid}-`));
 os.tmpdir = () => fileTmpDir;
 

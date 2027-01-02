@@ -67,12 +67,13 @@ export const PY_LAMBDA_ASSET_EXCLUDES = [
 /**
  * The worker trees VocProcessingStack bundles on their own (memory
  * extraction/scanning/retention, the autonomous-agent runtime, the morning
- * brief). Every OTHER `fromAsset('lambda')` site spreads this so an edit under
- * lambda/memory/, lambda/agents/ or lambda/briefing/ does not redeploy the ~25
- * unrelated functions; each worker bundle excludes only the OTHER trees (see
+ * brief, the engineering agents' broker, bus, board and runtime). Every OTHER
+ * `fromAsset('lambda')` site spreads this so an edit under lambda/memory/,
+ * lambda/agents/, lambda/briefing/ or lambda/engineering/ does not redeploy the
+ * ~25 unrelated functions; each worker bundle excludes only the OTHER trees (see
  * lib/utils/worker-lambda.ts).
  */
-export const WORKER_TREE_ASSET_EXCLUDES = ['/agents/', '/briefing/', '/memory/'];
+export const WORKER_TREE_ASSET_EXCLUDES = ['/agents/', '/briefing/', '/engineering/', '/memory/'];
 
 /**
  * Provider-only source must not churn every API/job Lambda rooted at `lambda/`.
@@ -97,6 +98,10 @@ export function rootPluginAssetExcludes(pluginId: string, allPluginIds: string[]
     '.DS_Store',
     // Never hash NOR ship dev secrets, at any depth.
     '.env*',
+    // Hypothesis's local state (gitignored), at any depth: every pytest run rewrites .hypothesis/constants and makes
+    // and removes .hypothesis/tmp, so hashing it churned every ingestor's hash, and a synth beside pytest could
+    // hit ENOENT walking it.
+    '.hypothesis/',
     'test/',
     'conftest.py',
     'test_*.py',
@@ -131,6 +136,8 @@ export function rootPluginAssetExcludes(pluginId: string, allPluginIds: string[]
     '/scripts/',
     '/schemas/',
     '/Workshop/',
+    // The agent images (7.56.00: under templates/, beside the orchestration templates they ship).
+    '/templates/orchestration/images/',
     '/plugins/_template/',
     // lambda/: only shared/ ships in ingestor bundles.
     '/lambda/agents/',
@@ -139,6 +146,7 @@ export function rootPluginAssetExcludes(pluginId: string, allPluginIds: string[]
     '/lambda/custom_resources/',
     '/lambda/design_capture/',
     '/lambda/email_intake/',
+    '/lambda/engineering/',
     '/lambda/jobs/',
     '/lambda/layers/',
     '/lambda/memory/',

@@ -14,7 +14,8 @@ import type { SystemRequest } from '../../api/systemDiagnostics'
 /** How often a running search is polled. */
 const POLL_MS = 2000
 
-const systemLogsKey = (days: number, level: SystemLogFilter) => ['system-logs', days, level] as const
+const systemLogsKey = (days: number, level: SystemLogFilter, scope: 'workspace' | 'deployment') =>
+  ['system-logs', scope, days, level] as const
 
 /** One group's whole-request lines: its function, request id and newest occurrence. */
 const systemRequestKey = (group: SystemLogGroup) =>
@@ -31,16 +32,17 @@ function runningQueryId(previous: { status: string; query_id?: string } | undefi
 const pollWhileRunning = (query: { state: { data?: { status: string } } }) =>
   query.state.data?.status === 'running' ? POLL_MS : false
 
-export function useSystemLogs(days: number, level: SystemLogFilter) {
+/** The search of `scope`: the deployment's lines (default) or (8.00.00) the current workspace's own. */
+export function useSystemLogs(days: number, level: SystemLogFilter, scope: 'workspace' | 'deployment' = 'deployment') {
   const queryClient = useQueryClient()
-  const key = systemLogsKey(days, level)
+  const key = systemLogsKey(days, level, scope)
   return useQuery({
     queryKey: key,
     // A refetch after a complete/failed answer starts a fresh search; one after a
     // running answer reads that search's results.
     queryFn: () => api.getSystemLogs({
       days, level, query_id: runningQueryId(queryClient.getQueryData<SystemLogs>(key)),
-    }),
+    }, scope),
     refetchInterval: pollWhileRunning,
   })
 }

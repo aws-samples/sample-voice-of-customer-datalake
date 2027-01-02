@@ -122,7 +122,6 @@
   "expires": "wygasa {{date}}",
   "forget": "Zapomnij",
   "edit": "Edytuj",
-  "editLabel": "Edytuj wspomnienie: {{statement}}",
   "editField": "Treść wspomnienia",
   "save": "Zapisz",
   "editFailed": "Nie udało się zapisać wspomnienia. Spróbuj ponownie.",

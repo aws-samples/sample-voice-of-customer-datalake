@@ -1,15 +1,16 @@
 /**
- * Administration → System → Logs (GET /logs/system, /request, /queues, /environment): the LogsApi
+ * Administration → Logs (GET /logs/system, /request, /queues, /environment): the LogsApi
  * role may search exactly this deployment's Lambda, Step Functions and API access log groups plus
  * VocCoreStack's CloudFormation-named Lambda log groups, and peek (never consume) the failure
  * queues; the Lambda gets every name it reads (lambda/shared/system_log_sources.py, system_queues.py).
  */
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { apiTemplateAllPlugins, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { apiTemplateAllPlugins, policyStatementsOf, rolePermissionsOf, serviceEnvironment } from '../test-support/api-stack-template';
+import { WORKSPACES_LISTING_CONDITION, workspacesQueryConditions } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
-import { CORE_LAMBDA_LOG_GROUPS, queueNamesOf } from './api-logs-diagnostics';
+import { CORE_LAMBDA_LOG_GROUPS, peekedQueueNamesOf, queueNamesOf } from './api-logs-diagnostics';
 
 const FnJoin = z.object({ 'Fn::Join': z.tuple([z.string(), z.array(z.unknown())]) });
 const PseudoRef = z.object({ Ref: z.string().startsWith('AWS::') });
@@ -35,7 +36,8 @@ const CORE_STACK = 'TestDeps';
 
 /** The LogsApi role's statements as `sorted actions` → rendered resources (+ condition). */
 function grants(prefix: string): Map<string, { resources: string[]; condition: unknown }> {
-  const statements = policyStatementsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')
+  // (8.00.00: with the role's VocCoreStack policy, the queues' peek: api-core-policies.ts)
+  const statements = rolePermissionsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')
     .filter((s) => s.actions.some((action) => action.startsWith(prefix)));
   return new Map(statements.map((s) => {
     const parsed: unknown = JSON.parse(s.resource);
@@ -95,15 +97,27 @@ describe('the logs API searches this deployment\'s logs', () => {
 });
 
 describe('the logs API peeks the failure queues', () => {
-  const queueArns = () => queueNamesOf(logsEnv().OPS_ALERTS_QUEUES ?? '')
-    .map((name) => `arn:<AWS::Partition>:sqs:${TEST_ENV}:${name}`);
+  const arnsOf = (names: string[]) => names.map((name) => `arn:<AWS::Partition>:sqs:${TEST_ENV}:${name}`);
+  const queueArns = () => arnsOf(peekedQueueNamesOf(logsEnv().OPS_ALERTS_QUEUES ?? ''));
+  const countedArns = () => {
+    const watched = logsEnv().OPS_ALERTS_QUEUES ?? '';
+    const peeked = peekedQueueNamesOf(watched);
+    return arnsOf(queueNamesOf(watched).filter((name) => !peeked.includes(name)));
+  };
 
-  it('reads exactly the queues alerting watches, with no delete', () => {
+  it('reads exactly the queues alerting watches, with no delete, and never receives from one counted only', () => {
     const sqs = grants('sqs:');
-    expect([...sqs.keys()]).toStrictEqual(['sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage']);
+    expect([...sqs.keys()].sort(byCodeUnit)).toStrictEqual(['sqs:GetQueueAttributes,sqs:GetQueueUrl',
+      'sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage']);
     const arns = queueArns();
     expect(arns.length).toBeGreaterThanOrEqual(5);
     expect(sqs.get('sqs:GetQueueAttributes,sqs:GetQueueUrl,sqs:ReceiveMessage')?.resources).toStrictEqual(arns);
+  }, SYNTH_TIMEOUT_MS);
+
+  it('only counts voc-retention\'s failure record, never receives from it (8.00.00, G119)', () => {
+    // An erasure's record holds the erased value: its count only.
+    expect(countedArns()).toStrictEqual([expect.stringContaining(':voc-retention-failures-')]);
+    expect(grants('sqs:').get('sqs:GetQueueAttributes,sqs:GetQueueUrl')?.resources).toStrictEqual(countedArns());
   }, SYNTH_TIMEOUT_MS);
 
   it('decrypts only through SQS and only for those queues', () => {
@@ -120,5 +134,12 @@ describe('the logs API peeks the failure queues', () => {
 
   it('reads queue age metrics with GetMetricData only', () => {
     expect(grants('cloudwatch:GetMetricData').get('cloudwatch:GetMetricData')?.resources).toStrictEqual(['*']);
+  }, SYNTH_TIMEOUT_MS);
+});
+
+describe('System → Environment counts the reviews waiting for their enrichment (8.00.00)', () => {
+  it('reads the workspaces\' listing partition alone, to count each active workspace\'s', () => {
+    expect(workspacesQueryConditions(policyStatementsOf(apiTemplateAllPlugins(), 'LogsLambdaRole')))
+      .toStrictEqual([WORKSPACES_LISTING_CONDITION]);
   }, SYNTH_TIMEOUT_MS);
 });

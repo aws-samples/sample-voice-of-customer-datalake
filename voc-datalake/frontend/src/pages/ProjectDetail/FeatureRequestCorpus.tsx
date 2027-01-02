@@ -41,7 +41,9 @@ export function FeatureRequestList({ ids, open, listId }: Readonly<{ ids: readon
   return (
     <ul id={listId} className="flex flex-wrap gap-x-3 gap-y-1 mt-1 text-xs">
       {ids.map((id) => (
-        <li key={id}><Link className="link font-mono" to={featureRequestHref(id)}>{t('corpus.featureRequestLink', { id })}</Link></li>
+        <li key={id}>
+          <Link className="link font-mono" to={featureRequestHref(id)}>{t('corpus.featureRequestLink', { id })}</Link>
+        </li>
       ))}
     </ul>
   )

@@ -87,7 +87,7 @@ describe('agents tools', () => {
   const AGENT = { agent_id: 'ag_7', name: 'Checkout', workflow_id: 'wf_9', owner_sub: 'sub-owner', instructions: 'Go' };
 
   it('list_agents and get_agent read the agents Lambda as the caller; get_agent defaults to the agent on screen', async () => {
-    const deps = fakeDeps({ 'GET /agents': { agents: [AGENT] }, 'GET /agents/ag_7': { agent: AGENT } });
+    const deps = fakeDeps({ 'GET /agents': { items: [AGENT], count: 1 }, 'GET /agents/ag_7': { agent: AGENT } });
     const page = fakeContext('agent', { agentId: 'ag_7' });
     const list = await serverTool(deps, 'list_agents').execute({}, page);
     const one = await serverTool(deps, 'get_agent').execute({}, page);
@@ -112,7 +112,7 @@ describe('agents tools', () => {
   it('get_agent_run reads the run and, on request, its events', async () => {
     const deps = fakeDeps({
       'GET /agents/ag_7/runs/ar_1': { run: { run_id: 'ar_1', status: 'running' } },
-      'GET /agents/ag_7/runs/ar_1/events': { events: [{ seq: 1, kind: 'node_started', node_id: 'n_agg', summary: 'Go' }] },
+      'GET /agents/ag_7/runs/ar_1/events': { items: [{ seq: 1, kind: 'node_started', node_id: 'n_agg', summary: 'Go' }] },
     });
     const result = await serverTool(deps, 'get_agent_run')
       .execute({ run_id: 'ar_1', include_events: true, after: 0 }, fakeContext('agent', { agentId: 'ag_7' }));
@@ -122,7 +122,7 @@ describe('agents tools', () => {
   });
 
   it('list_agent_runs caps the limit', async () => {
-    const deps = fakeDeps({ 'GET /agents/ag_7/runs': { runs: [{ run_id: 'ar_1' }, { run_id: 'ar_2' }] } });
+    const deps = fakeDeps({ 'GET /agents/ag_7/runs': { items: [{ run_id: 'ar_1' }, { run_id: 'ar_2' }], next_cursor: null } });
     const result = await serverTool(deps, 'list_agent_runs').execute({ agent_id: 'ag_7', limit: 1 }, fakeContext());
     expect(result.content).toContain('"returned":1');
     await expect(serverTool(deps, 'list_agent_runs').execute({ agent_id: 'ag_7', limit: 51 }, fakeContext()))

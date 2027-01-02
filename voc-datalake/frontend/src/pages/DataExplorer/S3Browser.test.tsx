@@ -3,11 +3,13 @@ import type { ComponentProps } from 'react'
  * @fileoverview Tests for S3Browser component
  */
 import { describe, it, expect, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { render } from '@test/test-utils'
 import userEvent from '@testing-library/user-event'
 import S3Browser from './S3Browser'
 import { at } from '@test/defined'
+import { ACME } from '@test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 
 const mockData = {
   bucket: 'voc-raw-data',
@@ -53,9 +55,29 @@ describe('S3Browser', () => {
     it('renders folders', () => {
       render(<S3Browser {...defaultProps} />)
 
-      expect(screen.getByText('Web scraper')).toHaveAttribute('title', 'webscraper')
+      expect(screen.getByText('Web scraper')).toHaveAccessibleDescription('webscraper')
       // Live finding: a connector folder read `Acme Android_android`.
-      expect(screen.getByText('Acme (Android)')).toHaveAttribute('title', 'Acme Android_android')
+      expect(screen.getByText('Acme (Android)')).toHaveAccessibleDescription('Acme Android_android')
+    })
+
+    // In a workspace the API answers keys relative to the workspace's root (ws/{ws}/), so the same listing reads
+    // the same on both paths: the folder labels do not depend on the place.
+    it('labels the same top folders the same inside a workspace and outside every workspace', () => {
+      const root = { bucket: 'voc-raw-data', prefix: '', objects: ['exports', 'library', 'raw', 'silver'].map((key) => (
+        { key, size: 0, lastModified: '', isFolder: true }
+      )) }
+      const labels = () => ['Exports', 'Library', 'Raw', 'Silver'].map((label) => screen.getByText(label).textContent)
+      const outside = render(<S3Browser {...defaultProps} data={root} />)
+      const deploymentLabels = labels()
+      outside.unmount()
+      act(() => setCurrentWorkspace(ACME))
+      try {
+        render(<S3Browser {...defaultProps} data={root} />)
+
+        expect(labels()).toStrictEqual(deploymentLabels)
+      } finally {
+        act(() => setCurrentWorkspace(null))
+      }
     })
 
     it('names a persona avatar folder by the persona and when it was made, never its raw id', () => {
@@ -64,8 +86,8 @@ describe('S3Browser', () => {
       ] }
       render(<S3Browser {...defaultProps} path={['avatars']} data={avatars} />)
 
-      const row = screen.getByTitle('persona_20261024123456_00000000_1')
-      expect(row.textContent).toMatch(/^Persona 2 · Oct 24, 2026/)
+      const row = screen.getByText(/^Persona 2 · Oct 24, 2026/)
+      expect(row).toHaveAccessibleDescription('persona_20261024123456_00000000_1')
     })
 
     // 5.35.02 e2e: an imported persona's folder (`persona_<stamp>_<hex>`, no batch index) showed its raw id.
@@ -78,7 +100,7 @@ describe('S3Browser', () => {
       ] }
       render(<S3Browser {...defaultProps} path={['avatars']} data={avatars} />)
 
-      expect(screen.getByTitle(id).textContent).toMatch(/^Persona · Oct 24, 2026/)
+      expect(screen.getByText(/^Persona · Oct 24, 2026/)).toHaveAccessibleDescription(id)
     })
 
     it('renders files with size', () => {
@@ -183,7 +205,7 @@ describe('S3Browser', () => {
 
       render(<S3Browser {...defaultProps} onView={onView} />)
 
-      const viewButtons = screen.getAllByTitle('View')
+      const viewButtons = screen.getAllByRole('button', { name: 'View' })
       await user.click(at(viewButtons, 0))
       expect(onView).toHaveBeenCalledWith('raw/feedback-001.json')
     })
@@ -194,21 +216,46 @@ describe('S3Browser', () => {
 
       render(<S3Browser {...defaultProps} data={editableData} onEdit={onEdit} />)
 
-      const editButtons = screen.getAllByTitle('Edit')
-      await user.click(at(editButtons, 0))
+      // An editable file's Download and Edit are in its ⋯ menu, beside View (two controls a row, rule 10).
+      await user.click(screen.getByRole('button', { name: 'More actions for report.json' }))
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Download', 'Edit'])
+      await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
       expect(onEdit).toHaveBeenCalledWith('exports/report.json')
     })
 
     it('never offers to edit an existing raw object (raw data is immutable)', () => {
       render(<S3Browser {...defaultProps} />)
 
-      expect(screen.queryByTitle('Edit')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
+    })
+
+    it.each(['prototypes', 'silver', 'engineering'])('offers no edit under the read-only %s/ (the API refuses it)', (prefix) => {
+      const data = { bucket: 'voc-raw-data', prefix: `${prefix}/`, objects: [
+        { key: 'a.json', fullKey: `${prefix}/a.json`, size: 10, lastModified: '2025-01-15T10:30:00Z', isFolder: false },
+      ] }
+      render(<S3Browser {...defaultProps} path={[prefix]} data={data} />)
+
+      expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
+    })
+
+    it('offers no edit in a workspace, where only raw/ is written and raw/ is write-once', () => {
+      act(() => setCurrentWorkspace(ACME))
+      try {
+        render(<S3Browser {...defaultProps} path={['exports']} data={editableData} />)
+
+        expect(screen.getAllByRole('button', { name: 'View' })).toHaveLength(2)
+        expect(screen.queryByRole('button', { name: /^More actions for/ })).not.toBeInTheDocument()
+      } finally {
+        act(() => setCurrentWorkspace(null))
+      }
     })
 
     it('offers no delete action (customer data is never deleted)', () => {
       render(<S3Browser {...defaultProps} data={editableData} />)
 
-      expect(screen.queryByTitle('Delete')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Delete')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
     })
 
@@ -218,7 +265,7 @@ describe('S3Browser', () => {
 
       render(<S3Browser {...defaultProps} onDownload={onDownload} />)
 
-      const downloadButtons = screen.getAllByTitle('Download')
+      const downloadButtons = screen.getAllByRole('button', { name: 'Download' })
       await user.click(at(downloadButtons, 0))
       expect(onDownload).toHaveBeenCalledWith('raw/feedback-001.json', 'feedback-001.json')
     })
@@ -226,9 +273,9 @@ describe('S3Browser', () => {
     it('does not show edit button for image files', () => {
       render(<S3Browser {...defaultProps} data={editableData} />)
 
-      // There should be 1 edit button (for json file) not 2
-      const editButtons = screen.getAllByTitle('Edit')
-      expect(editButtons).toHaveLength(1)
+      // The json file has the ⋯ menu with Edit; the image keeps its Download button
+      expect([screen.getAllByRole('button', { name: /^More actions for/ }).map((button) => button.getAttribute('aria-label')),
+        screen.getAllByRole('button', { name: 'Download' }).length]).toStrictEqual([['More actions for report.json'], 1])
     })
   })
 
@@ -267,8 +314,9 @@ describe('S3Browser', () => {
       }] }
       render(<S3Browser {...defaultProps} path={['raw', 'x', '2026']} data={data} />)
 
-      expect(screen.getByText('Battery drains overnight')).toHaveAttribute('title', 'a81f.json')
-      expect(screen.getByText(/a81f\.json/)).toBeInTheDocument()
+      expect(screen.getByText('Battery drains overnight')).toHaveAccessibleDescription('a81f.json')
+      // The file name stays on the second line (the tooltip's copy of it is hidden).
+      expect(screen.getByText(/a81f\.json •/)).toBeInTheDocument()
       expect(screen.getByText(/Jan 4, 2026/)).toBeInTheDocument()
     })
 

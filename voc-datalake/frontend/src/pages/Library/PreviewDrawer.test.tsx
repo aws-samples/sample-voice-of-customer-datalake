@@ -1,11 +1,12 @@
 /**
  * @fileoverview The preview drawer of one library item: its details and the 5-minute download link, the text page by
- * page (Markdown through the light reader, any other format as written), Retry, the metadata editor (only what
+ * page (Markdown through the light reader, any other format as written), Retry (a failed item's, a stale extraction's,
+ * which is no longer polled), the metadata editor (only what
  * changed, with `expected_version`; 409 `stale` said and reloaded; a taken short name beside its field), and what a
  * viewer, a pending item and a missing one show.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
@@ -112,6 +113,17 @@ describe('what the drawer shows', () => {
     expect(within(sheet).queryByRole('heading', { name: 'Text' })).not.toBeInTheDocument()
   })
 
+  it('keeps two buttons a row: Read it again on the status line, Download and Edit details, Delete apart (rule 10)', async () => {
+    route({ [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'failed', error: 'Unreadable.' })) })
+    renderDrawer()
+    const sheet = await drawer()
+    const parentOf = (name: string) => within(sheet).getByRole('button', { name }).parentElement
+    // Read it again beside the failure it answers; Edit details shares a row with Download only; Delete alone.
+    expect(parentOf('Read it again')).toHaveTextContent('Unreadable.')
+    expect(parentOf('Edit details')?.querySelectorAll('a, button').length).toBeLessThanOrEqual(2)
+    expect(parentOf('Delete')?.querySelectorAll('a, button')).toHaveLength(1)
+  })
+
   it('offers a viewer no edit, retry or delete', async () => {
     route({ [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'failed', error: 'Unreadable.' })) })
     renderDrawer({ canWrite: false, projects: null })
@@ -150,6 +162,40 @@ describe('retry', () => {
     await user.click(within(await drawer()).getByRole('button', { name: 'Read it again' }))
     expect(await screen.findByText('Its text is being read. This page updates when it is ready.')).toBeInTheDocument()
     expect(fetchApi).toHaveBeenCalledWith(`${ITEM}/retry`, { method: 'POST' })
+  })
+
+  it('offers a stale extraction a retry, and no longer reads the item again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => { vi.useRealTimers() })
+    route({
+      [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'extracting', stale: true })),
+      [`POST ${ITEM}/retry`]: () => ({ item: libraryItem({ status: 'extracting' }) }),
+    })
+    const { user } = renderDrawer()
+    const sheet = await drawer()
+    expect(sheet).toHaveTextContent('Its text has not been read after 16 minutes: the reading stopped. Read it again.')
+    const reads = () => vi.mocked(fetchApi).mock.calls.filter(([path]) => path === ITEM).length
+    const before = reads()
+    await act(async () => { await vi.advanceTimersByTimeAsync(8200) })
+    expect(reads()).toBe(before)
+    await user.click(within(sheet).getByRole('button', { name: 'Read it again' }))
+    expect(fetchApi).toHaveBeenCalledWith(`${ITEM}/retry`, { method: 'POST' })
+  })
+
+  it('shows a stale extraction\'s status as stopped, with no spinner', async () => {
+    route({ [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'extracting', stale: true })) })
+    renderDrawer()
+    const sheet = await drawer()
+    expect(await within(sheet).findByText('Stopped')).toBeInTheDocument()
+    expect(sheet.querySelector('.animate-spin')).toBeNull()
+  })
+
+  it('offers no retry while an extraction is still in time', async () => {
+    route({ [`GET ${ITEM}`]: () => detailOf(libraryItem({ status: 'extracting' })) })
+    renderDrawer()
+    const sheet = await drawer()
+    expect(sheet).toHaveTextContent('Its text is being read.')
+    expect(within(sheet).queryByRole('button', { name: 'Read it again' })).not.toBeInTheDocument()
   })
 
   it('says why a retry was refused', async () => {
@@ -235,6 +281,15 @@ describe('the editor', () => {
     const { user, form } = await openEditor({ [`PUT ${ITEM}`]: () => { throw new ApiError(403, 'no') } })
     await user.type(within(form).getByRole('textbox', { name: 'Source' }), ', 2026')
     await user.click(within(form).getByRole('button', { name: 'Save' }))
-    expect(await within(form).findByRole('alert')).toHaveTextContent('Only an admin or the person who uploaded this item can change or delete it.')
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Adding or changing library items needs the editor or admin role')
+  })
+
+  it('says a project link the workspace\'s library refuses, by its code', async () => {
+    const { user, form } = await openEditor({
+      [`PUT ${ITEM}`]: () => { throw new ApiError(400, 'Any sentence', 'project_link_unavailable') },
+    })
+    await user.selectOptions(within(form).getByRole('combobox', { name: 'Project' }), 'Onboarding revamp')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('This item cannot be linked to a project in this workspace yet.')
   })
 })

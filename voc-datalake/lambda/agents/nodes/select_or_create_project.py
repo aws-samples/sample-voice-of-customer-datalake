@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from agents import principal
+from agents import principal, store
 from agents.conductor import planning
 from agents.event_text import project_ref, remember_project_name
 from agents.fields import dict_field
@@ -41,7 +41,7 @@ def _fallback_owner(table) -> str:
 
 def _category_owners(table, category: str) -> list[str]:
     """The well-formed owner subs of the FIRST config entry named ``category``."""
-    for entry in read_categories_config(table):
+    for entry in read_categories_config(table, workspace=store.bound_scope()):
         if entry.get('name') == category:
             return [o['sub'] for o in entry.get('owners') or []
                     if isinstance(o, dict) and isinstance(o.get('sub'), str) and o['sub']]
@@ -49,11 +49,15 @@ def _category_owners(table, category: str) -> list[str]:
 
 
 def resolve_handoff(category: str | None) -> tuple[str, tuple[str, ...]]:
-    """``(owner_sub, editor_subs)``; ``('', ())`` means "the agent's own owner"."""
+    """``(owner_sub, editor_subs)``; ``('', ())`` means "the agent's own owner". The run's own scope's category owners
+    (W1, 7.617.00); with none, the deployment's one fallback owner for the deployment's run, and the agent's own owner
+    for a workspace's (the deployment's fallback owner need not be one of its members)."""
     table = get_aggregates_table()
     owners = _category_owners(table, category) if category and table is not None else []
     if owners:
         return owners[0], tuple(owners[1:])
+    if store.bound_scope() is not None:
+        return '', ()
     return _fallback_owner(table), ()
 
 
@@ -63,7 +67,7 @@ def _category_text(category: str | None) -> str:
         return 'all categories'
     table = get_aggregates_table()
     try:
-        categories = read_categories_config(table) if table is not None else []
+        categories = read_categories_config(table, workspace=store.bound_scope()) if table is not None else []
     except ServiceError:
         categories = []  # a label is never worth failing the step: the humanised id reads fine
     return category_label(category, categories)
@@ -97,7 +101,7 @@ def start(ctx: NodeContext) -> dict:
 
     category = dominant_category(aggregate)
     owner_sub, editors = resolve_handoff(category)
-    claims = principal.agent_claims(ctx.agent, owner_sub=owner_sub, editor_subs=editors)
+    claims = principal.agent_claims(ctx.agent, owner_sub=owner_sub, editor_subs=editors, workspace=ctx.workspace)
     payload = principal.projects('POST', '/projects', claims, body={
         'name': decision['name'], 'description': decision['description'],
         'purpose': decision['purpose'], 'visibility': _visibility(ctx.agent),

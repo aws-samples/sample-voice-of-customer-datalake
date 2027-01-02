@@ -17,9 +17,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from briefing.radar_cards import radar_cards
 from briefing.signals import WINDOW_DAYS, CategoryCounts, Signals, read_signals, recent_quotes
+from shared import briefing_store as store
 from shared import category_access
 from shared.api import get_raw_categories_config
-from shared.brief_cards import BriefCard, BriefContext, CardProvider, card_id
+from shared.brief_cards import TRENDING_KIND, BriefCard, BriefContext, CardProvider, card_id
 from shared.display_labels import category_label
 from shared.exceptions import ApiError
 from shared.logging import logger
@@ -45,7 +46,7 @@ SENTIMENT_MIN_REVIEWS: Final = 20
 PROVIDER_FAULTS: Final = (ClientError, BotoCoreError, ApiError, KeyError, TypeError, ValueError, ArithmeticError)
 
 KIND_WHATS_NEW: Final = 'whats_new'
-KIND_TRENDING: Final = 'trending_topic'
+KIND_TRENDING: Final = TRENDING_KIND
 KIND_SENTIMENT: Final = 'sentiment_shift'
 KIND_SPIKE: Final = 'alert_spike'
 KIND_URGENT: Final = 'alert_urgent'
@@ -56,14 +57,14 @@ def signals_of(ctx: BriefContext) -> Signals:
     cached = ctx.extra.get('signals')
     if isinstance(cached, Signals):
         return cached
-    computed = read_signals(ctx.feedback_table, ctx.aggregates_table, ctx.scope, ctx.now)
+    computed = read_signals(ctx.feedback_table, ctx.aggregates_table, ctx.scope, ctx.now, workspace=ctx.workspace)
     ctx.extra['signals'] = computed
     return computed
 
 
 def label_of(ctx: BriefContext, category: str) -> str:
     """The category's display label (configured name, else humanised id): what titles and the writer use."""
-    return category_label(category, get_raw_categories_config(ctx.aggregates_table))
+    return category_label(category, get_raw_categories_config(ctx.aggregates_table, workspace=ctx.workspace))
 
 
 def change_pct(current: int, previous: int) -> int | None:
@@ -96,11 +97,11 @@ def trending_cards(ctx: BriefContext) -> list[BriefCard]:
                     key=lambda pair: pair[1].current - pair[1].previous, reverse=True)[:MAX_TRENDING]
     cards = []
     for name, counts in rising:
-        quotes = recent_quotes(ctx.feedback_table, ctx.scope, name, ctx.now)
+        quotes = recent_quotes(ctx.feedback_table, ctx.scope, name, ctx.now, workspace=ctx.workspace)
         label = label_of(ctx, name)
         cards.append(BriefCard(
             id=card_id(KIND_TRENDING, signals.today, name), kind=KIND_TRENDING, layer='org', severity='info',
-            title=f'{label} is trending: {counts.current} reviews this week',
+            title=store.trending_title(label, counts.current),
             facts={'category': name, 'category_label': label, 'current': counts.current,
                    'previous': counts.previous,
                    'change_pct': change_pct(counts.current, counts.previous), 'quotes': quotes},

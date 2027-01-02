@@ -78,13 +78,17 @@
   "notConfigured": "Skonfiguruj endpoint API w Administracja → Ogólne, aby przeglądać dane",
   "refresh": "Odśwież",
   "title": "Eksplorator danych",
+  "workspaceAdminsOnly": {
+    "title": "Dla administratorów tego obszaru roboczego",
+    "body": "Tylko administratorzy obszaru roboczego {{name}} mogą w nim używać Eksploratora danych. Poproś jednego z nich, aby nadał Ci rolę administratora obszaru roboczego, albo otwórz Eksplorator danych poza obszarem roboczym, aby zobaczyć dane wdrożenia."
+  },
   "dataQuality": {
     "title": "Jakość danych",
     "description": "Na ile przydatne są opinie z każdego źródła: poziom wyznaczany regułami na podstawie długości, szczegółów (liczby, nazwy produktów) i tego, czy opisują konkretny problem lub prośbę. Źródło z przewagą niskich opinii często oznacza źle skonfigurowany scraper lub pomijane pole formularza.",
     "loading": "Wczytywanie jakości danych…",
     "empty": "Brak opinii w tym okresie.",
     "unratedShare": "{{share}} opinii z tego okresu nie ma jeszcze oceny.",
-    "backfillHint": "Opinie zapisane przed wprowadzeniem ocen nie mają poziomu; ponowne przetworzenie kategorii (Administracja → Taksonomia) je oceni.",
+    "backfillHint": "Opinie zapisane przed wprowadzeniem ocen nie mają poziomu; ponowne przetworzenie kategorii (Administracja → Taksonomia → Kategorie) je oceni.",
     "chartTop_one": "Wykres pokazuje najbardziej aktywne źródło; tabela zawiera wszystkie źródła.",
     "chartTop_few": "Wykres pokazuje {{count, number}} najbardziej aktywne źródła; tabela zawiera wszystkie źródła.",
     "chartTop_many": "Wykres pokazuje {{count, number}} najbardziej aktywnych źródeł; tabela zawiera wszystkie źródła.",
@@ -139,10 +143,39 @@
   },
   "fields": {
     "title": "Pola",
+    "datasets": {
+      "label": "Zbiór danych",
+      "feedback": "Opinie",
+      "projects": "Projekty",
+      "documents": "Dokumenty",
+      "personas": "Persony",
+      "aggregates": "Agregaty",
+      "settings": "Ustawienia",
+      "jobs": "Zadania",
+      "audit": "Audyt"
+    },
     "description": "Co oznacza każde zapisane pole opinii: jego typ, który krok je ustawia, czy zawiera dane osobowe, co robi z nim zasada źródła „zamaskuj” lub „tylko podsumowanie” oraz jego dozwolone wartości. Znaczenia są po angielsku.",
+    "datasetDescriptions": {
+      "projects": "Co oznacza każdy zapisany atrybut projektu: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego żadna polityka prywatności źródła. Znaczenia są po angielsku.",
+      "documents": "Co oznacza każdy zapisany atrybut dokumentu projektu: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego żadna polityka prywatności źródła. Znaczenia są po angielsku.",
+      "personas": "Co oznacza każdy zapisany atrybut persony: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Nie stosuje się do niego polityka prywatności żadnego źródła. Znaczenia są po angielsku.",
+      "aggregates": "Co oznacza każdy atrybut wstępnie obliczonych liczników (wierszy metryk Gold): jego typ, który krok go ustawia i jego dozwolone wartości. Znaczenia są po angielsku.",
+      "settings": "Co oznacza każdy atrybut wierszy konfiguracji: jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Znaczenia są po angielsku.",
+      "jobs": "Co oznacza każdy atrybut wierszy zadań (usunięcia, ponowne przetwarzanie, eksporty i ich blokady): jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Znaczenia są po angielsku.",
+      "audit": "Co oznacza każdy atrybut wierszy audytu (nagrobki, usunięcia, zapisy i przebiegi retencji): jego typ, który krok go ustawia, czy zawiera dane osobowe i jego dozwolone wartości. Znaczenia są po angielsku."
+    },
     "loading": "Wczytywanie pól…",
     "empty": "API nie zwróciło żadnych pól.",
     "caption": "Pola opinii ({{table}})",
+    "captions": {
+      "projects": "Pola projektu ({{table}})",
+      "documents": "Pola dokumentu projektu ({{table}})",
+      "personas": "Pola persony ({{table}})",
+      "aggregates": "Pola wiersza metryk ({{table}})",
+      "settings": "Pola wiersza konfiguracji ({{table}})",
+      "jobs": "Pola wiersza zadania ({{table}})",
+      "audit": "Pola wiersza audytu ({{table}})"
+    },
     "keyBadge": "klucz",
     "redact": "Maskowanie: {{effect}}",
     "summaryOnly": "Tylko podsumowanie: {{effect}}",

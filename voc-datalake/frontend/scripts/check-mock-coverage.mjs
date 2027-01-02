@@ -29,7 +29,6 @@
 import { spawn } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { createServer } from 'node:net'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,7 +39,8 @@ const ts = createRequire(join(FRONTEND, 'package.json'))('typescript')
 
 const EXCLUDED = /\.test\.|-fixtures\.|[/\\]test[/\\]|test-utils/
 const OPTION_HELPERS = { post: 'POST', put: 'PUT', patch: 'PATCH', del: 'DELETE' }
-const STARTUP_TIMEOUT_MS = 10_000
+/** The mock's start, cold under a loaded machine: the mock suites' harness had 20 s of its own, kept for both. */
+const STARTUP_TIMEOUT_MS = 20_000
 /** A route that never answers (e.g. a handler that forgets to end the response) fails instead of hanging CI. */
 const PROBE_TIMEOUT_MS = 10_000
 
@@ -99,31 +99,32 @@ export function collectCallSites(srcDir = SRC) {
 
 export const siteKey = ({ file, method, call }) => `${file}\t${method}\t${call}`
 
-/** A free local TCP port (the mock binds it next; also used by the mock suites this step imports). */
-export function freePort() {
-  return new Promise((resolvePort, reject) => {
-    const probe = createServer()
-    probe.once('error', reject)
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address()
-      probe.close(() => resolvePort(port))
-    })
-  })
-}
+/** The mock's ready line (mock-server.js), whole: the port it bound is the first group. */
+export const READY_LINE = /Mock API server running at http:\/\/localhost:(\d+) \(bound to /
 
-function startMock(port) {
-  const child = spawn(process.execPath, ['mock-server.js'], { cwd: FRONTEND, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] })
+/**
+ * Starts the dev mock and resolves to `{ child, port }`, the port read from its ready line. `port` is the PORT it is
+ * given: '0' (the default) lets it choose a free port itself. Also used by the mock suites this step imports
+ * (mock-server-harness.mjs). The mock binds the port in one step: choosing a free port here and binding it there left
+ * a gap another process could take the port in, and the mock then exited 1 before listening. Rejects with the mock's
+ * stderr when it exits before listening.
+ */
+export function startMock({ port = '0' } = {}) {
+  const child = spawn(process.execPath, ['mock-server.js'], { cwd: FRONTEND, env: { ...process.env, PORT: port }, stdio: ['ignore', 'pipe', 'pipe'] })
   return new Promise((resolveStart, reject) => {
     const timer = setTimeout(() => {
       child.kill()
       reject(new Error(`mock-server.js did not start within ${STARTUP_TIMEOUT_MS} ms`))
     }, STARTUP_TIMEOUT_MS)
     let stderr = ''
+    let stdout = ''
     child.stderr.on('data', (chunk) => { stderr += chunk })
     child.stdout.on('data', (chunk) => {
-      if (String(chunk).includes('Mock API server running')) {
+      stdout += chunk
+      const ready = READY_LINE.exec(stdout)
+      if (ready) {
         clearTimeout(timer)
-        resolveStart(child)
+        resolveStart({ child, port: Number(ready[1]) })
       }
     })
     child.once('exit', (code) => {
@@ -175,8 +176,7 @@ export function manifestProblems(sites, manifest) {
 
 /** Start the mock, send every probe, stop the mock; the failures. */
 async function probeProblems(manifest) {
-  const port = await freePort()
-  const mock = await startMock(port)
+  const { child: mock, port } = await startMock()
   const problems = []
   try {
     const base = `http://127.0.0.1:${port}`

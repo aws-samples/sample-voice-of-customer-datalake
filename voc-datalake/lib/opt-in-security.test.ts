@@ -27,6 +27,7 @@ const SHAPES = {
   tierWithoutPlus: synthApp({ performanceTier: 'true', cognitoPlus: 'false' }),
   tierWithoutWaf: synthApp({ performanceTier: 'true', enableWaf: 'false' }),
   wafOutsideUsEast1: synthApp({ enableWaf: 'true' }, 'eu-west-1'),
+  wafEu: synthApp({ enableWaf: 'true', inferenceScope: 'eu' }, 'eu-west-1'),
 } as const;
 afterAll(cleanupAssemblyDirs);
 
@@ -138,6 +139,97 @@ describe('-c performanceTier=true', () => {
     expect((crs?.RuleActionOverrides ?? []).map((override) => [override.Name, override.ActionToUse]))
       .toStrictEqual(counted.map((name) => [name, { Count: {} }]));
     expect(rules[4]?.Action).toStrictEqual({ Block: {} });
+  });
+});
+
+describe('WAF logging (lib/utils/waf-logging.ts)', () => {
+  const LoggingSchema = z.object({
+    ResourceArn: z.unknown(),
+    LogDestinationConfigs: z.array(z.unknown()).length(1),
+    RedactedFields: z.array(z.union([
+      z.strictObject({ SingleHeader: z.strictObject({ Name: z.string() }) }),
+      z.strictObject({ UriPath: z.strictObject({}) }),
+      z.strictObject({ QueryString: z.strictObject({}) }),
+    ])),
+  });
+  const wafLogGroups = (result: SynthResult, stack: string) => Object.values(templateOf(result, stack)
+    .findResources('AWS::Logs::LogGroup'))
+    // (a log group CDK names itself carries no LogGroupName, and JSON.stringify(undefined) is no string: read it as null)
+    .filter((group) => JSON.stringify(group.Properties?.LogGroupName ?? null).includes('aws-waf-logs-'));
+
+  it('is absent from the default synth: no logging configuration and no aws-waf-logs- group in any stack', () => {
+    for (const stack of SHAPES.default.stackNames) {
+      expect(Object.keys(templateOf(SHAPES.default, stack).findResources('AWS::WAFv2::LoggingConfiguration'))).toStrictEqual([]);
+      expect(wafLogGroups(SHAPES.default, stack)).toStrictEqual([]);
+    }
+  });
+
+  const WAF_ACLS = [
+    ['VocWebSearchStack', 'FrontendWebAcl', 'voc-frontend-waf'],
+    ['VocApiStack', 'ApiWebAcl', 'voc-api-waf'],
+  ] as const;
+  /** The stack holding each ACL's log group: the CloudFront ACL's beside it, the API ACL's in VocCoreStack (8.00.00,
+   *  off VocApiStack's resource budget; same account and region, waf-logging.ts `logWebAcl`). */
+  const WAF_LOG_GROUP_STACK: Readonly<Record<(typeof WAF_ACLS)[number][0], string>> = {
+    VocWebSearchStack: 'VocWebSearchStack', VocApiStack: 'VocCoreStack',
+  };
+  const wafLogging = (stack: string, acl: string) => {
+    const configs = templateOf(SHAPES.performanceTier, stack).findResources('AWS::WAFv2::LoggingConfiguration');
+    return { names: Object.keys(configs), logging: LoggingSchema.parse(configs[`${acl}Logging`]?.Properties) };
+  };
+
+  it.each(WAF_ACLS)('%s logs %s alone, its credentials and bearer ids redacted', (stack, acl) => {
+    const { names, logging } = wafLogging(stack, acl);
+    expect(names).toStrictEqual([`${acl}Logging`]);
+    expect(logging.ResourceArn).toStrictEqual({ 'Fn::GetAtt': [acl, 'Arn'] });
+    // The ballot's session id, a review link's id, an OAuth code and the email tokens ride the path, the query or
+    // (the SPA's same-origin requests) the Referer: none of them reaches a WAF log (api-access-log.ts, DATA-3).
+    expect(logging.RedactedFields).toStrictEqual([
+      { SingleHeader: { Name: 'authorization' } }, { SingleHeader: { Name: 'cookie' } },
+      { SingleHeader: { Name: 'referer' } }, { UriPath: {} }, { QueryString: {} },
+    ]);
+  });
+
+  it.each(WAF_ACLS)('%s sends %s to its aws-waf-logs- group by the ARN WAF takes', (stack, acl, baseName) => {
+    // The group's ARN without `:*` (WAF refuses the CloudFormation `Arn` form) and in the ACL's own region.
+    const destination = JSON.stringify(wafLogging(stack, acl).logging.LogDestinationConfigs[0]);
+    expect(destination).toContain(`:log-group:aws-waf-logs-${baseName}-`);
+    expect(destination).not.toContain(':*');
+  });
+
+  it.each(WAF_ACLS)('%s keeps one aws-waf-logs- group (for %s) for a month', (stack, _acl, baseName) => {
+    const groups = wafLogGroups(SHAPES.performanceTier, WAF_LOG_GROUP_STACK[stack]);
+    expect(groups).toHaveLength(1);
+    // The operational retention (lib/utils/log-retention.ts LOG_RETENTION, one month), never kept forever.
+    expect(groups[0]?.Properties?.RetentionInDays).toBe(30);
+    expect(JSON.stringify(groups[0]?.Properties?.LogGroupName)).toContain(`aws-waf-logs-${baseName}-`);
+  });
+
+  it('is off with the WAF: -c performanceTier=true -c enableWaf=false logs nothing', () => {
+    for (const stack of SHAPES.tierWithoutWaf.stackNames) {
+      expect(Object.keys(templateOf(SHAPES.tierWithoutWaf, stack).findResources('AWS::WAFv2::LoggingConfiguration'))).toStrictEqual([]);
+    }
+  });
+
+  it('keeps the CloudFront ACL\'s log group in us-east-1 with the app elsewhere (VocWebSearchStack)', () => {
+    expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocWebSearchStack')).toHaveLength(1);
+    // VocCoreStack, in the app's region, holds the API ACL's group alone.
+    expect(wafLogGroups(SHAPES.wafOutsideUsEast1, 'VocCoreStack')
+      .map((group) => JSON.stringify(group.Properties?.LogGroupName))).toStrictEqual([
+      expect.stringContaining('aws-waf-logs-voc-api-waf-'),
+    ]);
+  });
+
+  it('holds no aws-waf-logs- group in VocApiStack: the API ACL\'s is VocCoreStack\'s', () => {
+    expect(wafLogGroups(SHAPES.performanceTier, 'VocApiStack')).toStrictEqual([]);
+  });
+
+  it('keeps no request record outside the EU under -c inferenceScope=eu: the API ACL logs, the CloudFront one not', () => {
+    const configs = (stack: string) => Object.keys(templateOf(SHAPES.wafEu, stack)
+      .findResources('AWS::WAFv2::LoggingConfiguration'));
+    expect(stacksWithWebAcl(SHAPES.wafEu)).toStrictEqual(['VocApiStack', 'VocWebSearchStack']);
+    expect([configs('VocApiStack'), configs('VocWebSearchStack')]).toStrictEqual([['ApiWebAclLogging'], []]);
+    expect(wafLogGroups(SHAPES.wafEu, 'VocWebSearchStack')).toStrictEqual([]);
   });
 });
 

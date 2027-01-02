@@ -85,7 +85,7 @@ describe('email inbox: joining an existing rule set, with a hosted zone', () => 
       Rule: Match.objectLike({
         Name: Match.anyValue(), Enabled: true, Recipients: [DOMAIN], ScanEnabled: true,
         TlsPolicy: 'Optional',
-        Actions: [{ S3Action: Match.objectLike({ ObjectKeyPrefix: 'inbound/', KmsKeyArn: Match.absent() }) }],
+        Actions: [{ S3Action: Match.objectLike({ ObjectKeyPrefix: 'inbound/', KmsKeyArn: Match.absent(), TopicArn: Match.anyValue() }) }],
       }),
     })).not.toThrow();
     expect(JSON.stringify(ingestion.toJSON())).not.toContain('SetActiveReceiptRuleSet');
@@ -110,17 +110,20 @@ describe('email inbox: joining an existing rule set, with a hosted zone', () => 
     expect(Object.keys(ingestion.findResources('AWS::SES::EmailIdentity')), 'AWS::SES::EmailIdentity').toHaveLength(1);
   });
 
-  it('extends the platform key only for SES-through-S3 and S3-to-this-queue', () => {
+  it('extends the platform key only for SES-through-S3, S3-to-this-queue (the cut-over), SES-to-the-topic and the-topic-to-this-queue (E3)', () => {
     const policy = JSON.stringify(deps.toJSON());
-    expect(policy).toContain('InboundEmailSesWritesThroughS3');
+    const sids = ['InboundEmailSesWritesThroughS3', 'InboundEmailS3NotifiesTheIntakeQueue', 'InboundEmailSesPublishesTheIntakeTopic',
+      'InboundEmailTopicDeliversToTheIntakeQueue'];
+    expect(sids.filter((sid) => !policy.includes(sid))).toStrictEqual([]);
     expect(policy).toContain('kms:EncryptionContext:aws:s3:arn');
-    expect(policy).toContain('InboundEmailS3NotifiesTheIntakeQueue');
     expect(policy).toContain('kms:EncryptionContext:aws:sqs:arn');
   });
 
   it.each([
     ['InboundEmailSesWritesThroughS3', ':receipt-rule-set/ActiveRuleSet:receipt-rule/'],
     ['InboundEmailS3NotifiesTheIntakeQueue', ':s3:::'],
+    ['InboundEmailSesPublishesTheIntakeTopic', ':receipt-rule-set/ActiveRuleSet:receipt-rule/'],
+    ['InboundEmailTopicDeliversToTheIntakeQueue', ':sns:'],
   ])('scopes the key statement %s to this account and its source ARN', (sid, arnPart) => {
     const keys = Object.values(deps.findResources('AWS::KMS::Key'));
     const statements = keys.flatMap((key) => key.Properties.KeyPolicy.Statement);
@@ -138,7 +141,7 @@ describe('email inbox: joining an existing rule set, with a hosted zone', () => 
     })).not.toThrow();
   });
 
-  it('queues S3 events for the worker, which reports partial failures at bounded concurrency', () => {
+  it('queues the receipt notifications for the worker, which reports partial failures at bounded concurrency', () => {
     expect(() => ingestion.hasResourceProperties('AWS::SQS::Queue', {
       RedrivePolicy: Match.objectLike({ maxReceiveCount: INTAKE_MAX_RECEIVE_COUNT }),
     })).not.toThrow();

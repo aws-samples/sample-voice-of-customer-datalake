@@ -1,10 +1,11 @@
 /**
  * @fileoverview One decision: verdict, rationale, measures, dates, evidence and its actions —
- * Edit, "Draft PR/FAQ" (Pursue only, then where that PR/FAQ stands), "Revisit" (a new
- * decision prefilled from this one), Delete (asked first, by the tab) and, once launched, its release watch.
+ * "Draft PR/FAQ" (Pursue only, then where that PR/FAQ stands) or else Edit, beside the card's ⋯ menu (Edit on a
+ * Pursue, "Revisit": a new decision prefilled from this one, and Delete, asked first by the tab): two buttons a row
+ * (docs/kiro-design-system.md rule 10); and, once launched, its release watch (a disclosure).
  * @module pages/ProjectDetail/decisions/DecisionCard
  */
-import { Activity, FilePlus2, FileText, Loader2, Newspaper, Pencil, Trash2 } from 'lucide-react'
+import { Activity, FilePlus2, FileText, Loader2, Newspaper, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -12,9 +13,12 @@ import ReviewLink from '../../../components/ReviewLink/ReviewLink'
 import ReleaseWatchSection from '../../../components/ReleaseWatch/ReleaseWatchSection'
 import type { Decision } from '../../../api/decisionSchema'
 import type { ProjectDocument } from '../../../api/types'
-import { projectDocumentPath } from '../useDocumentSelection'
+import { projectDocumentPath } from '../projectPaths'
 import { decisionDeepLink } from './decisionDraft'
 import VerdictBadge from './VerdictBadge'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
+import { RowActionsMenu } from '../../../components/RowActionsMenu/RowActionsMenu'
+import { deleteGroup } from '../../../components/RowActionsMenu/rowMenuEntries'
 import type { SeededJob } from './useSeededPrfaqs'
 
 interface DecisionCardProps {
@@ -61,10 +65,32 @@ function PursueButton({ decision, isPursuing, onPursue }: Readonly<Pick<Decision
   const { t } = useTranslation('decisions')
   if (decision.verdict !== 'pursue') return null
   return (
-    <button type="button" className="btn btn-primary btn-sm" onClick={onPursue} disabled={isPursuing} title={t('actions.pursueHint')}>
-      {isPursuing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Newspaper size={14} aria-hidden />}
-      {decision.seededPrfaqJobId === null ? t('actions.pursue') : t('actions.pursueAgain')}
-    </button>
+    <Tooltip kind="description" content={t('actions.pursueHint')}>
+      <button type="button" className="btn btn-primary btn-sm" onClick={onPursue} disabled={isPursuing}>
+        {isPursuing ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Newspaper size={14} aria-hidden />}
+        {decision.seededPrfaqJobId === null ? t('actions.pursue') : t('actions.pursueAgain')}
+      </button>
+    </Tooltip>
+  )
+}
+
+/** Draft PR/FAQ (a Pursue) or Edit, and the card's ⋯ menu with the rest: two buttons a row (design system rule 10). */
+function DecisionActions({ decision, revisit, isPursuing, onEdit, onPursue, onDelete }: Readonly<
+  Pick<DecisionCardProps, 'decision' | 'isPursuing' | 'onEdit' | 'onPursue' | 'onDelete'> & { revisit: string }
+>) {
+  const { t } = useTranslation('decisions')
+  const pursue = decision.verdict === 'pursue'
+  return (
+    <>
+      {pursue
+        ? <PursueButton decision={decision} isPursuing={isPursuing} onPursue={onPursue} />
+        : <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}><Pencil size={14} aria-hidden />{t('actions.edit')}</button>}
+      <RowActionsMenu label={t('common:actions.moreFor', { name: decision.title })} className="p-1.5" entries={[
+        ...(pursue ? [{ kind: 'action' as const, id: 'edit', label: t('actions.edit'), icon: Pencil, onSelect: onEdit }] : []),
+        { kind: 'link', id: 'revisit', label: t('actions.revisit'), icon: FilePlus2, to: revisit },
+        ...deleteGroup(t('actions.delete'), onDelete),
+      ]} />
+    </>
   )
 }
 
@@ -123,14 +149,7 @@ export default function DecisionCard({ projectId, decision, documents, canEdit, 
       <Evidence decision={decision} documents={documents} />
       <PrfaqStatus projectId={projectId} job={prfaqJob} documents={documents} />
       <div className="flex flex-wrap gap-2">
-        {canEdit && (
-          <>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}><Pencil size={14} aria-hidden />{t('actions.edit')}</button>
-            <PursueButton decision={decision} isPursuing={isPursuing} onPursue={onPursue} />
-            <Link to={revisit} className="btn btn-ghost btn-sm"><FilePlus2 size={14} aria-hidden />{t('actions.revisit')}</Link>
-            <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={onDelete}><Trash2 size={14} aria-hidden />{t('actions.delete')}</button>
-          </>
-        )}
+        {canEdit && <DecisionActions decision={decision} revisit={revisit} isPursuing={isPursuing} onEdit={onEdit} onPursue={onPursue} onDelete={onDelete} />}
         {decision.launchedAt !== null && (
           <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showWatch} onClick={() => setShowWatch((v) => !v)}>
             <Activity size={14} aria-hidden />{showWatch ? t('actions.hideReleaseWatch') : t('actions.releaseWatch')}

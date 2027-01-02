@@ -10,6 +10,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { z } from 'zod';
 import { byCodeUnit } from './utils/compare';
+import { appVersion } from './utils/connector-version';
 
 // ============================================
 // Zod Schema for Manifest Validation
@@ -87,17 +88,28 @@ const IngestorInfraSchema = z.object({
   // can call Bedrock. See ingestion-stack.ts createIngestorLambda().
   bedrock: z.boolean().optional().default(false),
   // Opt-in capability: when true, the dedicated role may start, drive and stop
-  // sessions of the AWS-managed AgentCore browser (aws.browser.v1) — the
-  // web_reviews plugin. See ingestion-roles.ts.
+  // sessions of the deployment's AgentCore browser (its Web Bot Auth browser, or
+  // aws.browser.v1 with -c webReviewsBotAuth=false) and save its profile — the
+  // web_reviews plugin. See ingestion-browser.ts and ingestion-roles.ts.
   browser: z.boolean().optional().default(false),
-  // Opt-in capability: when true, a run that reaches its time budget continues in a
-  // new invocation of the plugin's OWN function (plugins/_shared/app_reviews_parts.py),
-  // so its dedicated role gets `lambda:InvokeFunction` on exactly that function.
-  selfInvoke: z.boolean().optional().default(false),
+  // Opt-in capability: when true, the dedicated role may call the Responses API on bedrock-mantle with the
+  // allowlisted OpenAI GPT models (lib/utils/web-search-models.ts) and Amazon Bedrock web search's search and
+  // cached fetch (never ExternalWebAccess), in the deployment's region, and AgentCore Web Search on the region's
+  // AWS-managed tool — a web_reviews target whose method is `bedrock_web_search` or `auto`. See ingestion-roles.ts.
+  webSearch: z.boolean().optional().default(false),
   // Opt-in capability: when true, a run the API started tells its starter when it ends (shared/job_notices.py,
-  // docs/realtime.md), so the plugin gets a DEDICATED role carrying VocCoreStack's `jobs` publish policy and
-  // the Event API's host in its environment. Never the shared role.
+  // docs/realtime.md), so the plugin's role (its own, as every plugin's since 8.00.00) carries VocCoreStack's `jobs`
+  // publish policy and its function the Event API's host in its environment.
   jobNotices: z.boolean().optional().default(false),
+  // Opt-in capability (8.00.00): the ingestor signs in with a GitHub App, so its role may invoke the engineering
+  // agents' token function (the function's name in its environment) and its webhook's deliveries are checked with an
+  // App's secret. One plugin at most may declare it (lib/plugin-capabilities.ts). See ingestion-roles.ts.
+  githubAppSignIn: z.boolean().optional().default(false),
+  // Gone (docs/multi-workspace.md): every scheduled role may invoke its own function (the tick's fan-out, the
+  // continuation parts) and an unscheduled one may not, so the opt-in decides nothing any more. Refused rather
+  // than ignored, so a manifest still relying on it fails its load instead of silently losing the grant.
+  selfInvoke: z.never({ error: 'infrastructure.ingestor.selfInvoke is gone: a scheduled ingestor may invoke itself' })
+    .optional(),
 });
 
 /** A webhook receiver's MemorySize when its manifest names none. */
@@ -107,6 +119,8 @@ const WebhookInfraSchema = z.object({
   enabled: z.boolean(),
   path: SafePathSchema,
   methods: z.array(z.enum(['GET', 'POST', 'PUT', 'DELETE'])).max(4).default(['POST']),
+  // Informational, by design (8.00.00): CDK never acts on them, the receiver's handler verifies every request
+  // (docs/plugin-architecture.md "Writing a webhook"). Still accepted, so a manifest that names them keeps loading.
   signatureHeader: z.string().max(64).regex(/^[A-Za-z0-9\-]+$/).optional(),
   signatureMethod: z.string().max(32).regex(/^[a-z_]+$/).optional(),
   // The receiver's MemorySize (lib/sizing/policy.ts pins each one against its capacity evidence).
@@ -128,11 +142,32 @@ const InfrastructureSchema = z.object({
  * What the PLATFORM does differently for this source's records, declared by the plugin instead of
  * the platform naming plugin ids (TENETS.md tenet 5). Strict: a misspelt capability fails the load.
  */
+/** A multi-instance plugin's connectors (`<id>_configs`, `/integrations/{source}/apps`): what names one, and how. */
+const ConnectorsSchema = z.strictObject({
+  // The config field that names the same app or page twice (a create refuses a second one).
+  identityField: ConfigKeySchema,
+  // What one connector reads: an App Store app, a Google Play app, or a review web page (a target the route checks
+  // and mints a source id for, lambda/shared/web_review_targets.py).
+  kind: z.enum(['app_store', 'google_play', 'review_page']),
+  // An app connector's reviews are stored under `<app_name><sourceSuffix>` (lambda/shared/source_platforms.py); a
+  // review page's under the source id the route mints, so it names none.
+  sourceSuffix: z.string().regex(/^_[A-Za-z]{1,16}$/).optional(),
+});
+
 const CapabilitiesSchema = z.strictObject({
   // The source sends an item again whenever it changes (an issue tracker), and the processor
   // refreshes the stored item in place instead of skipping it as a duplicate
   // (lambda/shared/source_updates.py; the records must carry `issue_attributes`).
   updatesItems: z.boolean().optional().default(false),
+  // (8.00.00) Its records are issues with releases and labels (`issue_attributes`): the issue analytics read them
+  // (`GET /metrics/github`, the release watch, the dashboard's issues panel, the assistant's issue metrics, the
+  // engineering agents' issue triggers).
+  issueAnalytics: z.boolean().optional().default(false),
+  // (8.00.00) Its settings are a list of scrapers (`configs`, saved through `/scrapers`, each checked by the scraper
+  // rules and the URL policy), and each scraper's reviews carry the scraper's own name, never the plugin's id.
+  scraperConfigs: z.boolean().optional().default(false),
+  // (8.00.00) A multi-instance plugin: its connectors, one per app or page.
+  connectors: ConnectorsSchema.optional(),
 });
 
 const IntegritySchema = z.object({
@@ -173,7 +208,30 @@ export type PluginManifest = z.infer<typeof ManifestSchema>;
 // ============================================
 
 export interface LoadPluginsOptions {
-  verifyIntegrity?: boolean;
+  /** The platform release a manifest's `minPlatformVersion` is held to; the repo-root package.json's by default. */
+  platformVersion?: string;
+}
+
+/** `X.Y.Z` as its three numbers (`8.00.00` and `8.0.0` are one release). */
+function releaseParts(version: string): number[] {
+  return version.split('.').map((part) => Number.parseInt(part, 10));
+}
+
+/** Whether release `a` comes after release `b` (both `X.Y.Z`). */
+function releaseIsAfter(a: string, b: string): boolean {
+  const [left, right] = [releaseParts(a), releaseParts(b)];
+  const differs = left.findIndex((part, index) => part !== right[index]);
+  return differs !== -1 && (left[differs] ?? 0) > (right[differs] ?? 0);
+}
+
+/** The refusal of a manifest that needs a later platform than this one, or undefined when it fits. The platform's
+ *  release is read only for a manifest that names one. */
+function platformVersionError(plugin: PluginManifest, platformVersion: () => string): string | undefined {
+  const needed = plugin.minPlatformVersion;
+  if (needed === undefined) return undefined;
+  const platform = platformVersion();
+  if (!releaseIsAfter(needed, platform)) return undefined;
+  return `Plugin ${plugin.id} needs platform ${needed} or later; this platform is ${platform}`;
 }
 
 /**
@@ -203,6 +261,7 @@ export function* pluginManifestEntries(
 export function loadPlugins(pluginsDir: string, options: LoadPluginsOptions = {}): PluginManifest[] {
   const plugins: PluginManifest[] = [];
   const errors: string[] = [];
+  const platformVersion = (): string => options.platformVersion ?? appVersion();
 
   if (!fs.existsSync(pluginsDir)) {
     console.warn(`Plugins directory not found: ${pluginsDir}`);
@@ -223,10 +282,14 @@ export function loadPlugins(pluginsDir: string, options: LoadPluginsOptions = {}
       // Validate infrastructure limits
       validateManifestLimits(parsed);
 
-      // Optionally verify code integrity
-      if (options.verifyIntegrity) {
-        verifyPluginIntegrity(parsed, pluginsDir);
+      // A manifest that needs a later platform fails the synth, and so does code that no longer matches a hash its
+      // manifest records (a manifest that records none is not checked).
+      const tooNew = platformVersionError(parsed, platformVersion);
+      if (tooNew !== undefined) {
+        errors.push(tooNew);
+        continue;
       }
+      verifyPluginIntegrity(parsed, pluginsDir);
 
       plugins.push(parsed);
     } catch (err) {
@@ -392,13 +455,13 @@ function verifyComponentIntegrity(
   pluginDir: string,
   component: 'ingestor' | 'webhook',
 ): void {
-  if (plugin.infrastructure[component]?.enabled !== true) return;
+  const expectedHash = plugin.integrity?.[component];
+  if (!expectedHash || plugin.infrastructure[component]?.enabled !== true) return;
   const componentDir = path.join(pluginDir, component);
   if (!fs.existsSync(componentDir)) return;
 
   const actualHash = computeDirectoryHash(componentDir);
-  const expectedHash = plugin.integrity?.[component];
-  if (expectedHash && actualHash !== expectedHash) {
+  if (actualHash !== expectedHash) {
     throw new Error(
       `Plugin ${plugin.id}: ${component} code integrity check failed.\n` +
       `Expected: ${expectedHash}\n` +
@@ -476,8 +539,9 @@ export function secretConfigKeysByPlugin(plugins: PluginManifest[]): Record<stri
 /** A capability a plugin declares in its manifest's `capabilities` block. */
 export type PluginCapability = keyof z.infer<typeof CapabilitiesSchema>;
 
-/** The ids of the plugins declaring `capability`, sorted (an env value must not churn with disk order). */
-export function pluginIdsWithCapability(plugins: readonly PluginManifest[], capability: PluginCapability): string[] {
+/** The ids of the plugins declaring the boolean `capability`, sorted (an env value must not churn with disk order). */
+export function pluginIdsWithCapability(plugins: readonly PluginManifest[],
+  capability: Exclude<PluginCapability, 'connectors'>): string[] {
   return plugins.filter((plugin) => plugin.capabilities?.[capability] === true).map((plugin) => plugin.id).sort(byCodeUnit);
 }
 

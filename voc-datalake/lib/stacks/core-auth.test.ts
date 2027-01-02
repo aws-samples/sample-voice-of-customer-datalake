@@ -8,6 +8,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
+import { z } from 'zod';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -40,15 +41,48 @@ describe('app user pool passkeys', () => {
     expect(onlyProperties(template, 'AWS::Cognito::UserPool', APP_POOL).WebAuthnRelyingPartyID).toStrictEqual(siteDomain);
   });
 
-  it('gives the web client the USER_AUTH flow, keeping password and SRP sign-in', () => {
+  it('gives the web client SRP and the USER_AUTH flow, never plain-password sign-in (8.00.00)', () => {
+    // The SPA signs in with SRP or USER_AUTH (frontend/src/services/auth.ts); the scripts use SRP too
+    // (frontend/scripts/cognito-id-token.mjs). No client of the app pool may offer a plain-password flow.
     expect(onlyProperties(template, 'AWS::Cognito::UserPoolClient', APP_CLIENT).ExplicitAuthFlows).toStrictEqual(
-      ['ALLOW_USER_PASSWORD_AUTH', 'ALLOW_USER_SRP_AUTH', 'ALLOW_USER_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'],
+      ['ALLOW_USER_SRP_AUTH', 'ALLOW_USER_AUTH', 'ALLOW_REFRESH_TOKEN_AUTH'],
     );
+    for (const client of Object.values(template.findResources('AWS::Cognito::UserPoolClient'))) {
+      expect(client.Properties.ExplicitAuthFlows ?? []).not.toContain('ALLOW_USER_PASSWORD_AUTH');
+      expect(client.Properties.ExplicitAuthFlows ?? []).not.toContain('ALLOW_ADMIN_USER_PASSWORD_AUTH');
+    }
   });
 
   it('names no localhost OAuth URL in a production deployment', () => {
     const { CallbackURLs, LogoutURLs } = onlyProperties(template, 'AWS::Cognito::UserPoolClient', APP_CLIENT);
     expect(JSON.stringify([CallbackURLs, LogoutURLs])).not.toContain('localhost');
+  });
+
+  it('lets a person write their own name and address through either client, the address only once verified (8.00.00, G64)', () => {
+    // Cognito refuses write attributes that leave out the required `email` (a live deploy failed on it), so the address
+    // stays writable; both pools keep the original active until the new one is verified.
+    const clients = Object.values(template.findResources('AWS::Cognito::UserPoolClient'));
+    expect(clients).toHaveLength(2);
+    for (const client of clients) expect(client.Properties.WriteAttributes).toStrictEqual(['email', 'name']);
+    const pools = Object.values(template.findResources('AWS::Cognito::UserPool'));
+    for (const pool of pools) {
+      expect(pool.Properties.UserAttributeUpdateSettings).toStrictEqual({ AttributesRequireVerificationBeforeUpdate: ['email'] });
+    }
+  });
+
+  it('keeps every required attribute of a pool writable on its clients, as Cognito demands of a client update', () => {
+    // The root cause of the 8.00.00 deploy rollback: Cognito refuses a client whose write attributes leave out one of
+    // its pool's required attributes ("Invalid write attributes specified while updating a client"). Any future
+    // required attribute must be writable too. (CDK names the pool's standard attributes in Schema.)
+    const pools = template.findResources('AWS::Cognito::UserPool');
+    const clients = Object.values(template.findResources('AWS::Cognito::UserPoolClient'));
+    const required = (poolId: string): string[] => z.array(z.object({ Name: z.string(), Required: z.boolean().optional() }))
+      .parse(pools[poolId]?.Properties.Schema ?? []).filter((attribute) => attribute.Required === true).map((attribute) => attribute.Name);
+    for (const client of clients) {
+      const poolId = z.object({ Ref: z.string() }).parse(client.Properties.UserPoolId).Ref;
+      expect(required(poolId).length).toBeGreaterThan(0);
+      expect(client.Properties.WriteAttributes).toStrictEqual(expect.arrayContaining(required(poolId)));
+    }
   });
 });
 

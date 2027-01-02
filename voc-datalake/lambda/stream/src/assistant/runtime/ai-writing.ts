@@ -5,8 +5,9 @@
  * (`lambda/shared/ai_mode.py`): `{mode, ai_writing_prfaq, ai_writing_prd}`. No row =
  * `ai_driven` (today's behaviour). The run uses it to:
  *   - drop `generate_document` when the AI may write neither a PR/FAQ nor a PRD;
- *   - refuse, before any card, a PR/FAQ / PRD write the policy forbids
- *     (tools/ai-writing-guard.ts), and a plan that would have one written autonomously;
+ *   - refuse, before any card, a PR/FAQ / PRD write the policy forbids, and (8.00.00) for a person with a
+ *     locked type any custom document the AI would write (tools/ai-writing-guard.ts), and a plan that would
+ *     have one of the three written autonomously;
  *   - add the coaching section to the system prompt.
  *
  * The REST routes enforce the same rules (`lambda/shared/ai_writing.py`); this is the
@@ -84,10 +85,18 @@ export async function aiWritingForRun(
   return failOpen(() => load(sub), LOCKED_POLICY, timeoutMs, 'Way of working unknown; AI writing locked');
 }
 
+/**
+ * (8.00.00) The free-text type the AI could file a locked PR/FAQ or PRD under (TENETS.md tenet 3): a custom document.
+ * The AI writes one with a person only when it may write both PR/FAQs and PRDs with them.
+ */
+export const FREE_TEXT_DOC_TYPE = 'custom';
+
 /** True when the AI may write `docType` interactively for this person (other types: always). */
 export function mayWriteInteractively(policy: AiWritingPolicy | undefined, docType: unknown): boolean {
-  if (policy === undefined || !isGatedDocType(docType)) return true;
-  return policy.interactive.has(docType);
+  if (policy === undefined) return true;
+  if (isGatedDocType(docType)) return policy.interactive.has(docType);
+  if (docType === FREE_TEXT_DOC_TYPE) return GATED_DOC_TYPES.every((type) => policy.interactive.has(type));
+  return true;
 }
 
 export function isGatedDocType(value: unknown): value is GatedDocType {
@@ -114,11 +123,12 @@ export function aiWritingPromptLines(policy: AiWritingPolicy | undefined): strin
       + 'what is missing, and back it with feedback evidence. Never draft, rewrite, complete or produce paste-ready '
       + `${names} text: no example headlines, FAQ answers, requirements or sample paragraphs they could copy. `
       + 'If they ask you to write it, decline kindly in one sentence and coach instead: ask what they would say, '
-      + 'then give feedback on it. An administrator can unlock writing with AI for them. Other documents are not '
-      + 'restricted.',
+      + 'then give feedback on it. An administrator can unlock writing with AI for them. Do not create, merge into '
+      + 'or rewrite a custom document for them either: the same text under another type is refused before its card. '
+      + 'Research, personas and prototypes are not restricted.',
     );
   }
-  lines.push('Agents and approved plans may not write a PR/FAQ or PRD for this user: never propose a plan step that '
-    + 'generates, merges into or edits one.');
+  lines.push('Agents and approved plans may not write a PR/FAQ, PRD or custom document for this user: never propose '
+    + 'a plan step that generates, creates, merges into or edits one.');
   return lines;
 }

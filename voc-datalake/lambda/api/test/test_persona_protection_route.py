@@ -6,6 +6,8 @@ The behaviour is tested in test_persona_protection_moto.py; here, the route is n
 import json
 from unittest.mock import patch
 
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
+
 
 def _put(api_gateway_event, lambda_context, body):
     from projects_handler import lambda_handler

@@ -66,10 +66,18 @@ export const selectPrioritization = (data: PrioritizationRead) => {
     /** Every configured axis, archived ones included (`activeAxes` for what is shown). */
     axes,
     configVersion: configVersionOf(data.config_version),
+    /** Whether the board says this caller administers it (`board_admin`, the setup save's and the row delete's
+     *  gate): only an explicit `true`. An older handler sends none, which offers neither control; the server still
+     *  refuses either way. */
+    boardAdmin: data.board_admin === true,
     scores: normalizeScores(data.scores, axes),
     aggregates: normalizeAggregates(data.aggregates, axes),
   }
 }
+
+/** Whether the board offers its admin's controls (the setup's editor, a row's delete): only once its read says so
+ *  (`boardAdmin`); while it loads, or on a failed read, neither. */
+export const isBoardAdmin = (read: { readonly boardAdmin: boolean } | undefined): boolean => read?.boardAdmin === true
 
 /**
  * Is the per-project row count settled enough to EXPLAIN a withheld delete, as opposed

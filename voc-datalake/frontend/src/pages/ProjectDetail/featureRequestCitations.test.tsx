@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { openCitedRequest } from '@test/citedRequests'
 import FeedbackCorpus from './FeedbackCorpus'
 import { featureRequestHref, featureRequestIdsOf, linkFeatureRequestCitations } from './featureRequestCitations'
 
@@ -32,7 +32,7 @@ describe('featureRequestIdsOf', () => {
 describe('linkFeatureRequestCitations', () => {
   it('links each citation to its request, the visible text unchanged', () => {
     expect(linkFeatureRequestCitations('Admins need SSO [FR:fr_00a1].'))
-      .toBe(String.raw`Admins need SSO [\[FR:fr_00a1\]](/feature-requests?request=fr_00a1).`)
+      .toBe(String.raw`Admins need SSO [\[FR:fr_00a1\]](/feature-requests/requests/fr_00a1).`)
   })
 
   it('leaves review citations, an already linked citation and malformed ids alone', () => {
@@ -41,7 +41,7 @@ describe('linkFeatureRequestCitations', () => {
   })
 
   it('opens the request on its board', () => {
-    expect(featureRequestHref('fr_1')).toBe('/feature-requests?request=fr_1')
+    expect(featureRequestHref('fr_1')).toBe('/feature-requests/requests/fr_1')
   })
 })
 
@@ -63,10 +63,7 @@ describe('the corpus line', () => {
   })
 
   it('lists the requests as links once asked', async () => {
-    const user = userEvent.setup()
-    renderCorpus(['r1'], ['fr_1'])
-    await user.click(screen.getByRole('button', { name: 'Show requests' }))
-    expect(screen.getByRole('link', { name: 'Request fr_1' })).toHaveAttribute('href', '/feature-requests?request=fr_1')
+    expect(await openCitedRequest(FeedbackCorpus)).toHaveAttribute('href', '/feature-requests/requests/fr_1')
   })
 
   it('shows nothing without reviews or requests', () => {

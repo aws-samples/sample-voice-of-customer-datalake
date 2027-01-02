@@ -19,12 +19,12 @@
  * update may clear it with '' (an ordinary source again). The tools' prechecks
  * refuse a key no brand has (`./radar.ts`).
  *
- * LOCKSTEP: the SPA boundary (`frontend/src/assistant/approvals/
- * scraperSchemas.ts`) holds the same limits and enums;
- * `scraperSchemas.lockstep.test.ts` reads this file (and scrapers_handler.py) as
- * text and fails when they drift.
+ * The SPA's approval cards parse with these very schemas and read these bounds (through `@stream`, so this file
+ * stays browser-safe: zod only); `scraperSchemas.lockstep.test.ts` holds them to scrapers_handler.py, the
+ * integrations route and the manifests.
  */
 import { z } from 'zod';
+import { CONNECTOR_PLUGINS, connectorsOf, type ConnectorKind } from '../../../plugin-capabilities.js';
 import { dimensionDefaultsSchema, labelTagsSchema } from './allowlists.js';
 
 export const SCRAPER_LIMITS = {
@@ -45,7 +45,7 @@ export const MAX_SCRAPER_ID_LENGTH = 64;
 const EXTRACTION_METHODS = ['css', 'jsonld'] as const;
 
 /** A Radar brand key on a scraper or connector (shared/radar_brands.brand_key, ASCII slugs). */
-const RADAR_BRAND_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+export const RADAR_BRAND_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const radarBrandKeySchema = z.string().trim().regex(RADAR_BRAND_KEY_PATTERN, 'must be a Radar brand key from get_radar view "brands"');
 
 /** The selector text fields of scrapers_handler.TEXT_FIELDS (`name` and `template` aside). */
@@ -111,6 +111,9 @@ const scraperFieldsShape = {
   pagination: paginationSchema.optional(),
   frequency_minutes: z.number().int().min(0).max(SCRAPER_LIMITS.maxFrequencyMinutes).optional(),
   enabled: z.boolean().optional(),
+  /** An admin's opt-out of the site's robots.txt (scrapers_handler.py BOOLEAN_FIELDS; docs/scrapers.md "robots.txt"):
+   * only for a site the user says they own or may scrape regardless. Absent = the scraper honours robots.txt. */
+  ignore_robots_txt: z.boolean().optional(),
   dimension_defaults: dimensionDefaultsSchema.optional(),
   tags: labelTagsSchema.optional(),
   /** '' clears it (an update turning a Radar source back into an ordinary one). */
@@ -151,9 +154,10 @@ export const updateScraperArgsSchema = z.object({
 
 // ── App-review connectors (and web-review targets, which are stored the same way) ──
 
-const APP_CONNECTOR_SOURCES = ['app_reviews_ios', 'app_reviews_android', 'web_reviews'] as const;
-export type AppConnectorSource = (typeof APP_CONNECTOR_SOURCES)[number];
-/** The `sort_by` options of each manifest. */
+/** The multi-instance plugins (their manifests' `capabilities.connectors`, plugin-capabilities.ts: never their ids,
+ *  TENETS.md tenet 5). */
+const APP_CONNECTOR_SOURCES = CONNECTOR_PLUGINS;
+/** The `sort_by` options of each kind's manifest. */
 const IOS_SORT_ORDERS = ['most_recent'] as const;
 const ANDROID_SORT_ORDERS = ['newest', 'rating'] as const;
 /** The `frequency_minutes` options of the three manifests (0 = manual only). */
@@ -166,17 +170,30 @@ export const WEB_REVIEW_PAGES = { min: 0, max: 100, default: 10 } as const;
 /** web_reviews `max_reviews` (lambda/shared/web_review_targets.py MIN_REVIEWS / MAX_REVIEWS / DEFAULT_REVIEWS); 0 = no limit. */
 export const WEB_REVIEW_REVIEWS = { min: 0, max: 5000, default: 0 } as const;
 
-/** The field each source names its target by, and the fields only that source takes. */
-export const APP_ID_FIELD = { app_reviews_ios: 'app_id', app_reviews_android: 'package_name', web_reviews: 'url' } as const;
-const SOURCE_FIELDS = {
-  app_reviews_ios: ['app_id', 'sort_by', 'max_reviews_per_run'],
-  app_reviews_android: ['package_name', 'sort_by', 'max_reviews_per_run'],
-  web_reviews: ['url', 'max_pages', 'max_reviews'],
-} as const satisfies Record<AppConnectorSource, readonly string[]>;
-const SORT_ORDERS: Readonly<Record<AppConnectorSource, readonly string[]>> = {
-  app_reviews_ios: IOS_SORT_ORDERS, app_reviews_android: ANDROID_SORT_ORDERS, web_reviews: [],
-};
-const SOURCE_SPECIFIC_FIELDS = [...new Set(Object.values(SOURCE_FIELDS).flat())];
+/** The field each kind names its target by (a manifest's `connectors.identityField`), and the fields only it takes. */
+const KIND_ID_FIELD = { app_store: 'app_id', google_play: 'package_name', review_page: 'url' } as const;
+type ConnectorField = (typeof KIND_ID_FIELD)[ConnectorKind];
+const KIND_FIELDS = {
+  app_store: ['app_id', 'sort_by', 'max_reviews_per_run'],
+  google_play: ['package_name', 'sort_by', 'max_reviews_per_run'],
+  review_page: ['url', 'max_pages', 'max_reviews'],
+} as const satisfies Record<ConnectorKind, readonly string[]>;
+/** The `sort_by` options of each kind (none for a review page); an app's first is what an omitted one saves. */
+export const SORT_ORDERS_BY_KIND = {
+  app_store: IOS_SORT_ORDERS, google_play: ANDROID_SORT_ORDERS, review_page: [],
+} as const satisfies Record<ConnectorKind, readonly string[]>;
+const SOURCE_SPECIFIC_FIELDS = [...new Set(Object.values(KIND_FIELDS).flat())];
+
+/** What a connector plugin's connectors read (its manifest's `connectors.kind`); `review_page` for any other source,
+ *  which the schema's enum has already refused. */
+export function connectorKind(source: string): ConnectorKind {
+  return connectorsOf(source)?.kind ?? 'review_page';
+}
+
+/** The field `source`'s connectors name their app or page by. */
+export function connectorIdField(source: string): ConnectorField {
+  return KIND_ID_FIELD[connectorKind(source)];
+}
 
 const APP_NAME_PATTERN = /^[A-Za-z0-9][\w .-]*$/;
 const PACKAGE_SEGMENT = /^[A-Za-z]\w*$/;
@@ -200,33 +217,15 @@ export const createAppConnectorArgsSchema = z.object({
   frequency_minutes: z.union(APP_FREQUENCY_MINUTES.map((minutes) => z.literal(minutes))).optional(),
   radar_brand: radarBrandKeySchema.optional(),
 }).strict().superRefine((args, ctx) => {
-  const identifier = APP_ID_FIELD[args.source];
-  const own: readonly string[] = SOURCE_FIELDS[args.source];
+  const kind = connectorKind(args.source);
+  const identifier = KIND_ID_FIELD[kind];
+  const own: readonly string[] = KIND_FIELDS[kind];
   if (args[identifier] === undefined) ctx.addIssue({ code: 'custom', path: [identifier], message: `${args.source} needs ${identifier}` });
   for (const field of SOURCE_SPECIFIC_FIELDS.filter((name) => !own.includes(name) && args[name] !== undefined)) {
     ctx.addIssue({ code: 'custom', path: [field], message: `${args.source} does not take ${field}` });
   }
-  const sortOrders = SORT_ORDERS[args.source];
+  const sortOrders: readonly string[] = SORT_ORDERS_BY_KIND[kind];
   if (args.sort_by !== undefined && sortOrders.length > 0 && !sortOrders.includes(args.sort_by)) {
     ctx.addIssue({ code: 'custom', path: ['sort_by'], message: `one of ${sortOrders.join(', ')}` });
   }
 });
-
-// ── Source runs (run_source / get_source_run) ───────────────────────────────
-
-/**
- * Plugins whose ingestor `POST /sources/{source}/run` starts by hand: every
- * plugin with an `ingestor/handler.py` except `webscraper`, whose runs are per
- * scraper (`run_scraper`). Pinned against `plugins/*` by server/source-tools.test.ts.
- */
-export const RUN_SOURCE_IDS = ['app_reviews_ios', 'app_reviews_android', 'github_issues', 's3_import', 'synthetic_reviews', 'web_reviews'] as const;
-
-/**
- * Plugins with an EventBridge schedule that `PUT /sources/{source}/enable|disable`
- * turns on or off (`set_source_enabled`): the manifests whose
- * `infrastructure.ingestor.schedule` is set. `s3_import` (S3-triggered) and
- * `synthetic_reviews` (manual only) have no rule to toggle. Pinned against
- * `plugins/*` by server/source-tools.test.ts. The route also refuses a plugin
- * this deployment did not enable.
- */
-export const SCHEDULED_SOURCE_IDS = ['app_reviews_ios', 'app_reviews_android', 'github_issues', 'web_reviews', 'webscraper'] as const;

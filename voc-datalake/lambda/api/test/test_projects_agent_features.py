@@ -15,8 +15,10 @@ import pytest
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
+from jobs.workspace_export.project_fields import EXCLUDED, EXPORTED
 from shared import project_access
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
+from shared.prototype_pins import scoped_pin_form_id
 from shared.prototypes import prototype_s3_key
 
 OWNER = {'sub': 'owner-sub', 'cognito:username': 'olivia', 'email': 'olivia@example.com'}
@@ -60,6 +62,7 @@ DIRECTORY = [
 def aws():
     with mock_aws():
         table = pk_sk_table('test-projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
+        pk_sk_table('test-aggregates')   # (a prototype's copy makes its own pin form there, G234)
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         yield table, s3
@@ -129,18 +132,28 @@ class TestPurpose:
 # agent-created projects
 # ---------------------------------------------------------------------------
 
+def _created_by_the_agent(call, table, editors: str) -> tuple[dict, dict]:
+    """The agent creates a private project handed off to po-sub with ``editors``; the answer and the project's stored
+    META."""
+    claims = _agent(**{project_access.AGENT_OWNER_CLAIM: 'po-sub', project_access.AGENT_EDITORS_CLAIM: editors})
+    status, body = call(claims, 'POST', '/projects', {'name': 'Auto', 'visibility': 'private'})
+    assert status == 200
+    return body, _meta(table, body['project']['project_id'])
+
+
 class TestAgentCreate:
+    def test_an_agent_created_projects_row_holds_only_fields_the_export_classifies(self, call, aws):
+        # 7.619.00: create_project spreads the agent's sharing fields (created_by_agent under a constant among them),
+        # which the static check (jobs/workspace_export/test/test_project_fields.py) cannot read.
+        table, _ = aws
+        _body, meta = _created_by_the_agent(call, table, 'ed-sub')
+        assert {project_access.CREATED_BY_AGENT_ATTRIBUTE, 'members'} <= set(meta)
+        assert sorted(set(meta) - EXPORTED - EXCLUDED) == []
+
     def test_agent_creates_for_the_handoff_owner_with_editors(self, call, aws):
         table, _ = aws
-        claims = _agent(**{
-            project_access.AGENT_OWNER_CLAIM: 'po-sub',
-            project_access.AGENT_EDITORS_CLAIM: 'ed-sub,po-sub,gone-sub,unknown-sub',
-        })
+        body, meta = _created_by_the_agent(call, table, 'ed-sub,po-sub,gone-sub,unknown-sub')
 
-        status, body = call(claims, 'POST', '/projects', {'name': 'Auto', 'visibility': 'private'})
-
-        assert status == 200
-        meta = _meta(table, body['project']['project_id'])
         assert (meta['owner_sub'], meta['owner_username']) == ('po-sub', 'paula')
         assert meta[project_access.CREATED_BY_AGENT_ATTRIBUTE] == 'ag_1'
         assert set(meta['members']) == {'ed-sub'}
@@ -237,16 +250,19 @@ class TestDuplicate:
         _doc(table, 'src', 'PROTOTYPE#prototype_a', document_id='prototype_a',
              document_type='prototype', title='Proto (v1)', base_title='Proto', version=1,
              version_allocation_id='job2', created_at='2026-01-01T00:00:00+00:00')
-        s3.put_object(Bucket=BUCKET, Key=prototype_s3_key('src', 'prototype_a'), Body=b'<html>x</html>')
+        s3.put_object(Bucket=BUCKET, Key=prototype_s3_key('src', 'prototype_a', workspace=None), Body=b'<html>x</html>')
 
         status, body = call(OWNER, 'POST', '/projects/src/documents/prototype_a/duplicate',
                             {'target_project_id': 'dst'})
 
         assert status == 200
         new_id = body['document']['document_id']
-        copied = s3.get_object(Bucket=BUCKET, Key=prototype_s3_key('dst', new_id))['Body'].read()
-        assert copied == b'<html>x</html>'
-        assert s3.get_object(Bucket=BUCKET, Key=prototype_s3_key('src', 'prototype_a'))
+        copied = s3.get_object(Bucket=BUCKET, Key=prototype_s3_key('dst', new_id, workspace=None))['Body'].read()
+        # (8.00.00, G234: the source's page with the copy's own pin form's widget, never the source's form)
+        own_form = scoped_pin_form_id(new_id, workspace=None)
+        assert (b'x' in copied, own_form.encode() in copied,
+                scoped_pin_form_id('prototype_a', workspace=None).encode() in copied) == (True, True, False)
+        assert s3.get_object(Bucket=BUCKET, Key=prototype_s3_key('src', 'prototype_a', workspace=None))
 
     def test_target_requires_edit_and_hides_its_existence(self, call, aws):
         table, _ = aws

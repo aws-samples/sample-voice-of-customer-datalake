@@ -2,10 +2,17 @@
 # main. CI calls that script and nothing else, so a green local `npm run validate` is a
 # green run here. Gates not enforced yet are counted by scripts/quality-baseline.sh instead.
 #
-# One job per validate.sh lane (`--lane <name>`; validate.sh's six lanes partition every step), so the lanes run
-# on separate runners instead of sharing one 4-vCPU machine: the run takes as long as its slowest lane
-# (~25 min) instead of the sum (~50 min). The `sec` lane (CodeQL) is not run here: its one step already skipped
-# itself on GitHub Actions (`GITHUB_ACTIONS` set; no CodeQL CLI on the runner), and the repository's
+# One job per validate.sh lane (`--lane <name>`): validate.sh knows eleven lanes: py, py1, py2, pycov, tsc, lint, test,
+# audit, web, sec and e2e; this workflow runs py1, py2, tsc, lint, test, audit and web (the matrix) and pycov (the coverage
+# job), which together take every step a plain run takes but CodeQL's (scripts/validate.test.mjs checks it), each step
+# once but the vite build, which the test and audit jobs each run for their own frontend/dist. Not here: py (run as its
+# split, below), sec (below) and e2e (the opt-in dev-mock e2e run and the assistant evals, not run here yet). The lanes
+# run on separate runners instead of sharing one 4-vCPU machine: the run takes as long as its slowest lane
+# instead of the sum. The audit lane (8.00.00) is the test lane's synth-based audit steps, split off into a job of its
+# own so neither job holds both. The py lane (the pytest step, ~48 min alone) runs as CI's split of it, three
+# opt-in lanes more (8.00.00): py1 and py2 run the suite's two shards at once, each uploading its coverage data, and
+# pycov combines the two and runs the same per-file coverage gate on the combined data. The `sec` lane (CodeQL) is not
+# run here: its one step already skipped itself on GitHub Actions (`GITHUB_ACTIONS` set; no CodeQL CLI on the runner), and the repository's
 # CodeQL code scanning covers it. The last job keeps the single `scripts/validate.sh` check.
 name: quality gates
 
@@ -31,7 +38,9 @@ jobs:
       # Every lane reports, so one run shows every failing gate.
       fail-fast: false
       matrix:
-        lane: [py, tsc, lint, test, web]
+        # py1 and py2 (the pytest shards) in place of py; pycov, their coverage combined, is the `coverage` job below.
+        # audit (8.00.00): the synth-based audit steps, split off the test lane (it runs its own vite build first).
+        lane: [py1, py2, tsc, lint, test, audit, web]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,17 +49,19 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version: '26.13.1'
           cache: npm
           cache-dependency-path: |
             package-lock.json
             voc-datalake/package-lock.json
             voc-datalake/frontend/package-lock.json
             voc-datalake/lambda/stream/package-lock.json
+            voc-datalake/frontend/e2e/package-lock.json
             tools/kiro-acp-bridge/package-lock.json
 
-      # The gates lint, type-check and test on the interpreter the Lambdas run: `.python-version` (3.15), the
-      # ruff and pyright target and lib/stacks' Runtime.PYTHON_3_15 (test_python_runtime_lockstep.py ties them).
+      # The gates run on the Lambdas' interpreter, .python-version (3.15; test_python_runtime_lockstep.py holds it
+      # equal to lib/stacks' Runtime.PYTHON_3_*), so the full pytest lane tests what deploys. ruff and pyright keep
+      # 3.12 as their target (ruff.toml, pyrightconfig.json), the local tooling floor (CONTRIBUTING.md).
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
@@ -63,6 +74,16 @@ jobs:
           npm ci --prefix voc-datalake/lambda/stream
           npm ci --prefix tools/kiro-acp-bridge
 
+      # The e2e suite's packages for the tsc lane's "tsc: e2e suite" and the web lane's "playwright: e2e suite's own
+      # checks" (validate.sh); the web lane also takes the one browser its pin-bridge check opens a local page in.
+      - name: Install the e2e suite (tsc and web lanes)
+        if: ${{ matrix.lane == 'tsc' || matrix.lane == 'web' }}
+        run: npm ci --prefix voc-datalake/frontend/e2e
+
+      - name: Install Chromium for the e2e suite's own checks (web lane)
+        if: ${{ matrix.lane == 'web' }}
+        run: npx --prefix voc-datalake/frontend/e2e playwright install --with-deps chromium
+
       - name: Install Python dependencies into voc-datalake/.venv
         working-directory: voc-datalake
         run: |
@@ -72,7 +93,9 @@ jobs:
             -r lambda/layers/ingestion-deps/requirements.txt \
             -r lambda/layers/processing-deps/requirements.txt \
             -r lambda/layers/signing-deps/requirements.txt \
-            -r lambda/layers/email-intake-deps/requirements.txt
+            -r lambda/layers/email-intake-deps/requirements.txt \
+            -r lambda/layers/engineering-ci-deps/requirements.txt \
+            -r lambda/layers/bedrock-sdk-deps/requirements.txt
 
       - name: Install gitleaks (the working-tree secret scan, scripts/gitleaks-tree.sh)
         if: ${{ matrix.lane == 'lint' }}
@@ -110,13 +133,33 @@ jobs:
           echo "${ZIZMOR_SHA256}  /tmp/${zz}" | sha256sum --check --strict -
           tar -xzf "/tmp/${zz}" -C "$HOME/.local/bin" zizmor
 
-      # One lane per job: pytest has the py job's runner to itself (its lane runs one step at a time), which is
-      # why --pytest-first is no longer needed here (docs/coverage-gate.md); so the py job gives it every vCPU.
+      # One lane per job: a pytest shard has its job's runner to itself (its lane runs one step at a time), which is
+      # why --pytest-first is no longer needed here (docs/coverage-gate.md); so a py job gives it every vCPU.
       - name: Validate (one lane)
         env:
           LANE: ${{ matrix.lane }}
           VALIDATE_PYTEST_WORKERS: '4'
+          # The audit job's detector tests (`audit: detector tests`) on the runner's 4 vCPUs, one file a worker, as the
+          # pool runs them (independent read-only scans; the synth cache is written by rename): 551 s serial in run
+          # 51624684662; locally 426 s serial, 152 s on 2 workers, 145 s on 4 (the clone scan's one test, about 130 s,
+          # is the floor), peak memory 1.6 GB serial, 3.0 GB on 4. Read by that step only.
+          VALIDATE_AUDIT_TEST_WORKERS: '4'
         run: bash scripts/validate.sh --lane "$LANE"
+
+      # A shard's coverage data, for the coverage job. Kept only when the shard passed (a failed step skips this one,
+      # and the shard keeps no data of a failed run), so the coverage job never combines a partial pair.
+      - name: Upload the shard's coverage data (py1, py2)
+        if: ${{ matrix.lane == 'py1' || matrix.lane == 'py2' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-coverage-${{ matrix.lane }}
+          # The data and its stamp (the tree the shard tested, on CI its commit: the combine refuses a pair of different trees).
+          path: |
+            .cache/coverage/shards/python-*.coverage
+            .cache/coverage/shards/python-*.stamp
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       # The pending gates' counts (scripts/quality-baseline.sh), so a PR that raises one shows it in its
       # own log. A measurement, not a gate: it never fails the job, and it runs even when Validate failed.
@@ -127,10 +170,53 @@ jobs:
           bash scripts/quality-baseline.sh | tee "$RUNNER_TEMP/baseline.txt"
           { echo '```text'; cat "$RUNNER_TEMP/baseline.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-  # The one check a PR shows for the gate (and the name branch rules and scripts read): green only when every lane is.
+  # The pycov lane: the two pytest shards' coverage data combined, the reports and the per-file coverage gate on it
+  # (scripts/pytest-suite.sh combine), as the one py step judged it. It needs the whole matrix (a matrix job cannot
+  # be needed per entry), so it starts once every lane is done, and runs after a failed lane too, so one run shows the
+  # coverage verdict beside every failing gate. Without both shards' data (a shard failed, so it uploaded none) its
+  # step fails: it never passes on one shard's coverage.
+  coverage:
+    name: validate (pycov)
+    needs: lane
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The per-file check (scripts/coverage/check-per-file-coverage.mjs) imports node's own modules only: no npm ci.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.1'
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      # coverage.py comes with pytest-cov: the dev requirements alone, the same resolution as the shards' (no layers).
+      - name: Install coverage.py into voc-datalake/.venv
+        working-directory: voc-datalake
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check -q -r requirements-dev.txt
+
+      - name: Download the shards' coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: python-coverage-py*
+          path: .cache/coverage/shards
+          merge-multiple: true
+
+      - name: Validate (pycov lane)
+        run: bash scripts/validate.sh --lane pycov
+
+  # The one check a PR shows for the gate (and the name branch rules and scripts read): green only when every lane is,
+  # the coverage job included.
   validate:
     name: scripts/validate.sh
-    needs: lane
+    needs: [lane, coverage]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -138,6 +224,8 @@ jobs:
       - name: Every lane passed
         env:
           LANES_RESULT: ${{ needs.lane.result }}
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
         run: |
-          echo "lanes: $LANES_RESULT (each lane's own result is its validate (<lane>) check above)"
+          echo "lanes: $LANES_RESULT, coverage: $COVERAGE_RESULT (each lane's own result is its validate (<lane>) check above)"
           test "$LANES_RESULT" = success
+          test "$COVERAGE_RESULT" = success

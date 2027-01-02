@@ -1,5 +1,5 @@
 /**
- * @fileoverview One row, or one column, of a matrix in its editor: the label (named "Row 2"; Enter adds one
+ * @fileoverview One row, or one column, of a matrix in its editor (7.61.00): the label (named "Row 2"; Enter adds one
  * below), a column's optional score, the code when codes are shown (checked as you type, locked once there are
  * responses), and its ⋯ menu (move up or down, delete). Alt+Shift+↑/↓ moves it.
  *

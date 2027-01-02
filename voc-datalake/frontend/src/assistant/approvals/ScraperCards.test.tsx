@@ -9,7 +9,7 @@ import { screen, within } from '@testing-library/react'
 
 const fetchApiDoubles = await vi.hoisted(async () => import('@test/fetchApiRoutes'))
 vi.mock('../../api/client', fetchApiDoubles.clientWithMockedFetchApi)
-vi.mock('../../store/authStore', fetchApiDoubles.authStoreModule)
+vi.mock('../../store/authStore', async (importOriginal) => fetchApiDoubles.authStoreWithOriginal(importOriginal))
 
 import { api } from '../../api/client'
 import { resetExecutions } from './executionStore'
@@ -66,7 +66,21 @@ describe('create_scraper card', () => {
     expect(field('enabled').getByText('No')).toBeInTheDocument()
     expect(field('frequency_minutes').getByText('Every 60 minutes')).toBeInTheDocument()
     expect(field('pagination').getByText('Off')).toBeInTheDocument()
+  })
+
+  it('shows an unset selector as not set and robots.txt honoured by default', () => {
+    card()
     expect(field('title_selector').getByText('Not set')).toBeInTheDocument()
+    expect(field('ignore_robots_txt').getByText('Honoured: pages the site disallows are skipped')).toBeInTheDocument()
+  })
+
+  it("shows an admin's robots.txt opt-out in view (not under Details) and saves it", async () => {
+    routes()
+    const { user, onResolve } = renderCard({ id: 'c2', name: 'create_scraper', args: { ...CREATE, ignore_robots_txt: true } })
+    expect(field('ignore_robots_txt').getByText("Ignored: pages the site's robots.txt disallows are fetched")).toBeInTheDocument()
+    expect(screen.getByTestId('field-ignore_robots_txt').closest('details')).toBeNull()
+    await approve(user, onResolve)
+    expect(saves().at(0)?.[2]).toMatchObject({ scraper: { id: 'acme', ignore_robots_txt: true }, mode: 'create' })
   })
 
   it('shows id, method, selectors, dimension defaults and tags', () => {
@@ -139,7 +153,17 @@ describe('update_scraper card', () => {
     const name = within(await screen.findByTestId('diff-name'))
     expect([name.getByText('Product Reviews'), name.getByText('Renamed')]).toHaveLength(2)
     expect(within(screen.getByTestId('diff-frequency_minutes')).getByText('Every 120 minutes')).toBeInTheDocument()
-    expect(screen.getByText('16 unchanged fields')).toBeInTheDocument()
+    expect(screen.getByText('17 unchanged fields')).toBeInTheDocument()
+  })
+
+  it('diffs a robots.txt opt-out from honoured to ignored, and saves it merged', async () => {
+    routes()
+    const { user, onResolve } = card({ ignore_robots_txt: true })
+    const row = within(await screen.findByTestId('diff-ignore_robots_txt'))
+    expect([row.getByText('Honoured: pages the site disallows are skipped'),
+      row.getByText("Ignored: pages the site's robots.txt disallows are fetched")]).toHaveLength(2)
+    await approve(user, onResolve)
+    expect(saves().at(0)?.[2]).toMatchObject({ scraper: { ...STORED, ignore_robots_txt: true } })
   })
 
   it('on approve, POSTs the stored scraper merged with the change', async () => {

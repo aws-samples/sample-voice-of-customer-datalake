@@ -4,11 +4,16 @@ Stored as an SSM Parameter Store SecureString (standard tier: no monthly cost; e
 AWS-managed ``alias/aws/ssm`` key, whose key policy admits any account principal through SSM, so no
 KMS grant is needed). The parameter's name comes from ``RADAR_EXA_PARAMETER`` (CDK:
 ``/[<prefix>-]voc/radar/exa-api-key``), and each role holds only the actions it needs on exactly
-that ARN: the Radar API puts, deletes and reads it WITHOUT decryption (``exa_key_configured``),
-and the scan reads it decrypted (``load_exa_key``).
+that ARN (and, since 7.488.00, on a workspace's own key's name, below): the Radar API puts,
+deletes and reads it WITHOUT decryption (``exa_key_configured``), and the scan reads it decrypted
+(``load_exa_key``).
 
 The parameter is created by the first ``PUT /radar/settings/exa-key`` and deleted by
 ``DELETE``. The key itself is never returned, logged or put in an error message.
+
+That is the deployment's key. A workspace's own (``PUT`` inside it, shared/radar_exa_routes.py) is a SecureString in its
+credentials under the deployment's customer-managed key (shared/workspace_credentials.py); its scan reads it here,
+``load_workspace_exa_key``, with the same never-raise rule.
 """
 
 from __future__ import annotations
@@ -24,8 +29,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.exceptions import ConfigurationError
 from shared.logging import logger
 from shared.model_fallback import error_code
+from shared.workspace_credentials import MalformedCredentials, read_radar_exa_key
 
-__all__ = ['delete_exa_key', 'exa_key_configured', 'load_exa_key', 'put_exa_key', 'validate_exa_key']
+__all__ = ['delete_exa_key', 'exa_key_configured', 'load_exa_key', 'load_workspace_exa_key', 'put_exa_key',
+           'validate_exa_key']
 
 _KEY_RE: Final = re.compile(r'[A-Za-z0-9_-]{8,200}')
 _NOT_FOUND: Final = 'ParameterNotFound'
@@ -94,3 +101,20 @@ def load_exa_key() -> str | None:
     """The decrypted key for the scan, or None when none is stored or it cannot be read (never raises)."""
     value = (_read(decrypt=True, what='Exa is skipped') or {}).get('Value')
     return value if isinstance(value, str) and value else None
+
+
+def load_workspace_exa_key(ws: str) -> str | None:
+    """Workspace ``ws``'s own decrypted key for its scan (``/voc/ws/{ws}/credentials/_radar_exa``,
+    shared/workspace_credentials.py ``read_radar_exa_key``; the prefix from ``WORKSPACE_PARAMETER_PREFIX``), or None
+    when it saved none, no prefix is configured, or it cannot be read or is not ``{"api_key": text}`` (logged by type,
+    never the value): never raises, never the deployment's key."""
+    prefix = os.environ.get('WORKSPACE_PARAMETER_PREFIX', '')
+    if not prefix:
+        return None
+    try:
+        return read_radar_exa_key(_ssm(), prefix, ws)
+    except (ClientError, BotoCoreError, MalformedCredentials, ValueError) as error:
+        # ValueError: a prefix CDK handed malformed (shared/workspace_ids.py refuses it before any call).
+        logger.warning("Radar: the workspace's Exa key could not be read (Exa is skipped)",
+                       extra={'error_type': type(error).__name__})
+    return None

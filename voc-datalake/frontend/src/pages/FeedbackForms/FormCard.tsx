@@ -17,6 +17,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTrialPaused } from '../../workspace/currentTrial'
 import { Link, useNavigate } from 'react-router-dom'
 import { BarChart3, Copy, Eye, FlaskConical, Pencil, QrCode, Trash2, CopyPlus } from 'lucide-react'
 import type { FeedbackForm } from '../../api/types'
@@ -174,7 +175,11 @@ function useCardActions(record: FeedbackForm, form: FormV2 | null, publicUrl: st
       },
     },
     null,
-    { label: t('card.delete'), icon: Trash2, danger: true, onSelect: () => onDelete(id) },
+    {
+      label: t('card.delete'), icon: Trash2, danger: true,
+      disabledReason: record.can_delete === false ? t('card.adminOrCreatorOnly') : undefined,
+      onSelect: () => onDelete(id),
+    },
   ]
 }
 
@@ -224,11 +229,14 @@ function Identity({ record, form, name, titleId }: Readonly<{ record: FeedbackFo
             className="link-quiet after:absolute after:inset-0 after:rounded-lg">{name}</Link>
         </h3>
         {record.form_type === 'prototype_pin' && <span className="badge badge-muted">{t('card.prototypePins')}</span>}
+        {record.imported !== undefined && <span className="badge badge-muted">{t('card.imported')}</span>}
         {form?.settings.test.link_enabled === true && (
           <span className="badge badge-info inline-flex items-center gap-1"><FlaskConical size={12} aria-hidden="true" />{t('card.testLinkOn')}</span>
         )}
       </div>
       <Summary form={form} />
+      {/* Why its switch is off for good (7.67.00): an imported form has no public link. */}
+      {record.imported !== undefined && <p className="text-xs text-muted">{t('card.importedFrom', { filename: record.imported.filename })}</p>}
     </div>
   )
 }
@@ -244,6 +252,7 @@ export default function FormCard({ form: record, onDelete, onToggle, apiEndpoint
   const { stats, statsFetching } = useCardStats(record.form_id)
   const live = useLiveSwitch(record, form, answered(stats, loaded?.meta.has_responses === true), onToggle)
   const name = record.name.trim() === '' ? t('card.unnamed') : record.name
+  const paused = useTrialPaused()
   // The controls are `relative` WITHOUT a z-index: they paint above the stretched link because they come after it
   // (the ⋯ menu opens in a portal, above every card).
   return (
@@ -255,8 +264,11 @@ export default function FormCard({ form: record, onDelete, onToggle, apiEndpoint
         <ResponsesLine stats={stats} busy={statsFetching || statsRefreshing} />
       </div>
       <div className="relative flex flex-wrap items-center gap-2 sm:justify-end lg:flex-nowrap">
+        {/* A paused trial (7.71.00) puts no form live: an Off form's switch is held back, the layout's banner says why.
+            A caller the server says may not change the form (8.00.00) gets no switch to flip either. */}
         <Switch label={record.enabled ? t('card.live') : t('card.off')} widthOf={[t('card.live'), t('card.off')]}
-          checked={record.enabled} onChange={live.toggle} disabled={false} />
+          checked={record.enabled} onChange={live.toggle}
+          disabled={record.imported !== undefined || record.can_edit === false || (paused && !record.enabled)} />
         <Link to={builderPath(record.form_id, 'results')} className="btn btn-secondary btn-sm">
           <BarChart3 size={14} aria-hidden="true" />{t('card.results')}
         </Link>

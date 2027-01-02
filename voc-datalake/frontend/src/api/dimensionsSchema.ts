@@ -14,6 +14,7 @@
  * @module api/dimensionsSchema
  */
 import { z } from 'zod'
+import { definedField } from '../utils/definedField'
 import { parsedList } from './schemaList'
 import { nonBlankStringList } from './lenientFields'
 import { isRecord } from '../lib/typeGuards'
@@ -63,9 +64,9 @@ const DimensionValueSchema = z.object({
   parent_value: optionalText,
 }).transform((value): DimensionValue => ({
   name: value.name,
-  ...(value.label === undefined ? {} : { label: value.label }),
-  ...(value.description === undefined ? {} : { description: value.description }),
-  ...(value.parent_value === undefined ? {} : { parent_value: value.parent_value }),
+  ...definedField('label', value.label),
+  ...definedField('description', value.description),
+  ...definedField('parent_value', value.parent_value),
 }))
 
 const DimensionSchema = z.object({

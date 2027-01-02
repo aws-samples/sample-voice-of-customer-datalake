@@ -26,7 +26,9 @@
           "dynamodb:GetItem"
         ],
         "Aggregates": [
-          "dynamodb:GetItem"
+          "dynamodb:BatchGetItem",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
         ]
       }
     },
@@ -36,10 +38,14 @@
       "grants": {
         "Memory": [
           "dynamodb:BatchGetItem",
+          "dynamodb:GetItem",
           "dynamodb:UpdateItem"
         ],
         "Conversations": [
           "dynamodb:Query"
+        ],
+        "Aggregates": [
+          "dynamodb:PutItem"
         ]
       }
     },
@@ -51,6 +57,9 @@
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
+        ],
+        "Aggregates": [
+          "dynamodb:PutItem"
         ]
       }
     },
@@ -65,7 +74,8 @@
           "dynamodb:UpdateItem"
         ],
         "Aggregates": [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:Query"
         ],
         "Jobs": [
           "dynamodb:GetItem"
@@ -118,6 +128,7 @@
         ],
         "Aggregates": [
           "dynamodb:GetItem",
+          "dynamodb:PutItem",
           "dynamodb:Query"
         ]
       }
@@ -133,7 +144,9 @@
           "dynamodb:UpdateItem"
         ],
         "Aggregates": [
-          "dynamodb:GetItem"
+          "dynamodb:BatchGetItem",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
         ]
       }
     },
@@ -142,12 +155,18 @@
       "entry": "api/agents_handler.py",
       "grants": {
         "Agents": [
+          "dynamodb:BatchWriteItem",
+          "dynamodb:DeleteItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
         ],
         "Aggregates": [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
+        ],
+        "Projects": [
           "dynamodb:GetItem"
         ]
       }
@@ -161,6 +180,8 @@
           "dynamodb:Query"
         ],
         "Aggregates": [
+          "dynamodb:BatchGetItem",
+          "dynamodb:DeleteItem",
           "dynamodb:GetItem",
           "dynamodb:PutItem",
           "dynamodb:Query",

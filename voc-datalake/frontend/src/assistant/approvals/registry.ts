@@ -12,6 +12,12 @@
  */
 import { createElement } from 'react'
 import { ADMIN_ONLY_CLIENT_TOOLS, DESTRUCTIVE_CLIENT_TOOLS } from '@stream/assistant/contract'
+import { addParticipantsArgsSchema, createParticipantListArgsSchema } from '@stream/assistant/tools/client/participant-schemas'
+import { runSourceArgsSchema, setSourceEnabledArgsSchema } from '@stream/assistant/tools/client/plan-write-schemas'
+import { createAppConnectorArgsSchema, updateScraperArgsSchema } from '@stream/assistant/tools/client/scraper-schemas'
+import {
+  createUserArgsSchema, createUsersArgsSchema, setUserAccessArgsSchema, updateUserArgsSchema,
+} from '@stream/assistant/tools/client/user-schemas'
 import { executors } from './executors'
 import * as s from './schemas'
 import * as m from './memorySchemas'
@@ -19,22 +25,30 @@ import * as ag from './agentSchemas'
 import * as c from './companySchemas'
 import * as memory from './memoryExecutors'
 import * as agents from './agentExecutors'
+import * as kn from './knowledgeSchemas'
+import * as knowledge from './knowledgeExecutors'
 import * as company from './companyExecutors'
 import * as sc from './scraperSchemas'
 import * as scrapers from './scraperExecutors'
-import * as us from './userSchemas'
 import * as users from './userExecutors'
 import * as ps from './planSchemas'
 import * as plans from './planExecutors'
+import * as pr from './prototypeSchemas'
+import * as prototypes from './prototypeExecutors'
+import * as dv from './documentVersionSchemas'
+import * as versions from './documentVersionExecutors'
 import * as ri from './reviewImportSchemas'
 import * as reviewImport from './reviewImportExecutors'
 import * as rs from './radarSchemas'
 import * as radar from './radarExecutors'
-import * as pa from './participantSchemas'
+import { uniquePeople } from './participantSchemas'
 import * as participants from './participantExecutors'
+import * as cs from './categorySchemas'
+import * as categories from './categoryExecutors'
 import * as fs from './formSchemas'
 import * as forms from './formExecutors'
 import { FeedbackFormDraftPreview } from './previews/FeedbackFormDraftPreview'
+import { CategoriesPreview } from './previews/CategoriesPreview'
 import { AddParticipantsPreview, CreateParticipantListPreview } from './previews/ParticipantPreviews'
 import { RadarBrandsPreview, RadarScanPreview } from './previews/RadarPreviews'
 import { CreateUsersPreview, ImportReviewsPreview, SourceEnabledPreview } from './previews/BulkAdminPreviews'
@@ -47,11 +61,16 @@ import { AgentActionPreview, AgentChangesPreview } from './previews/AgentPreview
 import { CompanyContextPreview, DesignSystemPreview, MyContextPreview } from './previews/CompanyPreviews'
 import { CompanyMemoryChangePreview, RememberPreview } from './previews/MemoryPreviews'
 import { WorkflowCreatePreview, WorkflowDiffPreview } from './previews/WorkflowDiffPreview'
+import { KnowledgeRefreshPreview } from './previews/KnowledgeRefreshPreview'
 import { BrandSettingsPreview } from './previews/BrandSettingsPreview'
 import { DocumentDiffPreview } from './previews/DocumentDiffPreview'
 import { FeedbackCategoryPreview } from './previews/FeedbackCategoryPreview'
 import { PersonaChangesPreview, ProductContextPreview } from './previews/FieldChangesPreview'
 import { JobPreview } from './previews/JobPreview'
+import { PrototypeDraftPreview } from './previews/PrototypeDraftPreview'
+import { PrototypeWalkthroughPreview } from './previews/PrototypeWalkthroughPreview'
+import { adminPath } from '../../pages/Settings/adminPaths'
+import { currentWorkspace } from '../../workspace/currentWorkspace'
 import type { ComponentType } from 'react'
 import type { z } from 'zod'
 import type { ClientToolName, PageContext } from '@stream/assistant/contract'
@@ -67,6 +86,13 @@ interface ToolSpec<A> {
   execute: WriteToolDefinition<A>['execute']
   resultLink?: (args: A, data?: unknown) => ResultLink | undefined
   approveLabelKey?: string
+}
+
+/** update_prototype_pin's card title per action (its static `title` stays the fallback). */
+const PIN_TITLE_KEYS: Record<dv.UpdatePrototypePinArgs['action'], string> = {
+  reply: 'assistantTools:tools.update_prototype_pin.titleReply',
+  resolve: 'assistantTools:tools.update_prototype_pin.titleResolve',
+  reopen: 'assistantTools:tools.update_prototype_pin.titleReopen',
 }
 
 /** Translation key of a tool's static title (also the fallback for invalid args). */
@@ -106,17 +132,22 @@ function defineWriteTool<A>(spec: ToolSpec<A>): WriteToolDefinition {
 
 /** The scraper's card on the Scrapers page (the page scrolls to the hash). */
 const scraperLink = (id: string): ResultLink => ({ to: `/scrapers#${scraperAnchorId(id)}`, labelKey: 'assistantTools:card.openScraper' })
-/** Settings → Users, where every user write lands. */
-const USERS_LINK: ResultLink = { to: '/admin?tab=access&section=users', labelKey: 'assistantTools:card.openUsers' }
+/** Administration → Privacy & access → Users, where every user write lands. */
+const USERS_LINK: ResultLink = { to: adminPath({ tab: 'access', section: 'users' }), labelKey: 'assistantTools:card.openUsers' }
 /** Administration → Sources → Radar, where the brand list is edited by hand. */
 /** The Participants page (its Lists tab is the default). */
 const PARTICIPANTS_LINK: ResultLink = { to: '/participants', labelKey: 'assistantTools:card.openParticipants' }
-const RADAR_SETTINGS_LINK: ResultLink = { to: '/admin?tab=sources&section=radar', labelKey: 'assistantTools:card.openRadarSettings' }
+const RADAR_SETTINGS_LINK: ResultLink = { to: adminPath({ tab: 'sources', section: 'radar' }), labelKey: 'assistantTools:card.openRadarSettings' }
+/** The categories editor of the categories a save_categories card added to: the workspace's settings inside one, else
+ * Administration → Taxonomy → Categories (the deployment's). */
+const categoriesLink = (): ResultLink => (currentWorkspace() === null
+  ? { to: adminPath({ tab: 'taxonomy', section: 'categories' }), labelKey: 'assistantTools:card.openCategories' }
+  : { to: '/workspace-settings', labelKey: 'assistantTools:card.openWorkspaceCategories' })
 /** The set_user_access card names the person only when the model passed their email alias as the username. */
 const userAccessTitle = (username: string, t: Translate) =>
   (username.includes('@') ? t('assistantTools:tools.set_user_access.titleWith', { email: username }) : t(toolTitleKey('set_user_access')))
 
-/** The `draft_feedback_form` card (7.04.00, UX §12.5): the stream contract's `forms` pack lists the tool. */
+/** The `draft_feedback_form` card (7.55.00, UX §12.5): the stream contract's `forms` pack lists the tool. */
 const draftFeedbackFormDefinition = (): WriteToolDefinition => defineWriteTool({
   name: fs.DRAFT_FEEDBACK_FORM_TOOL, argsSchema: fs.draftFeedbackFormArgs, execute: forms.createDraftedForm,
   title: (a, t) => (a.form.name.trim() === ''
@@ -130,6 +161,12 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     name: 'create_project', argsSchema: s.createProjectArgs, execute: executors.createProject,
     title: (a, t) => t('assistantTools:tools.create_project.titleWith', { name: a.name }),
   }),
+  // ── Categories (core pack, admin-only, card-only: the card edits the set) ──
+  defineWriteTool({
+    name: 'save_categories', argsSchema: cs.saveCategoriesArgs, execute: categories.saveCategories,
+    title: (a, t) => t('assistantTools:tools.save_categories.titleWith', { count: a.categories.length }), Preview: CategoriesPreview,
+    resultLink: categoriesLink,
+  }),
   defineWriteTool({
     name: 'set_problem_resolved', argsSchema: s.setProblemResolvedArgs, execute: executors.setProblemResolved,
     title: (a, t) => t(a.resolved ? 'assistantTools:tools.set_problem_resolved.titleResolve' : 'assistantTools:tools.set_problem_resolved.titleReopen'),
@@ -140,8 +177,8 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     Preview: FeedbackCategoryPreview,
   }),
   defineWriteTool({
-    name: 'update_document', argsSchema: s.updateDocumentArgs, execute: executors.updateDocument,
-    title: (_a, t) => t(toolTitleKey('update_document')), Preview: DocumentDiffPreview,
+    name: s.UPDATE_DOCUMENT_TOOL, argsSchema: s.updateDocumentArgs, execute: executors.updateDocument,
+    title: (_a, t) => t(toolTitleKey(s.UPDATE_DOCUMENT_TOOL)), Preview: DocumentDiffPreview,
   }),
   defineWriteTool({
     name: 'create_document', argsSchema: s.createDocumentArgs, execute: executors.createDocument,
@@ -190,6 +227,23 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     Preview: JobPreview,
   }),
   defineWriteTool({
+    name: 'draft_prototype_revision', argsSchema: pr.draftPrototypeRevisionArgs, execute: prototypes.draftPrototypeRevision,
+    title: (_a, t) => t(toolTitleKey('draft_prototype_revision')), Preview: PrototypeDraftPreview,
+  }),
+  defineWriteTool({
+    name: 'set_prototype_walkthrough', argsSchema: pr.setPrototypeWalkthroughArgs, execute: prototypes.setPrototypeWalkthrough,
+    title: (a, t) => t(a.steps.length === 0 ? 'assistantTools:tools.set_prototype_walkthrough.titleRemove' : toolTitleKey('set_prototype_walkthrough')),
+    Preview: PrototypeWalkthroughPreview,
+  }),
+  defineWriteTool({
+    name: 'restore_document_version', argsSchema: dv.restoreDocumentVersionArgs, execute: versions.restoreDocumentVersion,
+    title: (_a, t) => t(toolTitleKey('restore_document_version')),
+  }),
+  defineWriteTool({
+    name: 'update_prototype_pin', argsSchema: dv.updatePrototypePinArgs, execute: versions.updatePrototypePin,
+    title: (a, t) => t(PIN_TITLE_KEYS[a.action]),
+  }),
+  defineWriteTool({
     name: 'update_feedback_form', argsSchema: s.updateFeedbackFormArgs, execute: executors.updateFeedbackForm,
     title: (_a, t) => t(toolTitleKey('update_feedback_form')),
   }),
@@ -204,22 +258,22 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
     resultLink: (a) => scraperLink(a.id),
   }),
   defineWriteTool({
-    name: 'update_scraper', argsSchema: sc.updateScraperArgs, execute: scrapers.updateScraper,
+    name: 'update_scraper', argsSchema: updateScraperArgsSchema, execute: scrapers.updateScraper,
     title: (_a, t) => t(toolTitleKey('update_scraper')), Preview: ScraperUpdatePreview,
     resultLink: (a) => scraperLink(a.scraper_id),
   }),
   defineWriteTool({
-    name: 'create_app_connector', argsSchema: sc.createAppConnectorArgs, execute: scrapers.createAppConnector,
+    name: 'create_app_connector', argsSchema: createAppConnectorArgsSchema, execute: scrapers.createAppConnector,
     title: (_a, t) => t(toolTitleKey('create_app_connector')), Preview: AppConnectorPreview,
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
   }),
   defineWriteTool({
-    name: 'run_source', argsSchema: ps.runSourceArgs, execute: plans.runSource,
+    name: 'run_source', argsSchema: runSourceArgsSchema, execute: plans.runSource,
     title: (a, t) => t('assistantTools:tools.run_source.titleWith', { source: a.source }),
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
   }),
   defineWriteTool({
-    name: 'set_source_enabled', argsSchema: ps.setSourceEnabledArgs, execute: plans.setSourceEnabled,
+    name: 'set_source_enabled', argsSchema: setSourceEnabledArgsSchema, execute: plans.setSourceEnabled,
     title: (a, t) => t(a.enabled ? 'assistantTools:tools.set_source_enabled.titleEnable' : 'assistantTools:tools.set_source_enabled.titleDisable', { source: a.source }),
     Preview: SourceEnabledPreview,
     resultLink: () => ({ to: '/scrapers', labelKey: 'assistantTools:card.openScrapers' }),
@@ -247,34 +301,34 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
   }),
   // ── User administration (settings pack, admin-only) ──
   defineWriteTool({
-    name: 'create_user', argsSchema: us.createUserArgs, execute: users.createUser,
+    name: 'create_user', argsSchema: createUserArgsSchema, execute: users.createUser,
     title: (a, t) => t('assistantTools:tools.create_user.titleWith', { email: a.email }), Preview: CreateUserPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'create_users', argsSchema: us.createUsersArgs, execute: users.createUsers,
+    name: 'create_users', argsSchema: createUsersArgsSchema, execute: users.createUsers,
     title: (a, t) => t('assistantTools:tools.create_users.titleWith', { count: a.users.length }), Preview: CreateUsersPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'update_user', argsSchema: us.updateUserArgs, execute: users.updateUser,
+    name: 'update_user', argsSchema: updateUserArgsSchema, execute: users.updateUser,
     title: (_a, t) => t(toolTitleKey('update_user')), Preview: UpdateUserPreview,
     resultLink: () => USERS_LINK,
   }),
   defineWriteTool({
-    name: 'set_user_access', argsSchema: us.setUserAccessArgs, execute: users.setUserAccess,
+    name: 'set_user_access', argsSchema: setUserAccessArgsSchema, execute: users.setUserAccess,
     title: (a, t) => userAccessTitle(a.username, t), Preview: UserAccessPreview,
     resultLink: () => USERS_LINK,
   }),
   // ── Participants (participants pack, every signed-in user, card-only) ──
   defineWriteTool({
-    name: 'create_participant_list', argsSchema: pa.createParticipantListArgs, execute: participants.createParticipantList,
+    name: 'create_participant_list', argsSchema: createParticipantListArgsSchema, execute: participants.createParticipantList,
     title: (a, t) => t('assistantTools:tools.create_participant_list.titleWith', { name: a.name }), Preview: CreateParticipantListPreview,
     resultLink: () => PARTICIPANTS_LINK,
   }),
   defineWriteTool({
-    name: 'add_participants', argsSchema: pa.addParticipantsArgs, execute: participants.addParticipants,
-    title: (a, t) => t('assistantTools:tools.add_participants.titleWith', { count: pa.uniquePeople(a.people).people.length }),
+    name: 'add_participants', argsSchema: addParticipantsArgsSchema, execute: participants.addParticipants,
+    title: (a, t) => t('assistantTools:tools.add_participants.titleWith', { count: uniquePeople(a.people).people.length }),
     Preview: AddParticipantsPreview, resultLink: () => PARTICIPANTS_LINK,
   }),
   // ── Plans (core pack) ──
@@ -351,6 +405,12 @@ const DEFINITIONS: readonly WriteToolDefinition[] = [
   defineWriteTool({
     name: 'duplicate_workflow', argsSchema: ag.duplicateWorkflowArgs, execute: agents.duplicateWorkflow,
     title: (_a, t) => t(toolTitleKey('duplicate_workflow')),
+  }),
+  // (administrators only; only this card's Approve starts the refresh, as the approver: see the knowledgeExecutors module)
+  defineWriteTool({
+    name: 'propose_knowledge_refresh', argsSchema: kn.proposeKnowledgeRefreshArgs, execute: knowledge.proposeKnowledgeRefresh,
+    title: (a, t) => t('assistantTools:tools.propose_knowledge_refresh.titleWith', { connection: a.connection }),
+    Preview: KnowledgeRefreshPreview,
   }),
   // ── Company context ──
   defineWriteTool({

@@ -18,7 +18,7 @@ import { api } from '../../api/client'
 import { resetExecutions } from './executionStore'
 import { ACCESS_CHANGED_MESSAGE, SELF_CHANGE_MESSAGE, USER_CHANGED_MESSAGE } from './userExecutors'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'
-import { adminFlag, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { approve, fieldOf as field, outcomeOf, renderApprovalCard, resumedToolMessage, writes } from '@test/approvalCardHarness'
 import type { CognitoUser } from '../../api/types'
 import type { AssistantToolCall } from '../types'
@@ -32,7 +32,7 @@ const ALICE: CognitoUser = {
   status: 'CONFIRMED', enabled: true, groups: ['users'], created_at: '2026-01-01T00:00:00Z', last_modified: null,
 }
 const GRANT_ALL = { success: true, username: 'u-alice', all: true, categories: ['*'], sources: null, owned_categories: [] }
-const USERS_LINK = { name: 'Open Privacy & access → Users', href: '/admin?tab=access&section=users' }
+const USERS_LINK = { name: 'Open Administration → Privacy & access → Users', href: '/admin/access/users' }
 const OK = { success: true, message: 'ok' }
 
 /**
@@ -240,6 +240,18 @@ describe('set_user_access card', () => {
     })
     expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toStrictEqual(expect.arrayContaining([['users'], ['user-category-access', 'u-alice']]))
     expect(screen.getByRole('link', { name: USERS_LINK.name })).toHaveAttribute('href', USERS_LINK.href)
+  })
+
+  // 8.00.00: the card reads and writes the current workspace's row (its admins'), the one the assistant's
+  // get_user_access read through the caller's workspace header; outside a workspace the deployment's, as before.
+  it("reads and writes the current workspace's grant, the row the assistant read", async () => {
+    grantRoutes()
+    const { user, onResolve } = card({ categories: ['delivery'] })
+    await screen.findByTestId('diff-categories')
+    await approve(user, onResolve)
+    expect(fetchApi).toHaveBeenCalledWith('/users/u-alice/category-access', { method: 'GET' }, 'workspace')
+    expect(fetchApi).toHaveBeenCalledWith('/users/u-alice/category-access', expect.objectContaining({ method: 'PUT' }), 'workspace')
+    expect(fetchApi).not.toHaveBeenCalledWith('/users/u-alice/category-access', expect.anything(), 'deployment')
   })
 
   it.each([

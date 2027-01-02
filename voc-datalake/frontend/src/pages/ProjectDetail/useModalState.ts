@@ -5,11 +5,9 @@ import {
   useState, useCallback,
 } from 'react'
 import type {
-  ProjectDocument,
-} from '../../api/types'
-import type {
   ProjectPersona,
 } from '../../api/projectTypes'
+import type { PersonaImportType } from '../../api/companyPersonasApi'
 
 export function useSelectionState() {
   const [selectedPersona, setSelectedPersona] = useState<ProjectPersona | null>(null)
@@ -23,60 +21,16 @@ export function useSelectionState() {
   }
 }
 
-export function useDocModalState() {
-  const [showDocModal, setShowDocModal] = useState(false)
-  const [editingDoc, setEditingDoc] = useState<ProjectDocument | null>(null)
-  const [newDocTitle, setNewDocTitle] = useState('')
-  const [newDocContent, setNewDocContent] = useState('')
-
-  const openCreateModal = useCallback(() => {
-    setShowDocModal(true)
-  }, [])
-
-  const openEditModal = useCallback((doc: ProjectDocument) => {
-    setEditingDoc(doc)
-    setNewDocTitle(doc.title)
-    setNewDocContent(doc.content)
-  }, [])
-
-  const closeModal = useCallback(() => {
-    setShowDocModal(false)
-    setEditingDoc(null)
-    setNewDocTitle('')
-    setNewDocContent('')
-  }, [])
-
-  const resetAfterSave = useCallback(() => {
-    setEditingDoc(null)
-    setNewDocTitle('')
-    setNewDocContent('')
-  }, [])
-
-  return {
-    showDocModal,
-    setShowDocModal,
-    editingDoc,
-    newDocTitle,
-    setNewDocTitle,
-    newDocContent,
-    setNewDocContent,
-    openCreateModal,
-    openEditModal,
-    closeModal,
-    resetAfterSave,
-  }
-}
-
 export function useImportModalState() {
   const [showImportModal, setShowImportModal] = useState(false)
   // 'text' remains the default and is still a valid type, so the modal always
   // opens on a rendered section rather than a blank one.
-  const [importType, setImportType] = useState<'image' | 'text'>('text')
+  const [importType, setImportType] = useState<PersonaImportType>('text')
   const [importContent, setImportContent] = useState('')
   const [importMediaType, setImportMediaType] = useState('')
   const [importFileName, setImportFileName] = useState('')
 
-  const handleTypeChange = useCallback((type: 'image' | 'text') => {
+  const handleTypeChange = useCallback((type: PersonaImportType) => {
     setImportType(type)
     setImportContent('')
     setImportFileName('')

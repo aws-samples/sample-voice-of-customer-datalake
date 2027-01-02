@@ -12,9 +12,12 @@ import type {
 import type { Tone } from '../../theme/tones'
 import type { LucideIcon } from 'lucide-react'
 
-export type Tab = 'overview' | 'personas' | 'product' | 'documents' | 'decisions' | 'participants'
+export type Tab = 'overview' | 'personas' | 'focus-groups' | 'product' | 'documents' | 'validation' | 'decisions'
+  | 'participants'
 
-const TAB_IDS: readonly Tab[] = ['overview', 'personas', 'product', 'documents', 'decisions', 'participants']
+const TAB_IDS: readonly Tab[] = [
+  'overview', 'personas', 'focus-groups', 'product', 'documents', 'validation', 'decisions', 'participants',
+]
 
 /**
  * `?tab=` → a known tab. Unknown values fall back to overview, including the
@@ -129,3 +132,9 @@ export const SIZE_CLASSES = {
   md: 'w-12 h-12 min-w-[48px] min-h-[48px] text-base',
   lg: 'w-24 h-24 min-w-[96px] min-h-[96px] max-w-[128px] max-h-[128px] text-2xl',
 } as const
+
+/**
+ * The shown size of each avatar, in CSS pixels (the `w-*` of {@link SIZE_CLASSES}), given to the `<img>` as its
+ * width and height so the browser reserves the box before the image arrives (8.00.00).
+ */
+export const SIZE_PIXELS = { sm: 40, md: 48, lg: 96 } as const satisfies Record<keyof typeof SIZE_CLASSES, number>

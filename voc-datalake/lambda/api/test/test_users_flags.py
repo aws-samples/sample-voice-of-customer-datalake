@@ -9,6 +9,7 @@ from users_table_fixtures import cognito_users, users_aggregates_table
 
 import users_handler
 from shared import user_flags
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from users_handler import lambda_handler
 
 ADMIN = {'sub': 'admin-sub', 'cognito:groups': 'admins'}
@@ -72,7 +73,7 @@ class TestFlagsRoute:
         assert user_flags.get_fallback_owner(table) is None
 
 
-@pytest.mark.usefixtures('cognito')
+@pytest.mark.usefixtures('cognito', 'empty_deployment_tables')
 def test_list_degrades_when_flags_are_unreadable(api_gateway_event, lambda_context):
     from botocore.exceptions import ClientError
     with patch.object(users_handler.user_flags, 'flags_for_subs',

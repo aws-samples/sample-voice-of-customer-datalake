@@ -18,20 +18,24 @@ import clsx from 'clsx'
 import { api } from '../../api/client'
 import { getPluginManifests } from '../../plugins'
 import type { PluginManifest } from '../../plugins/types'
+import type { ScraperLogEntry } from '../../api/types'
 import { supportsAppConfigs, WEB_REVIEWS_PLUGIN_ID } from '../Scrapers/scraper-helpers'
+import { TruncatedText } from '../../components/Tooltip/TruncatedText'
 import { formatTimestamp } from './logsFormat'
 import { LogsEmptyState, LogsLoadingState } from './SourceLogList'
 import { scrapersKey, sourceRunStatusKey } from '../../api/queryKeys'
+import { connectorsOf, type ConnectorKind } from '@stream/plugin-capabilities'
 
 /** The deployed connectors whose runs are per source, not per scraper. */
 function connectorPlugins(): PluginManifest[] {
   return getPluginManifests().filter((plugin) => plugin.enabled && supportsAppConfigs(plugin.id))
 }
 
-const CONNECTOR_KEYS: Readonly<Record<string, string>> = {
-  [WEB_REVIEWS_PLUGIN_ID]: 'logs.connector.webReviews',
-  app_reviews_ios: 'logs.connector.ios',
-  app_reviews_android: 'logs.connector.android',
+/** Each connector kind's label (its manifest's `connectors.kind`, never the plugin's id: TENETS.md tenet 5). */
+const CONNECTOR_KEYS: Readonly<Record<ConnectorKind, string>> = {
+  review_page: 'logs.connector.webReviews',
+  app_store: 'logs.connector.ios',
+  google_play: 'logs.connector.android',
 }
 
 export default function ScraperLogsPanel({ days }: { readonly days: number }) {
@@ -74,8 +78,8 @@ function ConnectorRunCard({ plugin }: Readonly<{ plugin: PluginManifest }>) {
     queryKey: sourceRunStatusKey(plugin.id),
     queryFn: () => api.getSourceRunStatus(plugin.id),
   })
-  const key = CONNECTOR_KEYS[plugin.id]
-  const name = key === undefined ? plugin.name : t(key)
+  const kind = connectorsOf(plugin.id)?.kind
+  const name = kind === undefined ? plugin.name : t(CONNECTOR_KEYS[kind])
   const Icon = plugin.id === WEB_REVIEWS_PLUGIN_ID ? Globe : Smartphone
   const ran = data?.started_at !== undefined && data.started_at !== ''
   return (
@@ -129,7 +133,7 @@ function ScraperLogCard({ scraperId, scraperName, days }: { readonly scraperId: 
       >
         <div className="flex items-center gap-2 min-w-0">
           <RefreshCw size={16} className="text-muted flex-shrink-0" />
-          <span className="font-medium text-text-strong truncate" title={scraperName}>{scraperName}</span>
+          <TruncatedText className="font-medium text-text-strong truncate" text={scraperName} />
           {latestRun && (
             <ScraperStatusBadge status={latestRun.status} />
           )}
@@ -148,7 +152,7 @@ function ScraperLogCard({ scraperId, scraperName, days }: { readonly scraperId: 
 
 interface ScraperLogContentProps {
   readonly isLoading: boolean
-  readonly logs: Array<{ run_id: string; status: string; started_at: string; pages_scraped: number; items_found: number; errors: string[] }>
+  readonly logs: readonly ScraperLogEntry[]
 }
 
 function ScraperLogContent({ isLoading, logs }: ScraperLogContentProps) {
@@ -181,9 +185,27 @@ function ScraperLogContent({ isLoading, logs }: ScraperLogContentProps) {
               <span className="text-danger">{t('logs.runErrors', { count: log.errors.length })}</span>
             )}
           </div>
+          <RobotsSkippedPages listed={log.skipped_by_robots} count={log.skipped_by_robots_count} />
         </div>
       ))}
     </div>
+  )
+}
+
+/** The pages a run did not fetch because the site's robots.txt disallows them (docs/scrapers.md → robots.txt): their
+ * count, and the listed URLs (at most 50) behind a disclosure; nothing for a run that skipped none. */
+function RobotsSkippedPages({ listed, count }: Readonly<{ listed: readonly string[]; count: number }>) {
+  const { t } = useTranslation('settings')
+  if (count <= 0) return null
+  const unlisted = count - listed.length
+  return (
+    <details className="basis-full text-xs text-muted">
+      <summary className="cursor-pointer rounded-sm focus-ring">{t('logs.robotsSkipped', { count })}</summary>
+      <ul className="mt-1 space-y-0.5 pl-4 list-disc font-mono break-all">
+        {[...new Set(listed)].map((url) => <li key={url}>{url}</li>)}
+      </ul>
+      {unlisted > 0 ? <p className="mt-1 pl-4">{t('logs.robotsSkippedMore', { count: unlisted })}</p> : null}
+    </details>
   )
 }
 

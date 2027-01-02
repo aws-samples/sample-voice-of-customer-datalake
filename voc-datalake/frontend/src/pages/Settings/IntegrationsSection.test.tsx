@@ -1,6 +1,6 @@
 /**
- * Administration → Integrations: Figma / GitHub tokens are write-only (moved
- * here from the Company design-system tab).
+ * Administration → Sources → Integrations: Figma / GitHub tokens are write-only (moved
+ * here from the Company design-system tab); a status that cannot be read says so and retries.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
@@ -8,18 +8,14 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { parsedJson } from '@test/jsonText'
+import { emptyDesignSystem } from '@test/designSystemFixtures'
 
 const fetchApi = vi.fn<(endpoint: string, options?: RequestInit) => Promise<unknown>>()
 vi.mock('../../api/client', () => ({ fetchApi: (endpoint: string, options?: RequestInit) => fetchApi(endpoint, options) }))
 
 const { default: IntegrationsSection } = await import('./IntegrationsSection')
 
-const DESIGN = {
-  tokens: { colors: [], typography: [], spacing: [], radius: [] },
-  guidelines: '',
-  references: [],
-  integrations: { figma: true, github: false },
-}
+const DESIGN = emptyDesignSystem({ integrations: { figma: true, github: false } })
 
 beforeEach(() => { fetchApi.mockReset() })
 
@@ -53,5 +49,12 @@ describe('IntegrationsSection', () => {
     renderWithQueryClient(<TestRouter><IntegrationsSection /></TestRouter>)
     expect(await screen.findByRole('button', { name: /figma personal access token/i })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: /github fine-grained personal access token/i })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('says when the tokens\' status cannot be read, and reads it again on Retry', async () => {
+    fetchApi.mockRejectedValueOnce(new Error('down')).mockResolvedValue(DESIGN)
+    renderWithQueryClient(<TestRouter><IntegrationsSection /></TestRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    expect(await screen.findByLabelText(/figma token/i)).toHaveValue('')
   })
 })

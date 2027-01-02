@@ -13,7 +13,7 @@ TICKET = {'source_platform': 'support_tickets', 'category': 'billing'}
 
 
 def _row(**fields):
-    return {**ca.access_key('sub-alice'), **fields}
+    return {**ca.access_key('sub-alice', workspace=None), **fields}
 
 
 @pytest.mark.parametrize(('row', 'sees_tickets'), [

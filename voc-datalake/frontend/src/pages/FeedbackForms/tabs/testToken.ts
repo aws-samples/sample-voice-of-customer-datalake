@@ -5,13 +5,16 @@
  * test link" made since. Read once per form while the page is open (a save that turns the link on reads it then).
  *
  * Reading it through `…/test-link` sends the stored settings back unchanged (`link_enabled`, `record`), so it changes
- * nothing; a form that has no token yet gets one (the server issues it on that first call). Only an admin may: for
- * anyone else the read is refused and there is no test link to show.
+ * nothing; a form that has no token yet gets one (the server issues it on that first call). Only an admin of the
+ * request's scope may (feedback_form_handler.py `_require_test_link_admin`), so the page asks only as one
+ * (workspace/useScopeAdmin.ts): for anyone else there is no test link to show, and no refused request (the 8.00.00
+ * post-deploy sweep: a creator who is no admin opening the Test tab sent a `POST …/test-link` that answered 403).
  *
  * @module pages/FeedbackForms/tabs/testToken
  */
 import { useQuery } from '@tanstack/react-query'
 import { feedbackFormsV2Api } from '../../../api/feedbackFormsV2Api'
+import { useScopeAdmin } from '../../../workspace/useScopeAdmin'
 import { useDraft } from '../builder/formDraftContext'
 import { useBuilderUi } from '../builder/builderUi'
 
@@ -40,13 +43,14 @@ export function useTestTokenState(): TestTokenState {
   const { formId } = useBuilderUi()
   const saved = baseline?.settings.test
   const linkOn = saved?.link_enabled === true
+  const admin = useScopeAdmin()
   const { data, isLoading } = useQuery({
     queryKey: testTokenKey(formId ?? ''),
     queryFn: async () => {
       if (formId === null || saved === undefined) return ''
       return (await feedbackFormsV2Api.issueTestLink(formId, { link_enabled: true, record: saved.record })).token
     },
-    enabled: formId !== null && linkOn,
+    enabled: formId !== null && linkOn && admin,
     staleTime: Infinity,
     retry: false,
   })

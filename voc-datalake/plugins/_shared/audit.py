@@ -16,6 +16,7 @@ AuditAction = Literal[
     "plugin.invoked",
     "plugin.completed",
     "plugin.failed",
+    "plugin.skipped",
     "plugin.enabled",
     "plugin.disabled",
     "webhook.received",

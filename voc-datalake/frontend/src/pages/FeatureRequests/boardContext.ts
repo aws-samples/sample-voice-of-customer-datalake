@@ -6,6 +6,12 @@
  * The in-app pages (`/feature-requests`, `/feature-requests/:slug`) and the standalone ones
  * (`/board`, `/board/:slug`) render the same components; only these values differ between them.
  *
+ * Their addresses are paths (7.49.00): a board `<boards>/<slug>`, one request open on it
+ * `<boards>/<slug>/<requestId>`, a request whose board is looked up `<boards>/requests/<requestId>`
+ * (the in-app citations and Insights know only the request), and in the app the Insights tab
+ * `/feature-requests/insights`. `requests` and `insights` are reserved slugs
+ * (lambda/shared/feature_boards_store.py). No `?request=<id>` link of before is read (a pre-release change).
+ *
  * @module pages/FeatureRequests/boardContext
  */
 import { createContext, useContext } from 'react'
@@ -13,13 +19,26 @@ import { appFeatureRequestsApi } from '../../api/featureRequestsApi'
 import { SEEDED_BOARD } from '../../api/featureBoardsSchema'
 import type { BoardViewer, FeatureRequestsApi } from '../../api/featureRequestsApi'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
+import { adminPath } from '../Settings/adminPaths'
+import { APP_BOARDS_PATH } from './boardPaths'
+import { pageHref } from '../../workspace/workspacePath'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { workspaceBoardsPath } from '../WorkspaceSettings/workspaceSettingsPaths'
 
 export interface BoardHost {
   readonly api: FeatureRequestsApi
-  /** Where the boards live for this audience (`/feature-requests` in the app, `/board` standalone). */
+  /**
+   * Where the boards live for this audience (`/feature-requests` in the app, `/board` standalone, `/board/<workspace>`
+   * for a workspace's public boards).
+   */
   readonly basePath: string
-  /** Partitions the query cache, so an app session and a board session never share answers. */
-  readonly session: 'app' | 'board'
+  /**
+   * Partitions the query cache, so an app session and a board session never share answers, nor the deployment's
+   * public boards and a workspace's (`board:<workspace>`, pages/Board/boardHost.ts).
+   */
+  readonly session: 'app' | 'board' | `board:${string}`
+  /** The boards list to go back to, when not `basePath` (a workspace's public boards have no list of their own). */
+  readonly boardsPath?: string
 }
 
 /** Provided by each hosting page (`<BoardHostContext.Provider value={host}>`). */
@@ -31,27 +50,53 @@ export function useBoardHost(): BoardHost {
   return host
 }
 
+/** The boards list of this audience, the "Back to the boards" link's target. */
+export function boardsListPath(host: Pick<BoardHost, 'basePath' | 'boardsPath'>): string {
+  return host.boardsPath ?? host.basePath
+}
+
 /** The page of one board for this audience (`/feature-requests/sales-feature-requests`). */
 export function boardPagePath(host: Pick<BoardHost, 'basePath'>, boardRef: string): string {
   return `${host.basePath}/${encodeURIComponent(boardRef)}`
 }
 
-/** The absolute link that opens one request's detail on its board, for this audience. */
-export function shareLinkFor(host: Pick<BoardHost, 'basePath'>, boardRef: string, requestId: string, origin = window.location.origin): string {
-  return `${origin}${boardPagePath(host, boardRef)}?${new URLSearchParams({ request: requestId }).toString()}`
+/** One request's detail on its board (`/feature-requests/sales-feature-requests/fr_1`). */
+export function boardRequestPath(host: Pick<BoardHost, 'basePath'>, boardRef: string, requestId: string): string {
+  return `${boardPagePath(host, boardRef)}/${encodeURIComponent(requestId)}`
 }
 
-/** Where admins create and configure boards (Administration → Privacy & access → Boards). */
-export const BOARDS_ADMIN_PATH = '/admin?tab=access&section=boards'
+/**
+ * The absolute link that opens one request's detail on its board, for this audience: under this page's
+ * `/workspace/<slug>` when it has one (`pageHref`, as a review's copied link), so it opens the same place.
+ */
+export function shareLinkFor(host: Pick<BoardHost, 'basePath'>, boardRef: string, requestId: string, origin = window.location.origin): string {
+  return `${origin}${pageHref(boardRequestPath(host, boardRef, requestId))}`
+}
 
-/** The admin editor of one board. */
-export function boardEditorPath(boardId: string): string {
-  return `/admin?${new URLSearchParams({ tab: 'access', section: 'boards', board: boardId }).toString()}`
+/**
+ * Where admins create and configure boards (`boardId` null) or edit one: the workspace's own boards on its settings
+ * page inside a workspace (8.00.00, `/workspace-settings/boards[/<id>]`), Administration → Privacy & access → Boards
+ * outside one.
+ */
+export function useBoardsAdminPath(): (boardId?: string | null) => string {
+  const inWorkspace = useCurrentWorkspace() !== null
+  return (boardId = null) => (inWorkspace
+    ? workspaceBoardsPath(boardId)
+    : adminPath({ tab: 'access', section: 'boards', item: boardId }))
 }
 
 /** Board configuration is an app-pool admin's (the editor lives in the app's Administration). */
-export function isAppAdmin(viewer: BoardViewer | undefined): boolean {
+function isAppAdmin(viewer: BoardViewer | undefined): boolean {
   return viewer !== undefined && viewer.is_admin && viewer.pool === 'app'
+}
+
+/**
+ * Whether the board admin controls show: the server's own answer, `viewer.is_admin` from an app session (8.00.00).
+ * Inside a workspace the server makes its admin, and a platform admin who entered it, its boards' admin
+ * (lambda/shared/feature_boards_access.py `scope_in`); outside one the deployment's `admins` group, as before.
+ */
+export function useConfiguresBoards(viewer: BoardViewer | undefined): boolean {
+  return isAppAdmin(viewer)
 }
 
 /**
@@ -60,7 +105,7 @@ export function isAppAdmin(viewer: BoardViewer | undefined): boolean {
  */
 export const APP_BOARD_HOST: BoardHost = {
   api: appFeatureRequestsApi,
-  basePath: '/feature-requests',
+  basePath: APP_BOARDS_PATH,
   session: 'app',
 }
 

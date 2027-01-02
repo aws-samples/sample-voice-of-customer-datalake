@@ -1,6 +1,6 @@
 /**
  * @fileoverview The controls of the /chat filter panel: one per scope filter, in the
- * page-filter vocabulary (source, category, sentiment, rating + rating_dir, urgent, channel, tag).
+ * page-filter vocabulary (source, category, sentiment, usefulness, rating + rating_dir, urgent, channel, tag).
  * Native controls only (select, checkbox), so every field is keyboard operable and labelled.
  *
  * @module pages/Chat/ScopeFields
@@ -8,6 +8,8 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { isUsefulnessFacet, USEFULNESS_FACET_VALUES } from '../../api/feedbackFacets'
+import type { UsefulnessFacet } from '../../api/feedbackFacets'
 import type { ScopeFilterKey, ScopeFilters } from '../../assistant/store/chatScopeStore'
 import { splitList } from './useScopeCount'
 
@@ -21,6 +23,13 @@ export interface ScopeOptions {
 const SENTIMENTS = ['positive', 'neutral', 'negative', 'mixed'] as const
 /** `<direction>:<stars>` options: at least 2–5 stars, at most 1–4 stars. */
 const RATING_CHOICES = ['up:5', 'up:4', 'up:3', 'up:2', 'below:4', 'below:3', 'below:2', 'below:1'] as const
+/** Each usefulness choice in the Categories page's words (components.json `facetFilters`; `unrated` = not scored). */
+const USEFULNESS_LABEL_KEYS: Readonly<Record<UsefulnessFacet, string>> = {
+  high: 'components:facetFilters.usefulnessValues.high',
+  medium: 'components:facetFilters.usefulnessValues.medium',
+  low: 'components:facetFilters.usefulnessValues.low',
+  unrated: 'components:facetFilters.usefulnessValues.unrated',
+}
 
 interface FieldsProps {
   readonly filters: ScopeFilters
@@ -82,25 +91,30 @@ function RatingSelect({ filters, onChange }: Omit<FieldsProps, 'options'>) {
   )
 }
 
-/** Several categories (`category=a,b`), as a checkbox group. */
-function CategoryChecks({ filters, options, onChange }: FieldsProps) {
-  const { t } = useTranslation('assistant')
-  const labels = useDisplayLabels()
-  const selected = splitList(filters.category)
-  const shown = [...new Set([...selected, ...options.categories])]
-  const toggle = (category: string) => {
-    const next = selected.includes(category) ? selected.filter((c) => c !== category) : [...selected, category]
-    onChange({ ...filters, category: next.join(',') })
+/** Several values of one list facet (`field=a,b`, any of them), as a checkbox group; a value set elsewhere stays
+ *  listed. */
+function CheckGroup({ field, legend, values, display, empty, filters, onChange }: Readonly<{
+  field: 'category' | 'usefulness'
+  legend: string
+  values: readonly string[]
+  display: (value: string) => string
+  empty?: string
+}> & Omit<FieldsProps, 'options'>) {
+  const selected = splitList(filters[field])
+  const shown = [...new Set([...selected, ...values])]
+  const toggle = (value: string) => {
+    const next = selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]
+    onChange({ ...filters, [field]: next.join(',') })
   }
   return (
     <fieldset className="col-span-full flex flex-col gap-1">
-      <legend className="text-[12px] font-medium text-muted">{t('scope.categories')}</legend>
-      {shown.length === 0 && <p className="text-[12px] text-muted">{t('scope.noCategories')}</p>}
+      <legend className="text-[12px] font-medium text-muted">{legend}</legend>
+      {shown.length === 0 && empty !== undefined && <p className="text-[12px] text-muted">{empty}</p>}
       <div className="flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-y-auto">
-        {shown.map((category) => (
-          <label key={category} className="flex min-h-7 cursor-pointer items-center gap-1.5 text-[13px]">
-            <input type="checkbox" checked={selected.includes(category)} onChange={() => toggle(category)} />
-            {labels.category(category)}
+        {shown.map((value) => (
+          <label key={value} className="flex min-h-7 cursor-pointer items-center gap-1.5 text-[13px]">
+            <input type="checkbox" checked={selected.includes(value)} onChange={() => toggle(value)} />
+            {display(value)}
           </label>
         ))}
       </div>
@@ -109,7 +123,8 @@ function CategoryChecks({ filters, options, onChange }: FieldsProps) {
 }
 
 export default function ScopeFields({ filters, options, onChange }: FieldsProps) {
-  const { t } = useTranslation('assistant')
+  // The usefulness choices keep the Categories page's words (the components namespace).
+  const { t } = useTranslation(['assistant', 'components'])
   const labels = useDisplayLabels()
   const plain = (value: string) => value
   const common = { filters, options, onChange }
@@ -132,7 +147,11 @@ export default function ScopeFields({ filters, options, onChange }: FieldsProps)
         />
         {t('scope.urgentOnly')}
       </label>
-      <CategoryChecks {...common} />
+      <CheckGroup filters={filters} onChange={onChange} field="usefulness" legend={t('components:facetFilters.usefulness')}
+        values={USEFULNESS_FACET_VALUES}
+        display={(value) => (isUsefulnessFacet(value) ? t(USEFULNESS_LABEL_KEYS[value]) : value)} />
+      <CheckGroup filters={filters} onChange={onChange} field="category" legend={t('scope.categories')}
+        values={options.categories} display={labels.category} empty={t('scope.noCategories')} />
     </div>
   )
 }

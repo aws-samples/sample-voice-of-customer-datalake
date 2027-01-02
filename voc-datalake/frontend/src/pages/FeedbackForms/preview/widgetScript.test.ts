@@ -23,12 +23,12 @@ describe('the preview handle of the widget', () => {
     expect(raw.setScheme.mock.calls).toStrictEqual([['dark'], [null]])
   })
 
-  it('is null for a widget that answers without one (older than 7.04.00)', () => {
+  it('is null for a widget that answers without one (older than 7.55.00)', () => {
     expect(asPreviewHandle(undefined)).toBeNull()
     expect(asPreviewHandle({ setHiddenFields: vi.fn() })).toBeNull()
   })
 
-  it('still previews with a widget that cannot force a palette (no setScheme): forcing one does nothing', () => {
+  it('still previews with a widget that cannot force a palette (older than 7.55.01): setScheme does nothing', () => {
     const older: Record<string, unknown> & { restart: ReturnType<typeof vi.fn> } = fakeHandle()
     delete older['setScheme']
     const handle = asPreviewHandle(older)

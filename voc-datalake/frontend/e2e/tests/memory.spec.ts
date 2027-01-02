@@ -21,7 +21,7 @@
  */
 import { expect, type Locator, type Page, type Response } from '@playwright/test'
 import { test } from '../lib/test'
-import { stringField } from '../lib/api'
+import { apiCall, runWorkspaceId, stringField } from '../lib/api'
 import { dialogNamed } from '../lib/dialogs'
 import { MOCK, RUN_ID, RUN_PREFIX, type Role } from '../lib/env'
 import { isApi, jsonOf, roleOf, runStep, settle, site } from '../lib/fixtures'
@@ -38,6 +38,28 @@ import type { StepRecorder } from '../lib/recorder'
 const lettersOf = (text: string): string => text.replace(/\d/g, (d) => 'abcdefghij'.charAt(Number(d)))
 const statementFor = (role: Role): string => `e2e memory check ${lettersOf(RUN_ID)} ${role}: prefers answers that end with one next step.`
 const ledgerNameFor = (role: Role): string => `${RUN_PREFIX}memory-${role}`
+
+/**
+ * Whether /memory asks `role`'s review queue: outside a workspace always (a 403 answers who is not a curator); inside
+ * one only for its admins (8.00.00, pages/Memory/Memory.tsx `useCanCurate`, lambda/api/memory_handler.py).
+ */
+async function asksReviewQueue(role: Role): Promise<boolean> {
+  if ((await runWorkspaceId(role)) === null) return true
+  const current = await apiCall(role, 'GET', '/me/workspaces/current')
+  expect(current.status, 'GET /me/workspaces/current').toBe(200)
+  const workspace = isRecord(current.body) && isRecord(current.body['workspace']) ? current.body['workspace'] : undefined
+  return stringField(workspace, 'role') === 'admin'
+}
+
+/** A non-admin of the workspace: /memory never asks the review queue, says nothing of it and shows no curator tab. */
+async function expectNoReviewQueue(page: Page, hits: () => number): Promise<void> {
+  await page.goto(site('/memory'), { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('tab', { name: 'Company' })).toBeVisible()
+  await settle(page, 1_000)
+  expect(hits(), 'no GET /memory/review for a non-admin of the workspace').toBe(0)
+  await expect(page.getByRole('alert').filter({ hasText: 'review queue' })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: /^Needs review/ })).toHaveCount(0)
+}
 
 /** A memory's card (MemoryCard's `memory-card`) showing `statement`. */
 const row = (page: Page, statement: string): Locator => page.getByTestId('memory-card').filter({ hasText: statement })
@@ -91,7 +113,9 @@ test.describe('memory: own personal memory', () => {
       await expect(row(page, statement).getByRole('button', { name: /\+1|count me as a supporter/ })).toHaveCount(0)
 
       const forgotten = await memoryAction(page, id, 'forget', async () => {
-        await row(page, statement).getByRole('button', { name: 'Forget', exact: true }).click()
+        // Forget is in the card's ⋯ menu (two controls a row, design system rule 10).
+        await row(page, statement).getByRole('button', { name: /^More actions for / }).click()
+        await page.getByRole('menuitem', { name: 'Forget', exact: true }).click()
         const dialog = dialogNamed(page, 'Forget this memory?')
         await expect(dialog).toContainText(statement)
         await dialog.getByRole('button', { name: 'Forget', exact: true }).click()
@@ -110,15 +134,21 @@ test.describe('memory: own personal memory', () => {
 
       await page.getByLabel('Status filter').selectOption({ label: 'Active' })
       await expect(row(page, statement)).toContainText('Active')
-      await expect(row(page, statement).getByRole('button', { name: 'Forget', exact: true })).toBeVisible()
+      await expect(row(page, statement).getByRole('button', { name: /^More actions for / })).toBeVisible()
     })
   })
 
   test('a failing review queue is shown, a 403 is silent', async ({ page }, testInfo) => {
     const role = roleOf(testInfo)
+    const asks = await asksReviewQueue(role)
     const review500: InjectionSpec = { method: 'GET', path: /\/memory\/review$/, failure: { status: 500 } }
     await step(page, role, 'memory-review-500', async () => {
       const injected = await injectFailure(page, review500)
+      if (!asks) {
+        await expectNoReviewQueue(page, injected.hits)
+        await injected.remove()
+        return
+      }
       await page.goto(site('/memory'), { waitUntil: 'domcontentloaded' })
       const alert = page.getByRole('alert').filter({ hasText: 'Could not load the review queue.' })
       await expect(alert).toBeVisible()
@@ -130,6 +160,11 @@ test.describe('memory: own personal memory', () => {
     const review403: InjectionSpec = { method: 'GET', path: /\/memory\/review$/, failure: { status: 403, body: { success: false, message: 'Forbidden' } } }
     await step(page, role, 'memory-review-403', async () => {
       const injected = await injectFailure(page, review403)
+      if (!asks) {
+        await expectNoReviewQueue(page, injected.hits)
+        await injected.remove()
+        return
+      }
       await page.goto(site('/memory'), { waitUntil: 'domcontentloaded' })
       await settle(page, 1_000)
       expect(injected.hits()).toBeGreaterThan(0)

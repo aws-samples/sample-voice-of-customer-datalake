@@ -27,10 +27,14 @@ import { formatDate } from '../../utils/dateUtils'
 import { cleanReviewText } from '../../utils/cleanReviewText'
 import { metricsKeys } from '../../api/queryKeys'
 import { httpHref } from '../../utils/httpHref'
+import { Tooltip } from '../Tooltip/Tooltip'
+import { S3_TRIGGER_PLUGINS, SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
 
-const SOURCE_COLORS: Record<string, string> = {
-  webscraper: 'border-l-chart-2', web_scrape: 'border-l-chart-2',
-  manual_import: 'border-l-chart-1', s3_import: 'border-l-chart-3',
+// (the scraper list's and the S3 import's plugins by their manifests' capabilities, never a spelled id: TENETS.md tenet 5)
+const SOURCE_COLORS: Readonly<Record<string, string>> = {
+  ...(SCRAPER_CONFIGS_PLUGIN === undefined ? {} : { [SCRAPER_CONFIGS_PLUGIN]: 'border-l-chart-2' }),
+  ...Object.fromEntries(S3_TRIGGER_PLUGINS.map((plugin) => [plugin, 'border-l-chart-3'])),
+  web_scrape: 'border-l-chart-2', manual_import: 'border-l-chart-1',
 }
 
 function FeedItem({ item }: Readonly<{ item: FeedbackItem }>) {
@@ -72,15 +76,16 @@ function FeedItem({ item }: Readonly<{ item: FeedbackItem }>) {
                 {t('feedbackCard.details')}
               </ReviewLink>
               {sourceHref && (
-                <a
-                  href={sourceHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 link focus-ring rounded-sm"
-                  title={t('feedbackCard.openOriginal')}
-                >
-                  {t('socialFeed.view')} <ExternalLink size={12} aria-hidden="true" />
-                </a>
+                <Tooltip kind="description" content={t('feedbackCard.openOriginal')}>
+                  <a
+                    href={sourceHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 link focus-ring rounded-sm"
+                  >
+                    {t('socialFeed.view')} <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                </Tooltip>
               )}
             </span>
           </div>

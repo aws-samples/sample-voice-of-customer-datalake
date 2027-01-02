@@ -14,7 +14,8 @@ writes, in the SAME update as the status, a ``needs_human`` payload::
 - ``stop``           close the run as ``completed`` with no further work.
 
 The decision is stored on the run as ``{decision, note, by_username, by_sub, at}``;
-the run view shows all of it except ``by_sub``.
+the run view shows all of it except ``by_sub``. A decision the AI judge took (8.00.00, shared/gate_decider.py)
+carries ``by: 'ai_judge'`` and its rationale as the note; the view says ``by`` (``ai_judge``, or None for a person).
 """
 from __future__ import annotations
 
@@ -55,6 +56,10 @@ MAX_VERDICT_NAME_CHARS: Final = 120
 MAX_TITLE_CHARS: Final = 200
 
 RUN_NEEDS_HUMAN: Final = 'needs_human'
+#: Who a decision taken by the AI judge is by (8.00.00, shared/gate_decider.py ``JUDGE_BY``).
+DECIDED_BY_AI_JUDGE: Final = 'ai_judge'
+#: A judge record's status when it only recommends (shared/gate_decider.py ``STATUS_RECOMMENDED``).
+JUDGE_RECOMMENDED: Final = 'recommended'
 
 
 def max_calls_per_run(agent: Mapping[str, Any]) -> int:
@@ -115,11 +120,13 @@ def needs_human_view(run: Mapping[str, Any]) -> dict[str, Any] | None:
 
 
 def decision_view(run: Mapping[str, Any]) -> dict[str, Any] | None:
-    """``{decision, note, by_username, at}`` of the last decision, else None."""
+    """``{decision, note, by_username, at, by}`` of the last decision, else None (``by``: ``ai_judge`` for the AI
+    judge's, None for a person's)."""
     decision = run.get('decision')
     if not isinstance(decision, Mapping):
         return None
-    return {key: decision.get(key) for key in ('decision', 'note', 'by_username', 'at')}
+    view = {key: decision.get(key) for key in ('decision', 'note', 'by_username', 'at')}
+    return {**view, 'by': DECIDED_BY_AI_JUDGE if decision.get('by') == DECIDED_BY_AI_JUDGE else None}
 
 
 def allowed_actions(run: Mapping[str, Any]) -> list[str]:
@@ -133,11 +140,29 @@ def allowed_actions(run: Mapping[str, Any]) -> list[str]:
     if run.get('status') != RUN_NEEDS_HUMAN or isinstance(run.get('decision'), Mapping):
         return []
     payload = run.get('needs_human')
+    if isinstance(payload, Mapping) and _end_step_accept_recommended(payload):
+        return [DECISION_ACCEPT, DECISION_STOP]
     if not isinstance(payload, Mapping) or payload.get('reason') not in GATE_REASONS:
         return [DECISION_STOP]
     if is_whole(payload.get('loop_index')):
         return [DECISION_ACCEPT, DECISION_ANOTHER_ROUND, DECISION_STOP]
     return [DECISION_ACCEPT, DECISION_STOP]
+
+
+def _end_step_accept_recommended(payload: Mapping[str, Any]) -> bool:
+    """An end step that asks for a person where the AI judge recommends accepting (8.00.00, ``ai_then_human``): the
+    person may accept, which completes the run as a stop would, with ``accept`` recorded."""
+    judge = payload.get('judge')
+    return (payload.get('reason') == REASON_END_NODE and isinstance(judge, Mapping)
+            and judge.get('status') == JUDGE_RECOMMENDED and judge.get('decision') == DECISION_ACCEPT)
+
+
+def closes_run(run: Mapping[str, Any], decision: str) -> bool:
+    """Whether a person's ``decision`` closes ``run`` with no further work (a stop; an accept at an end step, where
+    nothing is left to run) rather than resuming it."""
+    payload = run.get('needs_human')
+    at_end = isinstance(payload, Mapping) and payload.get('reason') == REASON_END_NODE
+    return decision == DECISION_STOP or (decision == DECISION_ACCEPT and at_end)
 
 
 def parse_decision(body: Mapping[str, Any]) -> tuple[str, str | None]:

@@ -35,14 +35,16 @@
     "queued": "En file d'attente",
     "sending": "Envoi en cours",
     "sent": "Envoyée",
-    "failed": "Échec"
+    "failed": "Échec",
+    "cancelled": "Annulée"
   },
   "recipientStatus": {
     "queued": "En file d'attente",
     "sent": "Envoyée",
     "failed": "Échec",
     "skipped_unsubscribed": "Ignorée (désinscrite)",
-    "responded": "A répondu"
+    "responded": "A répondu",
+    "cancelled": "Annulée"
   },
   "lists": {
     "intro": "Une liste regroupe les personnes à qui vous demandez leur avis. Une personne peut figurer dans plusieurs listes.",
@@ -50,7 +52,6 @@
     "createTitle": "Nouvelle liste",
     "editTitle": "Modifier la liste",
     "editNamed": "Modifier {{name}}",
-    "deleteNamed": "Supprimer {{name}}",
     "name": "Nom",
     "kind": "Type",
     "description": "Description",
@@ -182,6 +183,7 @@
   "errors": {
     "generic": "Une erreur s'est produite. Veuillez réessayer.",
     "forbidden": "Vous n'êtes pas autorisé à effectuer cette action.",
+    "adminOnly": "Seul un administrateur peut voir les personnes, les listes et les demandes (dans un espace de travail, ses administrateurs).",
     "notFound": "Cet élément n'existe plus.",
     "conflict": "Une personne avec cette adresse e-mail existe déjà.",
     "throttled": "Trop de requêtes. Patientez un instant puis réessayez.",
@@ -207,6 +209,10 @@
     "allowExternal": "Autoriser les participants hors des domaines de l'entreprise",
     "dailyCap": "Limite d'envoi quotidienne",
     "dailyCapHint": "E-mails par jour, toutes demandes confondues, de 1 à {{max, number}}.",
+    "dailyCapWorkspaceHint": "E-mails par jour pour toutes les demandes de cet espace de travail, de 1 à {{max, number}} : le maximum que le déploiement autorise à un espace de travail.",
+    "dailyCapRefused": "Ici, la limite d'envoi quotidienne peut être au plus de {{max, number}}, le maximum du déploiement pour un espace de travail.",
+    "workspaceDailyMax": "Maximum quotidien par espace de travail",
+    "workspaceDailyMaxHint": "La limite d'envoi quotidienne la plus élevée d'un espace de travail, de 1 à {{max, number}}. Tous les espaces de travail et le déploiement réunis envoient toujours au plus {{max, number}} par jour.",
     "senderName": "Nom de l'expéditeur",
     "senderNameHint": "Affiché comme expéditeur de chaque demande. Si le champ est vide, le nom de la marque est utilisé.",
     "emailSending": "Envoi d'e-mails :",
@@ -214,7 +220,6 @@
     "emailOff": "non configuré (déployez avec une adresse d'expéditeur)",
     "boardLink": "Lien des tableaux de retours :",
     "boardOff": "non déployé",
-    "saved": "Enregistré.",
     "loadFailed": "Impossible de charger les paramètres des participants."
   },
   "unsubscribe": {

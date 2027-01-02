@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act } from 'react'
 import { EventType } from '@ag-ui/core'
 import { screen, within } from '@testing-library/react'
+import { at } from '@test/defined'
 import { stubElementScrollIntoView } from '@test/stubScrollTo'
 import type { ApprovalCardProps } from '../types'
 
@@ -67,6 +68,17 @@ async function sendSuggestion(user: User) {
   await screen.findByText('Suggestion answered.')
 }
 
+/** The header's "More actions": the panel's first (an answer with Regenerate has a More menu of its own below it). */
+function headerMore(): HTMLElement {
+  return at(screen.getAllByRole('button', { name: 'More actions' }), 0, 'More actions')
+}
+
+/** New chat: the header More menu's first item (two actions beside the window's controls, design system rule 10). */
+async function startNewChat(user: User) {
+  await user.click(headerMore())
+  await user.click(screen.getByRole('menuitem', { name: 'New chat' }))
+}
+
 function drawer(): HTMLElement | null {
   return screen.queryByRole('complementary', { name: 'Past conversations' })
 }
@@ -109,16 +121,17 @@ describe('AssistantPanel layout', () => {
       expect(within(nav).queryByRole('heading', { level: 4 })).not.toBeInTheDocument()
     })
 
-    it('on /chat hides the header New chat and Past conversations from lg up, where the sidebar replaces them', () => {
+    it('on /chat hides the header Past conversations from lg up, where the sidebar replaces it', () => {
       renderChatPage()
-      expect(screen.getByRole('button', { name: 'New chat' })).toHaveClass('lg:hidden')
       expect(screen.getByRole('button', { name: 'Past conversations' })).toHaveClass('lg:hidden')
+      // New chat is the More menu's item (two actions beside the window's controls, design system rule 10).
+      expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument()
     })
 
     it('in the floating bubble has no sidebar and keeps the header buttons at every width', async () => {
       await openPanel()
       expect(screen.queryByRole('navigation', { name: 'Conversations' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'New chat' })).not.toHaveClass('lg:hidden')
+      expect(screen.getByRole('button', { name: 'More actions' })).not.toHaveClass('lg:hidden')
       expect(screen.getByRole('button', { name: 'Past conversations' })).not.toHaveClass('lg:hidden')
     })
 
@@ -127,8 +140,10 @@ describe('AssistantPanel layout', () => {
       act(() => {
         useAssistantUiStore.setState({ mode: 'fullscreen' })
       })
-      expect(screen.getByRole('navigation', { name: 'Conversations' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'New chat' })).toHaveClass('lg:hidden')
+      // (the sidebar's own New conversation, the header's New chat an item of its More menu)
+      const sidebar = screen.getByRole('navigation', { name: 'Conversations' })
+      expect(within(sidebar).getByRole('button', { name: 'New conversation' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument()
     })
 
     it('limits the conversation to a reading column on /chat', () => {
@@ -171,7 +186,7 @@ describe('AssistantPanel layout', () => {
     const user = await openPanel()
     await send(user, 'What is up?', 'Not much.')
     // Wave 4: export sits in the header's labelled "More actions" menu.
-    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    await user.click(headerMore())
     await user.click(screen.getByRole('menuitem', { name: 'Export conversation (Markdown)' }))
     expect(downloadMarkdown).toHaveBeenCalledExactlyOnceWith(
       'assistant-conversation.md',
@@ -190,14 +205,14 @@ describe('AssistantPanel layout', () => {
       const user = await panelWithFirstAnswer()
       await openSessionsDrawer(user)
       expect(drawer()).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'New chat' }))
+      await startNewChat(user)
       expect(drawer()).not.toBeInTheDocument()
     })
 
     it('starts with an empty composer, not the earlier suggestion', async () => {
       const user = await openPanel()
       await sendSuggestion(user)
-      await user.click(screen.getByRole('button', { name: 'New chat' }))
+      await startNewChat(user)
       expect(screen.queryByText('Suggestion answered.')).not.toBeInTheDocument()
       expect(composer()).toHaveValue('')
     })
@@ -206,7 +221,7 @@ describe('AssistantPanel layout', () => {
   describe('picking a conversation', () => {
     it('closes the sessions drawer', async () => {
       const user = await panelWithFirstAnswer()
-      await user.click(screen.getByRole('button', { name: 'New chat' }))
+      await startNewChat(user)
       await pickFromDrawer(user, 'First question')
       expect(drawer()).not.toBeInTheDocument()
       expect(screen.getByText('First answer.')).toBeInTheDocument()
@@ -214,7 +229,7 @@ describe('AssistantPanel layout', () => {
 
     it('shows it with an empty composer, not the suggestion picked elsewhere', async () => {
       const user = await panelWithFirstAnswer()
-      await user.click(screen.getByRole('button', { name: 'New chat' }))
+      await startNewChat(user)
       await sendSuggestion(user)
       await pickFromDrawer(user, 'First question')
       expect(screen.getByText('First answer.')).toBeInTheDocument()
@@ -238,7 +253,7 @@ describe('assistant panel (wave 4)', () => {
     await typeAndSend(user, 'First question')
     await screen.findByText('First answer.')
     await user.type(composer(), 'the')
-    await user.click(screen.getByRole('button', { name: 'New chat' }))
+    await startNewChat(user)
     expect(composer()).toHaveValue('')
     await user.click(screen.getByRole('button', { name: 'Past conversations' }))
     const drawer = await screen.findByRole('complementary', { name: 'Past conversations' })

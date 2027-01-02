@@ -10,8 +10,8 @@
  * assistant exactly as it applies to the signed-in user's own requests.
  *
  * Only GET is allowed, plus the internal reads that are POSTs (`READ_POSTS`:
- * project chat context, memory recall, workflow validation, scraper URL analysis — each pinned to
- * its owning function). Writes never go through here — they
+ * project chat context, the library's context, the personas' evidence pack, memory recall, workflow
+ * validation, scraper URL analysis — each pinned to its owning function). Writes never go through here — they
  * are client tools executed by the SPA after human approval.
  *
  * The Powertools resolver routes on `httpMethod` + `path`; `resource` and
@@ -20,13 +20,13 @@
 import { InvokeCommand, LambdaClient, type InvocationResponse } from '@aws-sdk/client-lambda';
 import { z } from 'zod';
 import type { CallerClaims } from '../types.js';
-import { AssistantToolError } from './errors.js';
+import { AssistantToolError, type ServerRefusal } from './errors.js';
 import { isRecord } from '../../lib/is-record.js';
 import { clip, firstString } from './format.js';
 
 const API_FUNCTIONS = [
   'metrics', 'projects', 'feedbackForms', 'settings', 'scrapers', 'memory', 'agents', 'users', 'integrations', 'feedbackEdit',
-  'radar', 'engagement',
+  'radar', 'engagement', 'manualImport',
 ] as const;
 export type ApiFunction = (typeof API_FUNCTIONS)[number];
 
@@ -52,6 +52,9 @@ const API_FUNCTION_ENV: Record<ApiFunction, string> = {
   // Participant lists (`list_participant_lists`, docs/participants.md): GET only; the
   // list and member writes are client tools the SPA executes after approval.
   engagement: 'ENGAGEMENT_FUNCTION',
+  // Import runs (`list_import_runs`, docs/import-history.md): GET /scrapers/manual/history only, admin-only there;
+  // every import itself is a client tool the SPA executes after approval.
+  manualImport: 'MANUAL_IMPORT_FUNCTION',
 };
 
 const API_LABEL: Record<ApiFunction, string> = {
@@ -67,10 +70,18 @@ const API_LABEL: Record<ApiFunction, string> = {
   feedbackEdit: 'Feedback edit',
   radar: 'Radar',
   engagement: 'Participants',
+  manualImport: 'Imports',
 };
 
 /** A read despite the verb: the project chat context. */
 export const CHAT_CONTEXT_RESOURCE = '/projects/{project_id}/chat-context';
+/** A read despite the verb (8.00.00, Q5): a document's text as a save would store it, its quotations checked
+ *  (lambda/api/projects.py `check_document_text`); it writes nothing. The update_document card shows its answer. */
+export const QUOTE_CHECK_RESOURCE = '/projects/{project_id}/documents/{document_id}/quote-check';
+/** A read despite the verb (REVIEW-3 documents-01): a new custom document's text as its create would store it, its
+ *  quotations checked (lambda/api/projects.py `check_new_document_text`); it writes nothing. The create_document card
+ *  shows its answer. */
+export const NEW_QUOTE_CHECK_RESOURCE = '/projects/{project_id}/documents/quote-check';
 /** A read despite the verb: semantic memory recall (top-K for a query; refreshes `last_used_at` only). */
 export const MEMORY_RETRIEVE_RESOURCE = '/memory/retrieve';
 /** A read despite the verb: dry-run validation of a workflow definition (stores nothing). */
@@ -92,13 +103,23 @@ export const SCRAPER_ANALYZE_RESOURCE = '/scrapers/analyze-url';
 export const LIBRARY_CONTEXT_RESOURCE = '/projects/library/context';
 
 /**
+ * A read despite the verb: the personas' evidence pack for a focus group (lambda/shared/persona_grounding_routes.py),
+ * each persona's cited and fresh reviews as the caller may see them (their category and source access). It writes
+ * nothing.
+ */
+export const EVIDENCE_PACK_RESOURCE = '/projects/{project_id}/personas/evidence-pack';
+
+/**
  * The only non-GET routes this invoker may call, each pinned to the function
  * that owns it — reads that carry a body. Anything else that is not a GET is
  * refused before an invoke.
  */
 const READ_POSTS: ReadonlyMap<string, ApiFunction> = new Map([
   [CHAT_CONTEXT_RESOURCE, 'projects'],
+  [QUOTE_CHECK_RESOURCE, 'projects'],
+  [NEW_QUOTE_CHECK_RESOURCE, 'projects'],
   [LIBRARY_CONTEXT_RESOURCE, 'projects'],
+  [EVIDENCE_PACK_RESOURCE, 'projects'],
   [MEMORY_RETRIEVE_RESOURCE, 'memory'],
   [WORKFLOW_VALIDATE_RESOURCE, 'agents'],
   [SCRAPER_ANALYZE_RESOURCE, 'scrapers'],
@@ -140,9 +161,10 @@ const MAX_ERROR_TEXT = 200;
 
 /**
  * Only these claim keys are forwarded, and only when they are strings. The two
- * `voc:` keys are set only by the plan runtime (a plan acting for its approver);
+ * `voc:` keys here are set only by the plan runtime (a plan acting for its approver);
  * the stream Lambda's own claims never carry them (runtime/event.ts reads the
- * Cognito keys alone). `iss` and `email_verified` are the app-pool authorizer's
+ * Cognito keys alone, plus `voc:workspace`, which is sent as a header, never as a
+ * claim: `buildProxyEvent`). `iss` and `email_verified` are the app-pool authorizer's
  * own claims, which the board routes (`/feature-requests/*`) read.
  */
 const FORWARDED_CLAIM_KEYS = [
@@ -169,6 +191,30 @@ function queryParameters(query: ApiCall['query']): Record<string, string> | null
   return Object.keys(out).length > 0 ? out : null;
 }
 
+/**
+ * The headers of a domain call: JSON, and the caller's workspace as `X-Workspace-Id` when their request named one
+ * (docs/multi-workspace.md "Request flow": the domain Lambda resolves the caller's membership of it, exactly as for
+ * the caller's own request). No Authorization header (the domain function must not see a token) and no
+ * Accept-Encoding (this module decodes plain JSON).
+ */
+function proxyHeaders(claims: CallerClaims): Record<string, string> {
+  const workspace = namedWorkspace(claims);
+  return {
+    'Content-Type': 'application/json',
+    ...(typeof workspace === 'string' ? { 'X-Workspace-Id': workspace } : {}),
+  };
+}
+
+/**
+ * The workspace a call names: the caller's own, for every domain API call (8.00.00: every feature is per workspace,
+ * the automations, plans and runs, the engineering family (`/agents/engineering/*`, the workflow templates and a
+ * workflow's expanded view) and a user's category access included); a run outside any workspace names none and
+ * keeps the deployment's rows.
+ */
+function namedWorkspace(claims: CallerClaims): string | undefined {
+  return claims['voc:workspace'];
+}
+
 /** The synthetic REST proxy event, exported for the shape tests. */
 export function buildProxyEvent(call: ApiCall, claims: CallerClaims): Record<string, unknown> {
   return {
@@ -180,9 +226,7 @@ export function buildProxyEvent(call: ApiCall, claims: CallerClaims): Record<str
       ? { ...call.pathParameters }
       : null,
     body: call.body === undefined ? null : JSON.stringify(call.body),
-    // No Authorization header (the domain function must not see a token) and
-    // no Accept-Encoding (this module decodes plain JSON).
-    headers: { 'Content-Type': 'application/json' },
+    headers: proxyHeaders(claims),
     requestContext: {
       authorizer: { claims: forwardedClaims(claims) },
       stage: 'v1',
@@ -208,8 +252,18 @@ function pathMatchesResource(path: string, resource: string): boolean {
  * routes on `path`, not `resource`, so a read POST must also carry a path that
  * IS that resource — otherwise an allowlisted resource could smuggle a write path.
  */
+/**
+ * The GETs a function is held to, when it is held (others take any GET): the manual import API only for its import
+ * history (`list_import_runs`), never a parse job's raw text and authors (`/scrapers/manual/parse/{job}`).
+ */
+const HISTORY = '/scrapers/manual/history';
+const RUN_ID = /^[\w-]{1,64}$/;
+const GET_PATHS: Partial<Record<ApiFunction, (path: string) => boolean>> = {
+  manualImport: (path) => path === HISTORY || (path.startsWith(`${HISTORY}/`) && RUN_ID.test(path.slice(HISTORY.length + 1))),
+};
+
 function assertAllowed(call: ApiCall): void {
-  if (call.method === 'GET') return;
+  if (call.method === 'GET' && (GET_PATHS[call.fn]?.(call.path) ?? true)) return;
   if (call.method === 'POST' && READ_POSTS.get(call.resource) === call.fn
     && pathMatchesResource(call.path, call.resource)) return;
   throw new AssistantToolError('not_permitted', 'The assistant can only read data; that request is not allowed.');
@@ -230,6 +284,27 @@ function errorText(body: unknown): string | undefined {
   return text === undefined ? undefined : clip(text, MAX_ERROR_TEXT);
 }
 
+/** A refusal's machine-readable code: a snake_case word (lambda/shared/exceptions.py `ApiError.code`). */
+const SERVER_CODE = /^[a-z][a-z0-9_]{0,63}$/;
+/** At most this many automation names are kept from a refusal (each clipped like the error text). */
+const MAX_NAMED_AUTOMATIONS = 10;
+
+/** The automations a refusal names (7.52.00: `used_by.automations[].name` of a `shared_flow` 409), clipped. */
+function namedAutomations(usedBy: unknown): string[] {
+  const automations = isRecord(usedBy) && Array.isArray(usedBy.automations) ? usedBy.automations : [];
+  return automations.flatMap((automation: unknown) => {
+    const name = isRecord(automation) ? firstString(automation.name) : undefined;
+    return name === undefined ? [] : [clip(name, MAX_ERROR_TEXT)];
+  }).slice(0, MAX_NAMED_AUTOMATIONS);
+}
+
+/** What a 4xx body says beyond its words: its `code`, and the automations a `shared_flow` names. */
+function refusalOf(body: unknown): ServerRefusal {
+  if (!isRecord(body)) return {};
+  const code = typeof body.code === 'string' && SERVER_CODE.test(body.code) ? body.code : undefined;
+  return code === undefined ? {} : { serverCode: code, automations: namedAutomations(body.used_by) };
+}
+
 function statusError(fn: ApiFunction, status: number, body: unknown): AssistantToolError {
   const detail = errorText(body);
   const suffix = detail ? `: ${detail}` : '.';
@@ -238,7 +313,7 @@ function statusError(fn: ApiFunction, status: number, body: unknown): AssistantT
   }
   if (status === 404) return new AssistantToolError('not_found', `Not found${suffix}`);
   if (status === 413) return new AssistantToolError('too_large', `Too large${suffix}`);
-  if (status >= 400 && status < 500) return new AssistantToolError('invalid_input', `Invalid request${suffix}`);
+  if (status >= 400 && status < 500) return new AssistantToolError('invalid_input', `Invalid request${suffix}`, refusalOf(body));
   // 5xx text is internal; never relay it.
   return new AssistantToolError('unavailable', `The ${API_LABEL[fn]} service failed (HTTP ${status}). Try again later.`);
 }

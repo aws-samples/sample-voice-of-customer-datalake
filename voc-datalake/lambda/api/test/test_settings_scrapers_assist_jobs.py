@@ -15,6 +15,7 @@ from assist_worker_fixtures import WORKER_FUNCTION, inline_assist_worker, start_
 
 import scrapers_handler
 import settings_handler
+from shared.project_request_scope import DEPLOYMENT
 
 CALLER = 'test-user-id'  # the conftest event's default (admin) caller
 OTHER = {'sub': 'other-sub', 'email': 'other@example.com', 'cognito:groups': 'admins'}
@@ -136,7 +137,7 @@ class TestTheDesignReferenceRefreshRunsOnTheWorker:
         monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'voc-settings-assist')
         monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'voc-settings-api')
         with patch.object(settings_handler, 'invoke_lambda_async') as invoke:
-            settings_handler._start_reference_refresh(MagicMock(), 'ref_0123456789ab')
+            settings_handler._start_reference_refresh(MagicMock(), 'ref_0123456789ab', None, DEPLOYMENT)
         invoke.assert_called_once_with(
             'voc-settings-assist', {'action': 'design_reference_refresh', 'ref_id': 'ref_0123456789ab'})
 
@@ -144,5 +145,5 @@ class TestTheDesignReferenceRefreshRunsOnTheWorker:
         monkeypatch.delenv('ASSIST_WORKER_FUNCTION', raising=False)
         monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'voc-settings-api')
         with patch.object(settings_handler, 'invoke_lambda_async') as invoke:
-            settings_handler._start_reference_refresh(MagicMock(), 'ref_0123456789ab')
+            settings_handler._start_reference_refresh(MagicMock(), 'ref_0123456789ab', None, DEPLOYMENT)
         assert invoke.call_args.args[0] == 'voc-settings-api'

@@ -3,8 +3,8 @@
  * which side is cut (the strip fades it through `data-cut-start` / `data-cut-end`), a scroll button's step, and
  * bringing a tab into view clear of the fade. Its scroll buttons are `StripScrollButton`.
  *
- * Used by the form builder's tabs (pages/FeedbackForms/builder/BuilderTabs, 7.04.00, through IconTabs
- * `scrollLabels`), whose eight tabs do not fit a phone.
+ * Shared by the run workspace's sessions (pages/Agents/RunWorkspace/AgentTabs, 7.54.00) and the form builder's tabs
+ * (pages/FeedbackForms/builder/BuilderTabs, 7.55.01), whose eight tabs do not fit a phone.
  *
  * @module components/TabStrip/tabStrip
  */

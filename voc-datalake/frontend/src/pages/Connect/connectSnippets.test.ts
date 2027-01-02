@@ -1,8 +1,9 @@
 /**
  * What Connect hands to an external assistant, and the skill's lockstep with
  * the server: the skill must document every tool the global MCP server exposes
- * (lambda/shared/mcp_global_tools.py and the tools it includes from
- * lambda/shared/mcp_global_tools_steps.py and mcp_global_tools_work.py), and nothing it does not.
+ * (lambda/shared/mcp_global_tools.py and the tools it includes from lambda/shared/mcp_global_tools_steps.py,
+ * mcp_global_tools_work.py, mcp_global_tools_engineering.py, mcp_global_tools_forms.py and mcp_global_tools_product.py),
+ * and nothing it does not.
  */
 import { describe, it, expect } from 'vitest'
 import * as fs from 'fs'
@@ -15,7 +16,10 @@ import {
 
 const FRONTEND = path.join(__dirname, '../../..')
 const SKILL = fs.readFileSync(path.join(FRONTEND, 'public', 'voc-mcp-skill.md'), 'utf8')
-const TOOLS_SOURCE = ['mcp_global_tools.py', 'mcp_global_tools_steps.py', 'mcp_global_tools_work.py']
+const TOOLS_SOURCE = [
+  'mcp_global_tools.py', 'mcp_global_tools_steps.py', 'mcp_global_tools_work.py', 'mcp_global_tools_engineering.py',
+  'mcp_global_tools_forms.py', 'mcp_global_tools_product.py',
+]
   .map((file) => fs.readFileSync(path.join(FRONTEND, '..', 'lambda', 'shared', file), 'utf8'))
   .join('\n')
 
@@ -100,7 +104,8 @@ describe('the skill stays in step with the server', () => {
     const catalogue = fs.readFileSync(path.join(FRONTEND, '..', 'lambda', 'shared', 'mcp_global_prompts.py'), 'utf8')
     const serverPrompts = captures(catalogue, /Prompt\('([a-z_]+)',/g)
     const section = SKILL.split('## Prompts and resources').at(1)?.split('\n## ').at(0) ?? ''
-    expect(serverPrompts).toHaveLength(3)
+    // (7.66.00: weekly_summary, triage_urgent, prfaq_from_feedback and playbook)
+    expect(serverPrompts).toHaveLength(4)
     expect(captures(section, /^- `([a-z_]+)`/gm)).toStrictEqual(serverPrompts)
     expect(captures(section, /`(voc:\/\/[a-z-]+)`/g)).toStrictEqual(captures(catalogue, /Resource\('(voc:\/\/[a-z-]+)',/g))
   })
@@ -133,10 +138,10 @@ describe('connect schema boundary', () => {
   it('keeps only the four audit facts', () => {
     const detail = TokenDetailResponseSchema.parse({
       token: { token_id: 'tok_1' },
-      events: [{ tool: 'search_feedback', at: 't', outcome: 'ok', arguments: { q: 'secret' } }],
+      events: [{ tool: 'feedback_search', at: 't', outcome: 'ok', arguments: { q: 'secret' } }],
     })
     const event = detail.events.at(0)
-    expect(event).toMatchObject({ tool: 'search_feedback', at: 't', outcome: 'ok' })
+    expect(event).toMatchObject({ tool: 'feedback_search', at: 't', outcome: 'ok' })
     expect(Object.keys(event ?? {}).filter((key) => !['tool', 'at', 'project_id', 'outcome'].includes(key))).toStrictEqual([])
   })
 })

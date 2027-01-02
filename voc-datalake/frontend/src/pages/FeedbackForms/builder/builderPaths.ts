@@ -7,8 +7,8 @@
  *   Save replaces `new` with the form's id;
  * - `/feedback-forms/<id>/<tab>[/…]`: the builder; `/feedback-forms/<id>` alone opens Results for a Live form with
  *   responses, Questions otherwise;
- * - `/feedback-forms/<id>/preview`: sent on to the builder's Questions tab; the preview window
- *   (preview/previewChannel.ts) is the full-size preview.
+ * - `/feedback-forms/<id>/preview`: the old full-screen preview's address (7.55.00), kept as a redirect to the
+ *   builder's Questions tab; the preview window (preview/previewChannel.ts) replaced the page in 7.55.01.
  *
  * Inside a tab: `/questions/<qid>`, `/questions/end/<eid>`, `/questions/welcome`; `/languages/<lng>`;
  * `/results/responses[/<responseId>]`.
@@ -28,7 +28,7 @@ export type FormsPlace =
   | { readonly kind: 'picker'; readonly template: string | null }
   /** `formId` null: the unsaved new form; `tab` null: the form's own default tab (decided once it is read). */
   | { readonly kind: 'builder'; readonly formId: string | null; readonly tab: BuilderTab | null; readonly rest: readonly string[] }
-  /** A full-screen preview's address: the page sends it on to the builder. */
+  /** The retired full-screen preview's address: the page sends it on to the builder. */
   | { readonly kind: 'preview'; readonly formId: string }
 
 /** Where the page is, from the part of the path after `/feedback-forms/` and the query. */
@@ -47,6 +47,16 @@ export function builderPath(formId: string | null, tab: BuilderTab, ...rest: rea
   const ref = formId === null ? NEW_FORM : encodeURIComponent(formId)
   const tail = rest.map((segment) => `/${encodeURIComponent(segment)}`).join('')
   return `/feedback-forms/${ref}/${tab}${tail}`
+}
+
+/**
+ * A review opened from a form's own pages (8.00.00, G215): `/feedback/<id>?form=<form id>`, so its review page reads
+ * an in-app micro-feedback answer too (refused by id anywhere else: lambda/shared/app_feedback_tag.py
+ * `readable_by_id`); without a saved form, the plain `/feedback/<id>`.
+ */
+export function formReviewPath(feedbackId: string, formId: string | null): string {
+  const path = `/feedback/${encodeURIComponent(feedbackId)}`
+  return formId === null ? path : `${path}?${new URLSearchParams({ form: formId }).toString()}`
 }
 
 /** The card a Questions path selects (null: none). */

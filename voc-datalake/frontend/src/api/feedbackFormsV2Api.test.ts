@@ -2,9 +2,9 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { FormsApiError, feedbackFormsV2Api } from './feedbackFormsV2Api'
 import { adaptResults, adaptResponsesPage } from './feedbackFormsResultsAdapter'
 import { parseFormResults, parseResponsesPage } from './feedbackFormsV2Results'
-import type { ResultsFilters } from './feedbackFormsV2Api'
 import { AuthError } from '../lib/errors'
 import { sampleForm } from '../pages/FeedbackForms/test/draftHarness'
+import type { ResultsFilters } from './feedbackFormsV2Api'
 
 vi.mock('./baseUrl', async (importOriginal) => ({ ...await importOriginal<typeof import('./baseUrl')>(), getBaseUrl: () => 'https://api.example.com' }))
 
@@ -47,7 +47,7 @@ describe('the forms builder client (reconciled with part A)', () => {
     vi.useRealTimers()
     expect(error instanceof FormsApiError ? [error.status, error.code, error.errors.map((e) => e.message)] : []).toStrictEqual([422, 'invalid_draft', ['Question 4 has 52 options']])
     expect(fetchMock.mock.calls.map(([url]) => url)).toStrictEqual([
-      'https://api.example.com/feedback-forms/draft', 'https://api.example.com/feedback-forms/draft/job_1', 'https://api.example.com/feedback-forms/draft/job_1',
+      'https://api.example.com/settings/form-drafts', 'https://api.example.com/settings/form-drafts/job_1', 'https://api.example.com/settings/form-drafts/job_1',
     ])
   })
 
@@ -131,6 +131,32 @@ describe('the forms builder client (reconciled with part A)', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toContain('include_test=only')
   })
 
+  it('names what a save removes from an answered form, and sends no `removes` when it names nothing (D9)', async () => {
+    const { sampleForm } = await import('../pages/FeedbackForms/test/draftHarness')
+    fetchMock.mockImplementation(async () => json(200, { success: true, form: await record({ response_count: 0 }) }))
+    await feedbackFormsV2Api.saveForm('f_1', sampleForm(), 8, { questions: ['q_old'], options: { q_reason: ['bugs'] } })
+    await feedbackFormsV2Api.saveForm('f_1', sampleForm(), 4)
+    const bodies = fetchMock.mock.calls.map(([, init]): object => {
+      const parsed: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+      return typeof parsed === 'object' && parsed !== null ? parsed : {}
+    })
+    const field = (body: object, key: string): unknown => Reflect.get(body, key)
+    // (7.58.01: the save count alone is the precondition, no expected_revision)
+    expect(bodies.map((body) => [field(body, 'expected_revision'), field(body, 'removes'), field(body, 'expected_write_count')])).toStrictEqual([
+      [undefined, { questions: ['q_old'], options: { q_reason: ['bugs'] } }, 8], [undefined, undefined, 4],
+    ])
+    expect(Object.keys(bodies[1] ?? {})).not.toContain('removes')
+  })
+
+  it('keeps the lock\'s refusal (409 answers_locked) apart from a stale save by its code', async () => {
+    const { sampleForm } = await import('../pages/FeedbackForms/test/draftHarness')
+    fetchMock.mockResolvedValue(json(409, { success: false, error: 'This form has responses', code: 'answers_locked', questions: ['q_old'], options: {} }))
+    const error = await feedbackFormsV2Api.saveForm('f_1', sampleForm(), 3).catch((e: unknown) => e)
+    expect(error instanceof FormsApiError ? [error.status, error.code, error.message] : []).toStrictEqual([409, 'answers_locked', 'This form has responses'])
+  })
+
+  // (ported from main's 7.04.00 port of this release, where they were written: the refusals, writes, reads, results,
+  // AI drafts and the CSV export, with this branch's draft route)
   describe('a refusal', () => {
     it('keeps a 400\'s field errors, with the question each names, and drops what is not one', async () => {
       fetchMock.mockResolvedValue(json(400, { error: 'Invalid form', errors: [{ message: 'Question 4 has 52 options', question_id: 'q_reason' }, 'Add an ending', 42] }))
@@ -167,36 +193,14 @@ describe('the forms builder client (reconciled with part A)', () => {
       expect([loaded.meta.form_id, loaded.form.name]).toStrictEqual(['f_1', 'Sample form'])
     })
 
-    it('turns a form on or off, over its revision when it has one', async () => {
+    it('turns a form on or off, over its save count when it has one', async () => {
       fetchMock.mockImplementation(async () => json(200, { success: true, form: await record({ response_count: 0 }) }))
-      await feedbackFormsV2Api.setEnabled('f_1', false, 3)
       await feedbackFormsV2Api.setEnabled('f_1', true)
-      await feedbackFormsV2Api.setEnabled('f_1', false, 3, 9)
+      await feedbackFormsV2Api.setEnabled('f_1', false, 9)
       expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toStrictEqual([
-        ['https://api.example.com/feedback-forms/f_1', 'PUT', '{"enabled":false,"expected_revision":3}'],
         ['https://api.example.com/feedback-forms/f_1', 'PUT', '{"enabled":true}'],
-        ['https://api.example.com/feedback-forms/f_1', 'PUT', '{"enabled":false,"expected_revision":3,"expected_write_count":9}'],
+        ['https://api.example.com/feedback-forms/f_1', 'PUT', '{"enabled":false,"expected_write_count":9}'],
       ])
-    })
-
-    it('names what a save removes from an answered form, and sends no `removes` when it names nothing (D9)', async () => {
-      fetchMock.mockImplementation(async () => json(200, { success: true, form: await record({ response_count: 0 }) }))
-      await feedbackFormsV2Api.saveForm('f_1', sampleForm(), 3, { questions: ['q_old'], options: { q_reason: ['bugs'] } }, 8)
-      await feedbackFormsV2Api.saveForm('f_1', sampleForm(), 4)
-      const bodies = fetchMock.mock.calls.map(([, init]): object => {
-        const parsed: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null
-        return typeof parsed === 'object' && parsed !== null ? parsed : {}
-      })
-      const field = (body: object, key: string): unknown => Reflect.get(body, key)
-      expect(bodies.map((body) => [field(body, 'expected_revision'), field(body, 'removes'), field(body, 'expected_write_count')]))
-        .toStrictEqual([[3, { questions: ['q_old'], options: { q_reason: ['bugs'] } }, 8], [4, undefined, undefined]])
-      expect(Object.keys(bodies[1] ?? {})).not.toContain('removes')
-    })
-
-    it('keeps the lock\'s refusal (409 answers_locked) apart from a stale save by its code', async () => {
-      fetchMock.mockResolvedValue(json(409, { success: false, error: 'This form has responses', code: 'answers_locked', questions: ['q_old'], options: {} }))
-      const error = await feedbackFormsV2Api.saveForm('f_1', sampleForm(), 3).catch((e: unknown) => e)
-      expect(error instanceof FormsApiError ? [error.status, error.code, error.message] : []).toStrictEqual([409, 'answers_locked', 'This form has responses'])
     })
 
     it('sets the test link and answers its state, token included', async () => {
@@ -270,6 +274,14 @@ describe('the forms builder client (reconciled with part A)', () => {
         false, [{ message: 'Kept it short.' }, { message: 'Asked for the plan.', target: 'q_feedback' }], [{ message: 'No ending button.' }],
       ])
       expect(sentBody()).toMatchObject({ description: 'A short form', instruction: 'Shorter', base_form: { name: 'Sample form' } })
+      expect(sentBody()).not.toHaveProperty('retired_ids')
+    })
+
+    it("sends the form's retired question ids with an improvement, when it has some (7.58.01)", async () => {
+      fetchMock.mockResolvedValue(json(200, { form: sampleForm(), notes: [], warnings: [] }))
+      await feedbackFormsV2Api.draftForm({ description: 'Ask again', language: 'en', channel: 'link', base_form: sampleForm(), instruction: 'Ask again',
+        retired_ids: ['q_old'] })
+      expect(sentBody()).toMatchObject({ retired_ids: ['q_old'] })
     })
 
     it('rejects a draft that came back without a form', async () => {

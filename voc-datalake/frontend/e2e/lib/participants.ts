@@ -95,10 +95,31 @@ export async function deleteListAs(listId: string): Promise<number> {
  */
 export const E2E_LEGAL_BASIS = 'E2E test data cleanup (automated suite)'
 
-/** Admin cleanup: erases the person when they still exist; returns the GET status after (404 expected). */
+/** How long `erasePersonAs` waits out a running erasure, and how often it asks again. */
+export const ERASURE_BUSY_WAIT_MS = 150_000
+const ERASURE_BUSY_POLL_MS = 3_000
+
+/**
+ * Whether a person's DELETE was refused because an erasure already runs in the scope: 8.00.00 starts a boards erasure
+ * for each person erased by id, under a workspace's one-live-erasure lock, so the next erase within seconds answers 409
+ * "An erasure is already running in this workspace" and changes nothing (docs/participants.md).
+ */
+function erasureRunning(status: number, body: unknown): boolean {
+  if (status !== 409 || !isRecord(body)) return false
+  return /erasure is already running/i.test(String(body['error'] ?? body['message'] ?? ''))
+}
+
+/**
+ * Admin cleanup: erases the person when they still exist, waiting out a running erasure (the documented 409) and
+ * asking again; returns the GET status after (404 expected).
+ */
 export async function erasePersonAs(personId: string): Promise<number> {
-  if (await personStatus(personId) === 200) {
-    await apiCall('admin', 'DELETE', `/participants/people/${encodeURIComponent(personId)}`, { legal_basis: E2E_LEGAL_BASIS })
+  const deadline = Date.now() + ERASURE_BUSY_WAIT_MS
+  while (await personStatus(personId) === 200) {
+    const erased = await apiCall('admin', 'DELETE', `/participants/people/${encodeURIComponent(personId)}`,
+      { legal_basis: E2E_LEGAL_BASIS }, { expect: [409] })
+    if (!erasureRunning(erased.status, erased.body) || Date.now() > deadline) break
+    await new Promise((resolve) => setTimeout(resolve, ERASURE_BUSY_POLL_MS))
   }
   return personStatus(personId, GONE)
 }

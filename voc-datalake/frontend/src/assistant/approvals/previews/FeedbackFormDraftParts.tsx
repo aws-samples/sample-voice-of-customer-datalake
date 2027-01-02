@@ -9,9 +9,11 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Flag, GitBranch, Link2, Sparkles, X } from 'lucide-react'
 import type { FormV2, Question } from '../../../pages/FeedbackForms/model/formsV2'
 import { isChoice } from '../../../pages/FeedbackForms/model/formsV2'
-import { textIn } from '../../../pages/FeedbackForms/model/i18nText'
+import { headlineShown } from '../../../pages/FeedbackForms/model/recall'
 import { splitOtherwise } from '../../../pages/FeedbackForms/model/rules'
 import TypeChip from '../../../pages/FeedbackForms/ui/TypeChip'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
+import { TruncatedText } from '../../../components/Tooltip/TruncatedText'
 import type { DraftNote } from '../../../api/feedbackFormsV2Api'
 import type { SuggestedAddress } from '../formSchemas'
 
@@ -52,12 +54,14 @@ export function QuestionRows({ form, onLeaveOut }: Readonly<{ form: FormV2; onLe
             <li key={question.id} className="flex items-center gap-2 text-[13px]" data-testid={`draft-question-${String(index + 1)}`}>
               <span className="w-4 shrink-0 text-right font-mono text-[12px] text-muted">{index + 1}</span>
               <TypeChip question={question} />
-              <span className="min-w-0 flex-1 truncate text-text" title={textIn(question.headline, form.language)}>{textIn(question.headline, form.language)}</span>
+              <TruncatedText as="span" className="min-w-0 flex-1 truncate text-text" text={headlineShown(question.headline, form.language)} />
               <QuestionMeta question={question} />
-              <button title={label} type="button" className="icon-btn" aria-label={label} aria-disabled={last ? true : undefined}
-                onClick={() => { if (!last) onLeaveOut(index) }}>
-                <X size={14} aria-hidden="true" />
-              </button>
+              <Tooltip kind="label" content={label}>
+                <button type="button" className="icon-btn" aria-label={label} aria-disabled={last ? true : undefined}
+                  onClick={() => { if (!last) onLeaveOut(index) }}>
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </Tooltip>
             </li>
           )
         })}
@@ -75,7 +79,7 @@ export function EndingsAndFields({ form }: Readonly<{ form: FormV2 }>) {
         {form.endings.map((ending) => (
           <li key={ending.id} className="flex items-center gap-1.5 text-text">
             <Flag className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
-            <span className="min-w-0 truncate" title={textIn(ending.title, form.language)}>{textIn(ending.title, form.language)}</span>
+            <TruncatedText as="span" className="min-w-0 truncate" text={headlineShown(ending.title, form.language)} />
           </li>
         ))}
       </ul>

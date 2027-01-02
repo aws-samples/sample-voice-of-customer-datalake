@@ -30,6 +30,7 @@ that quietly measures nothing is worse than one that says it cannot run.
 """
 import importlib.util
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -39,9 +40,24 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
+def repo_script(*parts: str) -> Path:
+    """The standalone script at ``voc-datalake/scripts/<parts>``, to load with ``scoped_script``."""
+    return repo_root().joinpath('scripts', *parts)
+
+
 def cdk_model_allowlist_source() -> str:
     """The CDK model allowlist, the TypeScript side of several Python pins."""
     return (repo_root() / 'lib' / 'utils' / 'model-allowlist.ts').read_text(encoding='utf-8')
+
+
+def doc_paragraph(doc: str, opening: str) -> str:
+    """The one paragraph of the repository's ``docs/<doc>`` that starts with *opening* (its bold lead-in, usually):
+    the operator-facing half of a pin. Fails, naming both, unless exactly one does."""
+    text = (repo_root().parent / 'docs' / doc).read_text(encoding='utf-8')
+    paragraphs = [part for part in text.split('\n\n') if part.startswith(opening)]
+    if len(paragraphs) != 1:
+        raise AssertionError(f'docs/{doc} has {len(paragraphs)} paragraphs opening {opening!r}, not one')
+    return paragraphs[0]
 
 
 def load_module_from_path(module_name: str, path: Path) -> ModuleType:
@@ -65,6 +81,16 @@ def load_module_from_path(module_name: str, path: Path) -> ModuleType:
         sys.modules.pop(module_name, None)
         raise
     return module
+
+
+def scoped_script(module_name: str, path: Path) -> Iterator[ModuleType]:
+    """A script fixture's body (``yield from scoped_script(...)``): the file at *path* loaded as *module_name*
+    (``load_module_from_path``), yielded, and its ``sys.modules`` entry removed once the fixture ends."""
+    module = load_module_from_path(module_name, path)
+    try:
+        yield module
+    finally:
+        sys.modules.pop(module.__name__, None)
 
 
 def fresh_module_copy(module: ModuleType) -> ModuleType:

@@ -13,7 +13,7 @@
  * @module pages/FeedbackDetail
  */
 
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import FeedbackDetailContent from './FeedbackDetailContent'
@@ -45,9 +45,12 @@ function BackControl() {
 
 export default function FeedbackDetail() {
   const { id } = useParams<{ id: string }>()
+  // A form's own pages open the review with `?form=<form id>` (8.00.00, G215: builder/builderPaths.ts formReviewPath).
+  const form = useSearchParams()[0].get('form')
   return (
     <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 flex flex-col">
-      <FeedbackDetailContent key={id} id={id ?? ''} variant="page" back={<BackControl />} />
+      <FeedbackDetailContent key={id} id={id ?? ''} variant="page" back={<BackControl />}
+        form={form === null || form === '' ? undefined : form} />
     </div>
   )
 }

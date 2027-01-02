@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { ConfigurationError } from '../lib/errors.js';
-import { ALL_TIME_DAYS } from '../assistant/contract.js';
+import { ALL_TIME_DAYS, DEFAULT_WINDOW_DAYS } from '../assistant/contract.js';
 import { admitsItem, type CategoryScope } from './category-scope.js';
 import { windowDaysSchema } from '../assistant/tools/server/common.js';
 import { plainReviewText } from './review-text.js';
@@ -139,6 +139,11 @@ interface ContextFilters {
   floor?: FeedbackFloor;
   /** At most this many matching reviews are used (the /chat panel's `limit`); absent = no extra cap. */
   readLimit?: number;
+  /**
+   * A workspace the caller is a verified member of (assistant/tools/read-scope.ts): the scan and the id lookup read
+   * its own partitions (`WS#{ws}#DATE#…`, `WS#{ws}#FEEDBACK#…`); absent, the deployment's, as before.
+   */
+  workspace?: string;
 }
 
 type CategoryLabelFn = (id: string) => string;
@@ -200,11 +205,28 @@ function passesFieldFilters(item: FeedbackItem, filters: SearchFilters): boolean
   return true;
 }
 
-/** channel / tag / dims (docs/dimensions.md); unset filters admit everything. */
+/**
+ * The VoC app's own micro-feedback's tag (7.66.00, lambda/shared/app_feedback_tag.py `APP_FEEDBACK_TAG`): its items
+ * are no customer feedback, so a search leaves them out, whatever it asks (lambda/shared/item_filters.py).
+ */
+const APP_FEEDBACK_TAG = 'voc_app';
+
+/** A tag as the server compares it: surrounding spaces and case ignored (shared/app_feedback_tag.py `has_tag`). */
+const foldedTag = (tag: string): string => tag.trim().toLowerCase();
+
+const hasTag = (item: FeedbackItem, wanted: string): boolean =>
+  (item.tags ?? []).some((candidate) => foldedTag(candidate) === wanted);
+
+/** A feedback form's micro-feedback answer (the forms' source, tagged): `readable_by_id`'s refused items. */
+const isMicroFeedbackAnswer = (item: FeedbackItem): boolean =>
+  item.source_platform === 'feedback_form' && hasTag(item, APP_FEEDBACK_TAG);
+
+/** channel / tag / dims (docs/dimensions.md); never the VoC app's own micro-feedback, whatever they ask. */
 function passesItemFilters(item: FeedbackItem, filters: ItemFilters): boolean {
+  const tag = filters.tag === undefined ? '' : foldedTag(filters.tag);
+  if (hasTag(item, APP_FEEDBACK_TAG)) return false;
   if (filters.channel && item.source_channel !== filters.channel) return false;
-  const tag = filters.tag?.toLowerCase();
-  if (tag && !(item.tags ?? []).some((candidate) => candidate.toLowerCase() === tag)) return false;
+  if (tag && !hasTag(item, tag)) return false;
   return Object.entries(filters.dims ?? {}).every(([key, value]) => item.dimensions?.[key] === value);
 }
 
@@ -251,16 +273,19 @@ async function lookupByFeedbackId(
   docClient: FeedbackQueryClient,
   feedbackTable: string,
   feedbackId: string,
-  scope: CategoryScope,
-  floor: FeedbackFloor,
-  label?: CategoryLabelFn,
+  contextFilters: ContextFilters,
 ): Promise<SearchFeedbackResult | null> {
-  const rows = await queryFeedbackById(docClient, feedbackTable, feedbackId);
+  const { scope, floor = NO_FLOOR, categoryLabel: label } = contextFilters;
+  const rows = await queryFeedbackById(docClient, feedbackTable, feedbackId, contextFilters.workspace);
   if (rows === null || rows.length === 0) return null;
-  const items = rows.flatMap((raw) => {
+  const parsedItems = rows.flatMap((raw) => {
     const parsed = feedbackItemSchema.safeParse(raw);
     return parsed.success ? [parsed.data] : [];
   });
+  // 8.00.00 (G215, lambda/shared/app_feedback_tag.py `readable_by_id`): an in-app micro-feedback answer is read by its
+  // id only from its form's own pages, never here: answered as a missing id (the date scan leaves it out too).
+  const items = parsedItems.filter((item) => !isMicroFeedbackAnswer(item));
+  if (parsedItems.length > 0 && items.length === 0) return null;
   // A restricted caller (category OR source rule) learns nothing about an item
   // outside their scope — not even that it exists (the REST route answers 404 the
   // same way). An unparseable row cannot be shown to be in scope, so it is hidden too.
@@ -338,7 +363,7 @@ function resolveSearchParams(toolInput: unknown, contextFilters: ContextFilters)
 } {
   const parsed = searchInputSchema.safeParse(toolInput);
   const input: SearchInput = parsed.success ? parsed.data : {};
-  const requestedDays = Math.max(input.days ?? contextFilters.days ?? 30, ALL_TIME_DAYS);
+  const requestedDays = Math.max(input.days ?? contextFilters.days ?? DEFAULT_WINDOW_DAYS, ALL_TIME_DAYS);
   return {
     input,
     query: input.query ?? '',
@@ -379,12 +404,12 @@ export async function executeSearchFeedback(
 
   // Check if query is a feedback ID
   if (query && /^[a-f0-9]{32}$/i.test(query.trim())) {
-    const idResult = await lookupByFeedbackId(
-      docClient, feedbackTable, query, contextFilters.scope, contextFilters.floor ?? NO_FLOOR, contextFilters.categoryLabel);
+    const idResult = await lookupByFeedbackId(docClient, feedbackTable, query, contextFilters);
     if (idResult) return idResult;
   }
 
-  const scan = await fetchCandidatesByDate(docClient, feedbackTable, walkDays, candidateCap, maxDatedDays);
+  const scan = await fetchCandidatesByDate(
+    docClient, feedbackTable, walkDays, candidateCap, maxDatedDays, contextFilters.workspace);
   // Not one partition answered, so this window is unknown rather than empty and
   // must not be formatted as a search that found nothing.
   if (scan.unmeasured) {
@@ -528,7 +553,8 @@ function formatSingleItem(item: FeedbackItem, index: number, label?: CategoryLab
   const score = (item.sentiment_score ?? 0).toFixed(2);
   return `### Feedback #${index + 1}
 - Source: ${item.source_platform ?? 'unknown'}
-- Date: ${sourceDate}
+- Review date: ${sourceDate}
+- Imported on: ${item.date?.slice(0, 10) ?? 'N/A'}
 - Sentiment: ${item.sentiment_label ?? 'unknown'} (${score})
 - Category: ${labelled(item.category ?? 'other', label)}
 - Rating: ${item.rating ?? 'N/A'}

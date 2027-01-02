@@ -33,7 +33,9 @@ export default function BoardPage() {
   return (
     <div className="max-w-5xl mx-auto min-w-0 w-full space-y-4 sm:space-y-6">
       <BoardHostContext.Provider value={APP_BOARD_HOST}>
-        <FeatureBoard key={slug} boardRef={slug} header={(board) => <BoardTitle board={board} />}
+        {/* In a workspace the board is the workspace's own (7.455.00), so no deployment-data notice. */}
+        <FeatureBoard key={slug} boardRef={slug}
+          header={(board) => <BoardTitle board={board} />}
           notFound={<BoardNotFound boardsPath={APP_BOARD_HOST.basePath} />} />
       </BoardHostContext.Provider>
     </div>

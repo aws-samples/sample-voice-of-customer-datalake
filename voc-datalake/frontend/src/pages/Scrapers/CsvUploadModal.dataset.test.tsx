@@ -12,27 +12,24 @@ import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { csvUploadMocks } from './scrapers-fixtures'
 import CsvUploadModal from './CsvUploadModal'
 import { parseCsvDatasetPreview } from '../../api/csvDatasetSchema'
+import { pageFileInput, textFile } from '@test/textFiles'
 
 const mockUpload = csvUploadMocks.uploadCsvFeedback
 const mockPreview = csvUploadMocks.previewCsvUpload
 
 vi.mock('../../api/scrapersApi', () => import('./scrapers-fixtures').then((m) => m.csvUploadApiModule()))
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => vi.fn() }))
+const mockRefreshHistory = vi.fn()
+vi.mock('../../api/importHistoryApi', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../api/importHistoryApi')>(),
+  useRefreshImportHistory: () => mockRefreshHistory,
+}))
 
 const CSV = 'id,text\n1,"Great app"\n2,"Login fails"\n'
 const MAPPING = { id: 'id', text: 'text' }
 
-function csvFile(content: string = CSV): File {
-  const file = new File([content], 'feedback.csv', { type: 'text/csv' })
-  Object.defineProperty(file, 'text', { value: () => Promise.resolve(content) })
-  return file
-}
-
-function fileInput(): HTMLInputElement {
-  const input = document.querySelector('input[type="file"]')
-  if (!(input instanceof HTMLInputElement)) throw new Error('file input not found')
-  return input
-}
+const csvFile = (content: string = CSV): File => textFile(content, 'feedback.csv')
+const fileInput = pageFileInput
 
 const PREVIEW = parseCsvDatasetPreview({
   total_rows: 3,
@@ -88,6 +85,17 @@ describe('CsvUploadModal with a dataset name', () => {
     })))
     expect(await screen.findByText(/1 stored row updated\./)).toBeInTheDocument()
     expect(screen.getByText(/1 unchanged row skipped\./)).toBeInTheDocument()
+  })
+
+  it('refreshes the import history after the confirmed upload, never after the preview (7.614.00)', async () => {
+    const user = await openWithDataset()
+    await user.click(screen.getByRole('button', { name: 'Preview changes' }))
+    const confirm = await screen.findByRole('button', { name: 'Import and update' })
+    expect(mockRefreshHistory).not.toHaveBeenCalled()
+
+    await user.click(confirm)
+
+    await waitFor(() => { expect(mockRefreshHistory).toHaveBeenCalledExactlyOnceWith() })
   })
 
   it('goes back to the form from the preview without uploading', async () => {

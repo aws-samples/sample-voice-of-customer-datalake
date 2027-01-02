@@ -120,6 +120,9 @@ describe('a prefixed deployment', () => {
     // `voc` SEGMENT rather than in front of `/aws`, and a secret name whose own
     // base contains a slash (`voc-datalake/api-credentials`).
     expect(nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`)).physicalNames).toStrictEqual([
+      // An AgentCore name takes letters, digits and `_` only (lib/utils/naming.ts agentCoreName), no account or region.
+      'AWS::BedrockAgentCore::BrowserCustom Name = b_voc_web_reviews',
+      'AWS::BedrockAgentCore::BrowserProfile Name = b_voc_web_reviews',
       'AWS::Events::Rule Name = b-voc-ingest-app_reviews_android-schedule-<AWS::AccountId>-<AWS::Region>',
       'AWS::Events::Rule Name = b-voc-ingest-app_reviews_ios-schedule-<AWS::AccountId>-<AWS::Region>',
       'AWS::Events::Rule Name = b-voc-ingest-github_issues-schedule-<AWS::AccountId>-<AWS::Region>',
@@ -253,23 +256,55 @@ describe('a prefixed deployment', () => {
     }
   });
 
-  it('tells each ingestor the schedule rule its circuit breaker must disable', () => {
-    // The breaker disables the plugin's own schedule after repeated failures,
-    // using the name CDK hands it. Under a prefix a name built any other way
-    // would not exist, so a failing plugin would keep hammering the source —
-    // the exact thing the breaker exists to stop. (The unprefixed half, and the
-    // matching DisableRule grant, are pinned in lib/stacks/ingestion-stack.test.ts.)
+  it('names each schedule rule under the prefix and hands no ingestor a rule name to disable', () => {
+    // 8.00.00: the circuit breaker disables no rule (the rule fans the tick out to every workspace), so no ingestor
+    // is told a rule's name; the integrations API's PUT /sources/{source}/disable builds it from
+    // INGEST_SCHEDULE_RULE_NAME_PATTERN (above). (The unprefixed half, with no DisableRule grant on any ingestor
+    // role, is pinned in lib/stacks/ingestion-stack.test.ts.)
     const template = prefixed.template(`${PREFIX}-VocIngestionStack`);
     const ruleNames = nameInventory(template).physicalNames
       .filter((name) => name.startsWith('AWS::Events::Rule Name = '))
       .map((name) => name.slice('AWS::Events::Rule Name = '.length));
     expect(ruleNames.length).toBeGreaterThan(0);
+    for (const ruleName of ruleNames) expect(ruleName).toContain(`${PREFIX}-voc-ingest-`);
 
-    const declared = nameInventory(template).environmentNames
-      .filter((entry) => entry.startsWith('INGEST_SCHEDULE_RULE_NAME = '))
-      .map((entry) => entry.slice('INGEST_SCHEDULE_RULE_NAME = '.length));
-    // One per scheduled plugin, and each one an actual rule in this template.
-    expect(new Set(declared)).toStrictEqual(new Set(ruleNames));
+    expect(nameInventory(template).environmentNames
+      .filter((entry) => entry.startsWith('INGEST_SCHEDULE_RULE_NAME = '))).toStrictEqual([]);
+  });
+
+  it('hands each ingestor this deployment\'s workspace parameters, and names no other copy\'s', () => {
+    // A run in a workspace reads `/<prefix>-voc/ws/{ws}/credentials/{plugin}` (docs/multi-workspace.md, decision 19). Unprefixed, one copy's ingestors would read the other copy's
+    // workspaces' credentials.
+    const inventory = nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`));
+    const declared = inventory.environmentNames.filter((entry) => entry.startsWith('WORKSPACE_PARAMETER_PREFIX = '));
+    expect(new Set(declared)).toStrictEqual(new Set([`WORKSPACE_PARAMETER_PREFIX = /${PREFIX}-voc/ws`]));
+    const parameters = inventory.policyResources.filter((resource) => resource.includes(':parameter/'));
+    expect(parameters.length).toBeGreaterThan(0);
+    const thisCopy = `arn:aws:ssm:${SYNTH_REGION}:${SYNTH_ACCOUNT}:parameter/${PREFIX}-voc/ws/ws_${'?'.repeat(26)}/`;
+    expect(parameters.filter((resource) => !resource.startsWith(thisCopy))).toStrictEqual([]);
+    expect(inventory.policyResources.filter((resource) => resource.includes(':secretsmanager:') && resource.includes('voc/ws')))
+      .toStrictEqual([]);
+  });
+
+  it('lets a scheduled ingestor invoke only functions of this deployment: its own (the tick\'s fan-out), the GitHub Apps\' token function and the workspace delete job', () => {
+    const inventory = nameInventory(prefixed.template(`${PREFIX}-VocIngestionStack`));
+    const functionPrefix = 'AWS::Lambda::Function FunctionName = ';
+    const arnOf = (name: string) => `arn:aws:lambda:${SYNTH_REGION}:${SYNTH_ACCOUNT}:function:${name.slice(functionPrefix.length)}`;
+    const created = inventory.physicalNames.filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-voc-ingestor-`))
+      .map(arnOf);
+    const processing = nameInventory(prefixed.template(`${PREFIX}-VocProcessingStack`)).physicalNames;
+    const processingFunctions = (base: string) =>
+      processing.filter((name) => name.startsWith(`${functionPrefix}${PREFIX}-${base}-`)).map(arnOf);
+    // The github_issues ingestor's token function (the engineering agents, on by default), VocProcessingStack's.
+    const tokens = processingFunctions('voc-engineering-app-tokens');
+    expect(tokens).toHaveLength(1);
+    // (8.00.00, G108) The S3-triggered ingestor's hand-over of a late upload to the workspace's delete job (the hard
+    // delete, on by default), VocProcessingStack's.
+    const deletes = processingFunctions('voc-workspace-delete');
+    expect(deletes).toHaveLength(1);
+    const invoked = inventory.policyResources.filter((resource) => resource.includes(':function:'));
+    expect(invoked.length).toBeGreaterThan(0);
+    expect(invoked.filter((resource) => ![...created, ...tokens, ...deletes].includes(resource))).toStrictEqual([]);
   });
 
   it('synthesizes with zero warnings', () => {
@@ -348,10 +383,15 @@ function isApiScopedName(inventoryEntry: string): boolean {
  * not a copy of the first.
  * A name with no `voc` segment prefixes its last segment, so a path stays a path: unreachable for the
  * names the app generates (every one is `voc`-stemmed); lib/utils/naming.test.ts pins the rule itself.
+ *
+ * An AgentCore browser's or profile's name (`voc_web_reviews`) allows no `-`: it
+ * takes `<PREFIX>_` instead (lib/utils/naming.ts agentCoreName). A gateway's name
+ * does take `-`, so it is prefixed like the rest.
  */
 function insertPrefix(inventoryEntry: string): string {
   const [head, ...rest] = inventoryEntry.split(' = ');
   const name = rest.join(' = ');
+  if (/^[A-Za-z]\w*$/.test(name)) return `${head ?? ''} = ${PREFIX}_${name}`; // an agentCoreName: no `-`, no account or region
   const lastSegment = name.lastIndexOf('/') + 1;
   const prefixed = /(?:^|\/)voc/.test(name)
     ? name.replace(/(^|\/)(?=voc)/, `$1${PREFIX}-`)

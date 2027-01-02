@@ -64,6 +64,10 @@
     "label": "Visualização de dados"
   },
   "title": "Explorador de Dados",
+  "workspaceAdminsOnly": {
+    "title": "Para os administradores deste espaço de trabalho",
+    "body": "Somente os administradores de {{name}} podem usar o Explorador de Dados nele. Peça a um deles que torne você administrador do espaço de trabalho, ou abra o Explorador de Dados fora do espaço de trabalho para ver os dados da implantação."
+  },
   "details": {
     "title": "Título",
     "text": "Avaliação",
@@ -84,7 +88,7 @@
     "loading": "Carregando a qualidade dos dados…",
     "empty": "Nenhum feedback neste período.",
     "unratedShare": "{{share}} do feedback deste período ainda não foi avaliado.",
-    "backfillHint": "O feedback salvo antes de existirem avaliações não tem faixa; um reprocessamento de categorias (Administração → Taxonomia) o avalia.",
+    "backfillHint": "O feedback salvo antes de existirem avaliações não tem faixa; um reprocessamento de categorias (Administração → Taxonomia → Categorias) o avalia.",
     "chartTop_one": "O gráfico mostra a fonte mais ativa; a tabela lista todas as fontes.",
     "chartTop_other": "O gráfico mostra as {{count, number}} fontes mais ativas; a tabela lista todas as fontes.",
     "chartTop_many": "O gráfico mostra as {{count, number}} fontes mais movimentadas; a tabela lista todas as fontes.",
@@ -138,10 +142,39 @@
   },
   "fields": {
     "title": "Campos",
+    "datasets": {
+      "label": "Conjunto de dados",
+      "feedback": "Feedback",
+      "projects": "Projetos",
+      "documents": "Documentos",
+      "personas": "Personas",
+      "aggregates": "Agregados",
+      "settings": "Configurações",
+      "jobs": "Trabalhos",
+      "audit": "Auditoria"
+    },
     "description": "O que significa cada campo guardado de um feedback: o tipo, que etapa o define, se contém dados pessoais, o que uma política de origem de ocultação ou só resumo faz com ele e os valores permitidos. Os significados estão em inglês.",
+    "datasetDescriptions": {
+      "projects": "O que significa cada atributo armazenado de um projeto: seu tipo, qual etapa o define, se contém dados pessoais e seus valores permitidos. Nenhuma política de privacidade de fonte é aplicada a ele. Os significados estão em inglês.",
+      "documents": "O que significa cada atributo armazenado de um documento de projeto: seu tipo, qual etapa o define, se contém dados pessoais e seus valores permitidos. Nenhuma política de privacidade de fonte é aplicada a ele. Os significados estão em inglês.",
+      "personas": "O que significa cada atributo armazenado de uma persona: seu tipo, qual etapa o define, se contém dados pessoais e seus valores permitidos. Nenhuma política de privacidade de fonte se aplica a ele. Os significados estão em inglês.",
+      "aggregates": "O que significa cada atributo dos contadores pré-calculados (as linhas de métricas Gold): seu tipo, qual etapa o define e seus valores permitidos. Os significados estão em inglês.",
+      "settings": "O que significa cada atributo das linhas de configuração: seu tipo, qual etapa o define, se contém dados pessoais e seus valores permitidos. Os significados estão em inglês.",
+      "jobs": "O que significa cada atributo das linhas de trabalhos (exclusões, reprocessamentos, exportações e seus bloqueios): seu tipo, qual etapa o define, se contém dados pessoais e seus valores permitidos. Os significados estão em inglês.",
+      "audit": "O que significa cada atributo das linhas de auditoria (lápides, exclusões, gravações e execuções de retenção): seu tipo, qual etapa o define, se contém dados pessoais e seus valores permitidos. Os significados estão em inglês."
+    },
     "loading": "Carregando os campos…",
     "empty": "A API não devolveu nenhum campo.",
     "caption": "Campos de um feedback ({{table}})",
+    "captions": {
+      "projects": "Campos de um projeto ({{table}})",
+      "documents": "Campos de um documento de projeto ({{table}})",
+      "personas": "Campos de uma persona ({{table}})",
+      "aggregates": "Campos de uma linha de métricas ({{table}})",
+      "settings": "Campos de uma linha de configuração ({{table}})",
+      "jobs": "Campos de uma linha de trabalho ({{table}})",
+      "audit": "Campos de uma linha de auditoria ({{table}})"
+    },
     "keyBadge": "chave",
     "redact": "Ocultar: {{effect}}",
     "summaryOnly": "Só resumo: {{effect}}",

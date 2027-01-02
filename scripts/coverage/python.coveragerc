@@ -6,6 +6,11 @@
 relative_files = True
 # Every worker of pytest-xdist writes its own data file; pytest-cov combines them before reporting.
 data_file = ../.cache/coverage/python.coverage
+# Branch (arc) data too (8.00.00), so the JSON report carries each file's num_branches / covered_branches: the
+# per-file check prints them beside the statement gate and never fails on them (docs/coverage-gate.md → Branch
+# coverage). The statement counts the gate judges (covered_lines / num_statements) do not change. Both shards and
+# the combine read this file, so their data is always of one kind (coverage.py refuses to combine the two kinds).
+branch = True
 omit =
     # Plugin scaffold: not shipped, its tests are excluded (pytest.ini norecursedirs).
     plugins/_template/*

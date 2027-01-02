@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import i18n from 'i18next'
 import { LibraryUploadError } from '../../api/libraryApi'
 import { ApiError } from '../../lib/errors'
-import { failureText, libraryFailure } from './libraryErrors'
+import { libraryFailureText, libraryFailure } from './libraryErrors'
 
 describe('libraryFailure', () => {
   it.each([
@@ -18,6 +18,7 @@ describe('libraryFailure', () => {
     [new ApiError(409, 'gone', 'not_uploaded'), 'notUploaded'],
     [new ApiError(409, 'other', 'upload_mismatch'), 'uploadMismatch'],
     [new ApiError(409, 'ready', 'not_failed'), 'notFailed'],
+    [new ApiError(400, 'not here', 'project_link_unavailable'), 'linkUnavailable'],
     [new ApiError(403, 'no'), 'forbidden'],
     [new ApiError(404, 'gone'), 'notFound'],
     [new ApiError(500), 'other'],
@@ -33,12 +34,14 @@ describe('libraryFailure', () => {
   })
 })
 
-describe('failureText', () => {
+describe('libraryFailureText', () => {
   it('says each failure in the page\'s words', () => {
     const t = i18n.getFixedT('en', 'library')
-    expect([failureText(t, 'slugTaken'), failureText(t, 'deleteForbidden')]).toStrictEqual([
+    expect([libraryFailureText(t, 'slugTaken'), libraryFailureText(t, 'deleteForbidden'),
+      libraryFailureText(t, 'linkUnavailable')]).toStrictEqual([
       'Another library item already has this short name. Choose another.',
       'Only an admin or the person who uploaded it can delete this item.',
+      'This item cannot be linked to a project in this workspace yet. Save it without a project.',
     ])
   })
 })

@@ -17,7 +17,7 @@ from shared.mcp_delegate import DomainCall, DomainResult, build_proxy_event
 from shared.mcp_global_tools import TOOLS_BY_NAME, MinterIdentity
 from shared.participants_settings import SETTINGS_KEY
 
-WRITE = TOOLS_BY_NAME['write_feature_request']
+WRITE = TOOLS_BY_NAME['feature_requests_write']
 ALICE = MinterIdentity(email='alice@acme.example', name='Alice Example')
 TOKEN_A = {'token_id': 'gmt_tokA', 'scope': 'write', 'created_by': 'alice-sub', 'created_by_username': 'alice'}
 TOKEN_B = {**TOKEN_A, 'token_id': 'gmt_tokB'}
@@ -40,8 +40,8 @@ def world():
 
 def _write(ctx: Any, row: dict, arguments: dict, minter: MinterIdentity | None = ALICE) -> tuple[str, str]:
     """The tool's outcome and its answer text (JSON on success, the route's refusal otherwise)."""
-    def call_domain(call: DomainCall, *, claims: dict) -> DomainResult:
-        response = resolver.resolve(build_proxy_event(call, claims), ctx)
+    def call_domain(call: DomainCall, *, claims: dict, workspace: str | None = None) -> DomainResult:
+        response = resolver.resolve(build_proxy_event(call, claims, workspace), ctx)
         return DomainResult(response['statusCode'], json.loads(response['body']))
 
     with pytest.MonkeyPatch.context() as mp:

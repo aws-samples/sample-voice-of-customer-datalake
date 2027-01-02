@@ -1,5 +1,5 @@
-// A v2 form's Results for the dev mock (7.04.00): the filters (from, language, ending, hidden.<id>, include_test),
-// the per-question results, the funnel, the link checks and the detailed CSV, computed from the stored
+// A v2 form's Results for the dev mock (7.55.00): the filters (from, language, ending, hidden.<id>, include_test),
+// the per-question results, the funnel, the link checks (7.61.00) and the detailed CSV, computed from the stored
 // responses in the shapes
 // lambda/shared/forms_v2_results.py `tally_results` and the handler's responses route answer (the app reads them
 // through src/api/feedbackFormsResultsAdapter.ts). Test responses count only with include_test=true (UX §10.5).
@@ -179,6 +179,19 @@ const OWN_RESULTS = {
 
 const ownResult = (question, answered) => OWN_RESULTS[question.type]?.(question, answered) ?? {};
 
+/** An "Ask why" follow-up of each score (forms_v2_results.py `ask_why_pairs`, 7.63.00): an open text right after a
+ * scale question whose rules send a high score (gt/gte) past it. */
+function askWhyPairs(questions) {
+  const pairs = {};
+  questions.forEach((follow, index) => {
+    const score = questions[index - 1];
+    if (score === undefined || !SCALES.includes(score.type) || follow.type !== 'open_text') return;
+    const before = questions.slice(0, index + 1).map((question) => question.id);
+    if ((score.logic ?? []).some((rule) => ['gt', 'gte'].includes(rule.when?.op) && !before.includes(rule.then?.jump_to))) pairs[follow.id] = score.id;
+  });
+  return pairs;
+}
+
 /** shown (its path showed it), answered, skipped, not_shown (the path jumped past it), drop_off_rate, then by type. */
 function questionResult(question, rows, primary) {
   const shownRows = rows.filter((row) => (row.shown ?? []).includes(question.id) || row.answers[question.id] !== undefined);
@@ -198,7 +211,7 @@ function questionResult(question, rows, primary) {
 /**
  * The widget's signals the beacon (D6) would give, for a seed with the mock's `funnel` flag: opens, and where those
  * who left without submitting stopped (half at the first question, half of the rest at the next, and so on). A form
- * without the flag has counted no open, as one answered before 7.04.00 has.
+ * without the flag has counted no open, as one answered before 7.55.00 has.
  */
 function funnelOf(item, rows) {
   if (!item.funnel || rows.length === 0) return { opened: 0, left: {} };
@@ -238,7 +251,7 @@ function fills(ids, rows) {
 }
 
 /**
- * The link checks (lambda/shared/forms_v2_results.py `link_health`): per hidden field how many responses had it, by channel
+ * The link checks (lambda/shared/forms_v2_results.py `link_health`, 7.61.00): per hidden field how many responses had it, by channel
  * too, and a warning for one never filled once 5 came in, or missing from 80 % or more once 10 did. The mock keeps no
  * revision snapshots, so every row is read on the current revision, as the server reads a row whose snapshot it lacks.
  */
@@ -283,13 +296,18 @@ export function formResults(item, allRows, params) {
     for (const id of Object.keys(row.hidden ?? {})) if (id in hidden) hidden[id] += 1;
   }
   const current = new Set((item.questions ?? []).map((question) => question.id));
+  const followUps = askWhyPairs(item.questions ?? []);
   const removed = {};
   for (const row of rows) for (const id of Object.keys(row.answers)) if (!current.has(id)) removed[id] = (removed[id] ?? 0) + 1;
   return {
     responses: rows.length,
     test_responses: tests.length,
     last_response_at: rows[0]?.submitted_at ?? null,
-    questions: (item.questions ?? []).map((question) => questionResult(question, rows, primary)),
+    questions: (item.questions ?? []).map((question) => {
+      const result = questionResult(question, rows, primary);
+      const of = followUps[question.id];
+      return of === undefined ? result : { ...result, follow_up_of: of };
+    }),
     endings,
     hidden,
     removed_questions: Object.entries(removed).sort().map(([id, answered]) => ({ id, answered })),

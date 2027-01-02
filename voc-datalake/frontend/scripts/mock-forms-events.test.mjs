@@ -4,11 +4,11 @@
  * The dev mock's funnel beacons take their own route, as the API does (docs/feedback-forms.md "The funnel"):
  * `POST /feedback-forms/{id}/events` counts an `opened` or a `left` (a form that is on, or a valid test link; a
  * malformed one is 400 `submission_invalid`), and the submit route takes responses only: a body with `event` is a 400
- * `submission_invalid` there. Its saves and Results answer as the handler does: every save counts one
+ * `submission_invalid` there. Its saves and Results answer as the handler does (7.58.00): every save counts one
  * (`write_count`, a stale `expected_write_count` is the 409), a removed question's id is never taken again, an answered
  * question keeps its type, and Results count the test responses either way and have no funnel under a language
  * filter. A rule whose op its question's type does not take is refused in the server's words
- * (schemas/form-logic-ops.json: a consent's `equals`, which the templates once wrote, is a 400 on a real
+ * (schemas/form-logic-ops.json: a consent's `equals`, which the templates wrote until 7.58.02, is a 400 on a real
  * deployment). Boots mock-server.js on a free port.
  *
  * Run: node --test scripts/mock-forms-events.test.mjs

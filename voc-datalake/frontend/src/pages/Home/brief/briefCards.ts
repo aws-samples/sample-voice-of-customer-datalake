@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { parsedList } from '../../../api/schemaList'
 import type { BriefCard, CardState } from '../../../api/briefingApi'
 import type { MetricsSummary } from '../../../api/types'
+import { utcToday } from '../../../utils/dateUtils'
+import { categoriesRangeHref, readUrlDateRange } from '../../Categories/urlDateRange'
 
 export type GreetingKey = 'greeting.morning' | 'greeting.afternoon' | 'greeting.evening'
 
@@ -121,6 +123,17 @@ const BRAND_KEY = /^[\p{L}\p{N}_][\p{L}\p{N}_-]{0,63}$/u
 export function radarBrandKey(card: BriefCard): string | undefined {
   const key = card.facts.brand_key
   return card.kind.startsWith(RADAR_KIND_PREFIX) && typeof key === 'string' && BRAND_KEY.test(key) ? key : undefined
+}
+
+const RELEASE_WATCH_KIND = 'release_watch'
+
+/** Categories over a release watch card's window (its `window_from` / `window_to` facts, 8.00.00), or undefined for
+ *  any other card, and for one whose window is not a range Categories takes. */
+export function releaseWindowPath(card: BriefCard, today: string = utcToday()): string | undefined {
+  const { window_from: from, window_to: to } = card.facts
+  if (card.kind !== RELEASE_WATCH_KIND || typeof from !== 'string' || typeof to !== 'string') return undefined
+  const range = readUrlDateRange(new URLSearchParams({ from, to }), today)
+  return range === null ? undefined : categoriesRangeHref(range)
 }
 
 /** The Radar page with the brand preselected. */

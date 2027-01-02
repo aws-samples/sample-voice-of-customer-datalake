@@ -19,6 +19,12 @@
  * Reads coverage.py JSON (`--format py`: `files[path].summary`, statements) or vitest's v8 `json-summary`
  * (`--format vitest`: `coverage-summary.json`, lines). A file with nothing to measure (0 statements) is skipped.
  *
+ * Branches are REPORTED, never judged (8.00.00, docs/coverage-gate.md → Branch coverage): from the same report
+ * (coverage.py's `num_branches` / `covered_branches`, with `branch = True` in scripts/coverage/python.coveragerc;
+ * vitest's `branches`) it prints each measured file's branch rate and the files under the suite's floor, worst
+ * first. That output never changes the exit code, and nothing writes a branch baseline: a branch floor is for the
+ * owner to set once the numbers are known.
+ *
  *   node scripts/coverage/check-per-file-coverage.mjs --suite <python|frontend|stream> [--update-baseline | --prune-graduated | --init]
  *   node scripts/coverage/check-per-file-coverage.mjs --format py|vitest --report <f> --baseline <f> --floor <n>
  *        [--base <dir>] [--update-baseline | --prune-graduated | --init]
@@ -30,8 +36,8 @@
  *   CI, so a graduation is fixed (and committed) before the push instead of failing the CI run. --init writes a new baseline (every file now under the floor) and refuses when
  *   the file exists: it is for the gate's first run, not for accepting new uncovered files.
  *
- * Limits: it judges line/statement rates only (not branches), and only the files the report lists, so what is
- * measured is decided by each tool's include/exclude configuration (scripts/coverage/python.coveragerc, the
+ * Limits: it judges line/statement rates only (branch rates are printed, not judged), and only the files the
+ * report lists, so what is measured is decided by each tool's include/exclude configuration (scripts/coverage/python.coveragerc, the
  * `coverage` blocks of the vitest configs). A report is trusted to come from the run just made: the gate step
  * deletes the old one before the suite runs. A renamed file is a new path to it, so a rename keeps the file at
  * the floor or the owner decides.
@@ -96,7 +102,19 @@ function reportEntries(format, data) {
   throw new InputError(`unknown --format ${JSON.stringify(format)} (py or vitest)`)
 }
 
-/** Map of repo-relative path -> {covered, total} for every file the report lists. */
+/**
+ * A report entry's branch counts {covered, total}, or null when it has none to read: coverage.py ran without
+ * `branch = True`, the vitest entry has no `branches`, or the counts are not valid. Never throws: branches are
+ * reported only, so a missing or odd branch figure is named in the report and fails nothing.
+ */
+export function branchCountsOf(format, entry) {
+  const counts = format === 'py'
+    ? { covered: entry?.summary?.covered_branches, total: entry?.summary?.num_branches }
+    : { covered: entry?.branches?.covered, total: entry?.branches?.total }
+  return isCount(counts.covered) && isCount(counts.total) && counts.covered <= counts.total ? counts : null
+}
+
+/** Map of repo-relative path -> {covered, total, branches} for every file the report lists (branches: branchCountsOf). */
 export function parseReport(format, text, paths) {
   let data
   try {
@@ -108,7 +126,7 @@ export function parseReport(format, text, paths) {
   for (const [key, entry] of reportEntries(format, data)) {
     const path = normalisePath(key, paths)
     if (files.has(path)) throw new InputError(`report lists ${path} twice`)
-    files.set(path, countsOf(format, key, entry))
+    files.set(path, { ...countsOf(format, key, entry), branches: branchCountsOf(format, entry) })
   }
   if (files.size === 0) throw new InputError('report lists no files (did the suite run with coverage on?)')
   return files
@@ -133,6 +151,43 @@ export function parseBaseline(text) {
     rows.push({ path: match[1], rate, line })
   })
   return rows
+}
+
+/**
+ * The branch report of one run: a row per measured file (the files the line gate measures, by path), each with its
+ * branch rate (null when it has no branches or no branch data), the files with branches under `mark`, worst first
+ * (ties by path), and the files without branch data.
+ */
+export function branchReport(files, mark) {
+  const byPath = (a, b) => (a.path < b.path ? -1 : 1)
+  const rows = [...files]
+    .filter(([, { total }]) => total > 0)
+    .map(([path, { branches }]) => ({
+      path, branches, rate: branches === null || branches.total === 0 ? null : rateOf(branches.covered, branches.total),
+    }))
+    .sort(byPath)
+  const under = rows.filter(({ rate }) => rate !== null && rate < mark).sort((a, b) => a.rate - b.rate || byPath(a, b))
+  const missing = rows.filter(({ branches }) => branches === null).map(({ path }) => path)
+  return { rows, under, missing, withBranches: rows.filter(({ rate }) => rate !== null).length }
+}
+
+function describeBranches({ branches, rate }) {
+  if (branches === null) return 'no branch data'
+  if (rate === null) return 'no branches'
+  return `${rate.toFixed(2)}% (${branches.covered}/${branches.total})`
+}
+
+/** Prints the branch report: the per-file table, then the files under `mark` worst first. Report only: no verdict. */
+export function printBranchReport({ rows, under, missing, withBranches }, { label, mark, log }) {
+  const note = 'report only, never fails; docs/coverage-gate.md → Branch coverage'
+  if (rows.length > 0 && missing.length === rows.length) {
+    log(`branch coverage ${label}: the report holds no branch data (${note})`)
+    return
+  }
+  log(`branch coverage ${label}, per file (${note}):`)
+  for (const row of rows) log(`  ${row.path} ${describeBranches(row)}`)
+  log(`branch coverage ${label}: ${under.length} of ${withBranches} file(s) with branches under ${mark}%, worst first; ${missing.length} without branch data (${note}):`)
+  for (const row of under) log(`  ${row.path} ${describeBranches(row)}`)
 }
 
 /** Findings of one check: {belowFloor, regressed, stale} (each a list of messages), plus the stale and graduated paths. */
@@ -276,6 +331,8 @@ export function main(argv, { repoRoot = ROOT, log = console.log, error = console
       rows = rows.filter((row) => !result.graduatedPaths.has(row.path))
       result = evaluate(files, rows, options.floor)
     }
+    // Before the gate's findings, so a failing step's log tail still ends with them.
+    printBranchReport(branchReport(files, options.floor), { label, mark: options.floor, log })
     printFindings(`files below the ${options.floor}% floor and not in ${options.baseline} (add tests)`, result.belowFloor, log)
     printFindings(`baselined files below their recorded rate (restore their tests)`, result.regressed, log)
     printFindings(`stale rows in ${options.baseline} (run: ${refresh})`, result.stale, log)

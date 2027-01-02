@@ -43,6 +43,9 @@ import pytest
 from agents.graph import Node
 from agents.nodes import aggregate_reviews
 from agents.nodes.base import NodeContext, NodeFailure
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 CLAIMS = {'sub': 'agent:ag_1', 'cognito:groups': '', 'email': 'agent:ag_1'}
 AGENT = {'agent_id': 'ag_1', 'scope': {'all': False, 'categories': ['checkout']}}

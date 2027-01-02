@@ -76,6 +76,42 @@ describe('normalizeFeedbackItem', () => {
   })
 })
 
+/** The optional text attributes (not `always` in shared/feedback_catalogue_fields.py) the item type carries. */
+const OPTIONAL_TEXT_FIELDS = [
+  'ingestion_method', 'source_url', 'normalized_text', 'subcategory', 'problem_summary',
+  'problem_root_cause_hypothesis', 'direct_customer_quote', 'persona_name', 'persona_type',
+  'category_source', 'author', 'title', 'updated_at',
+] as const
+
+describe('optional text attributes stored as NULL', () => {
+  it.each(OPTIONAL_TEXT_FIELDS)('reads a null %s as absent, as a missing one, instead of failing the item', (field) => {
+    const item = normalizeFeedbackItem(rawItem({ [field]: null }))
+    expect(item[field]).toBeUndefined()
+    expect(item.feedback_id).toBe('f1')
+    // The same item as one without the attribute: the field reads undefined (as a caught field does), so the JSON the
+    // app sends on (the Data Explorer editor) is the same too.
+    expect(item).toStrictEqual({ ...normalizeFeedbackItem(rawItem()), [field]: undefined })
+    expect(JSON.stringify(item)).toBe(JSON.stringify(normalizeFeedbackItem(rawItem())))
+  })
+
+  it.each(OPTIONAL_TEXT_FIELDS)('keeps a stored %s', (field) => {
+    expect(normalizeFeedbackItem(rawItem({ [field]: 'stored text' }))[field]).toBe('stored text')
+  })
+
+  it('reads an item with every optional attribute null (an older item) whole, its required fields kept', () => {
+    const nulls = Object.fromEntries(OPTIONAL_TEXT_FIELDS.map((field) => [field, null]))
+    const item = normalizeFeedbackItem(rawItem({ ...nulls, rating: null }))
+    const absent = Object.fromEntries(OPTIONAL_TEXT_FIELDS.map((field) => [field, undefined]))
+    expect(item).toStrictEqual({ ...normalizeFeedbackItem(rawItem()), ...absent, rating: undefined })
+    expect(item.original_text).toBe('Manual import review')
+  })
+
+  it('reads a list in which one item carries a null normalized_text, without failing the others', () => {
+    const items = normalizeFeedbackItems([rawItem({ feedback_id: 'a', normalized_text: null }), rawItem({ feedback_id: 'b', normalized_text: 'Translated' })])
+    expect(items.map((item) => [item.feedback_id, item.normalized_text])).toStrictEqual([['a', undefined], ['b', 'Translated']])
+  })
+})
+
 describe('normalizeFeedbackItems', () => {
   it('normalizes every item in a list, coercing mixed string/number scores', () => {
     const items = normalizeFeedbackItems([

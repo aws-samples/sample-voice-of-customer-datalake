@@ -80,10 +80,18 @@ describe('brief cards', () => {
     expect(links[0]?.getAttribute('href')).toMatch(/[?&]review=f1(&|$)/)
   })
 
-  it('offers only the actions that fit the card', () => {
+  it('offers a trending card its actions: the first a button, the rest in a More menu', async () => {
     renderBrief(result())
-    expect(within(cardItem(TRENDING.title)).getByRole('button', { name: 'Draft a PR/FAQ' })).toBeInTheDocument()
-    expect(within(cardItem(NOTE.title)).queryByRole('button', { name: 'Draft a PR/FAQ' })).not.toBeInTheDocument()
+    // Past two, the first stays a button and the rest share a More menu (two buttons a row, design system rule 10).
+    expect(within(cardItem(TRENDING.title)).getByRole('button', { name: 'Investigate' })).toBeInTheDocument()
+    expect(within(cardItem(TRENDING.title)).queryByRole('button', { name: 'Draft a PR/FAQ' })).not.toBeInTheDocument()
+    await userEvent.click(within(cardItem(TRENDING.title)).getByRole('button', { name: `More ways to ask about ${TRENDING.title}` }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual(['Draft a PR/FAQ', 'Compare with last month'])
+  })
+
+  it('offers a note card none of the actions that do not fit it', () => {
+    renderBrief(result())
+    expect(within(cardItem(NOTE.title)).queryByRole('button', { name: /^More ways to ask/ })).not.toBeInTheDocument()
     expect(within(cardItem(NOTE.title)).queryByRole('button', { name: 'Compare with last month' })).not.toBeInTheDocument()
   })
 

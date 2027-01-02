@@ -9,21 +9,17 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { resetFetchApi, routeFetchApi as route, stubResizeObserverForSuite } from '@test/fetchApiRoutes'
-import { fileInput, jsonFile, wfEdge, withPrdStep, workflowView } from '@test/workflowFixtures'
+import { fileInput, jsonFile, wfEdge, workflowView } from '@test/workflowFixtures'
+import { chooseEditorAction, editorActionNames, findEditorMore } from '@test/workflowEditorMenu'
 import { WORKFLOW_SCHEMA_VERSION } from '@stream/assistant/tools/agent-limits'
 import { workflowDefinitionSchema } from '../../api/workflowsApi'
-import { END_NODE, START_NODE, emptyDefinition } from './model-fixtures'
+import { EDITED_FLOW as EDITED, END_NODE, START_NODE, STORED_FLOW as STORED, emptyDefinition } from './model-fixtures'
 import type { WorkflowDefinition } from '../../api/workflowsApi'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 const { WorkflowEditor } = await import('./WorkflowEditor')
-
-const STORED: WorkflowDefinition = emptyDefinition('Research flow')
-
-/** A valid definition that differs from {@link STORED} (one step in between). */
-const EDITED: WorkflowDefinition = withPrdStep(emptyDefinition('Research flow'))
 
 const view = (revision: number, definition: WorkflowDefinition, extra: Record<string, unknown> = {}) =>
   workflowView(revision, definition, { slug: 'research-flow', ...extra })
@@ -36,7 +32,7 @@ const baseRoutes = (extra: Record<string, Handler> = {}): Record<string, Handler
 
 async function renderEditor(canEdit = true) {
   const utils = renderWithQueryClient(<WorkflowEditor workflowId="wf_1" canEdit={canEdit} />)
-  await screen.findByRole('button', { name: 'Export' })
+  await findEditorMore()
   return utils
 }
 
@@ -66,6 +62,14 @@ beforeEach(() => {
 })
 
 describe('WorkflowEditor — Save', () => {
+  it('holds Save and one More menu with Save as, Import, Reset, Clear, Export and History (two buttons, rule 10)', async () => {
+    route(baseRoutes())
+    await renderEditor()
+    expect((await findEditorMore()).parentElement?.querySelectorAll(':scope > button')).toHaveLength(2)
+    expect(await editorActionNames())
+      .toStrictEqual(['Save as…', 'Import', 'Reset to template', 'Clear canvas', 'Export', 'History'])
+  })
+
   it('starts clean with Save disabled', async () => {
     route(baseRoutes())
     await renderEditor()
@@ -125,9 +129,9 @@ describe('WorkflowEditor — Save as, import, validation', () => {
     route(baseRoutes({ 'POST /workflows': create }))
     const onSavedAs = vi.fn()
     const { container } = renderWithQueryClient(<WorkflowEditor workflowId="wf_1" canEdit onSavedAs={onSavedAs} />)
-    await screen.findByRole('button', { name: 'Export' })
+    await findEditorMore()
     await importDraft(container, EDITED)
-    await userEvent.click(screen.getByRole('button', { name: 'Save as…' }))
+    await chooseEditorAction('Save as…')
     const dialog = await screen.findByRole('dialog')
     const name = within(dialog).getByLabelText('Workflow name')
     expect(name).toHaveValue('Research flow (copy)')
@@ -188,12 +192,12 @@ describe('WorkflowEditor — Save as, import, validation', () => {
 })
 
 describe('WorkflowEditor — read-only', () => {
-  it('offers no editing buttons without edit rights', async () => {
+  it('offers no editing actions without edit rights: no Save, and a More menu with Export and History only', async () => {
     route(baseRoutes())
     await renderEditor(false)
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Steps' })).getByRole('button', { name: 'Write PRD' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled()
+    expect(await editorActionNames()).toStrictEqual(['Export', 'History'])
   })
 
   it('keeps the built-in template copy-only', async () => {
@@ -202,7 +206,7 @@ describe('WorkflowEditor — read-only', () => {
     expect(screen.getByText('Built-in template — save a copy to change it.')).toBeInTheDocument()
     await importDraft(container, EDITED)
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Save as…' })).toBeEnabled()
+    expect(await editorActionNames()).toContain('Save as…')
   })
 
   it('shows a load failure', async () => {
@@ -265,7 +269,7 @@ describe('WorkflowEditor — building by hand', () => {
     const create = vi.fn((body: unknown) => view(1, emptyDefinition('Hand-built'), { workflow_id: 'wf_2', echoed: body }))
     route(baseRoutes({ 'POST /workflows': create }))
     await renderEditor()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear canvas' }))
+    await chooseEditorAction('Clear canvas')
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Clear canvas' }))
     expect(await within(panelOf()).findByText('The canvas is empty: add steps from the palette.')).toBeInTheDocument()
 
@@ -287,7 +291,7 @@ describe('WorkflowEditor — building by hand', () => {
     await addArrow('Final review', 'Needs a human', 'Fail')
     expect(await screen.findByText('Valid — not saved yet.')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save as…' }))
+    await chooseEditorAction('Save as…')
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save as…' }))
     await waitFor(() => expect(create).toHaveBeenCalledWith(expect.anything()))
     const body: unknown = create.mock.calls[0]?.[0]

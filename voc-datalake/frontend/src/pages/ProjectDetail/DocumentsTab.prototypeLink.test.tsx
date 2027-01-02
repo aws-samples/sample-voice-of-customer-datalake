@@ -25,10 +25,12 @@ import { MemoryRouter } from 'react-router-dom'
 import {
   HOUR_MS, signedPrototypeUrl, urlPrototypeDoc as prototypeDoc,
 } from './prototype-fixtures'
-import { documentsTabStubs, makeProject } from './project-detail-fixtures'
+import { documentsTabStubs, makeProject, preloadDocumentPage } from './project-detail-fixtures'
 import DocumentsTab from './DocumentsTab'
 import { formatExpiry } from '../../components/prototypeLinkLifetime'
 import type { ProjectDocument } from '../../api/types'
+
+await preloadDocumentPage()
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -66,6 +68,8 @@ const renderTab = (selectedDoc: ProjectDocument) => render(tabFor(selectedDoc))
 
 const frameSrc = () => screen.getByTitle('My Prototype').getAttribute('src')
 const linkHref = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href')
+/** The ids an element is described by, in order. */
+const describedBy = (element: HTMLElement): string[] => (element.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
 
 describe('prototype link lifetime', () => {
   it('states when the current link stops working', () => {
@@ -91,15 +95,19 @@ describe('prototype link lifetime', () => {
     renderTab(prototypeDoc(signedUrl(Date.now() + HOUR_MS, 'sig-1')))
     const noteId = screen.getByText(/tied to your session/i).closest('span[id]')?.getAttribute('id')
     expect(noteId).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Open in new tab/i })).toHaveAttribute('aria-describedby', noteId)
-    expect(screen.getByRole('link', { name: /Download \.html/i })).toHaveAttribute('aria-describedby', noteId)
+    // (7.627.00: the toolbar's anchors, each described by its tooltip, then the warning)
+    for (const name of [/Open in new tab/i, /Download \.html/i]) {
+      expect(describedBy(screen.getByRole('link', { name }))).toContain(noteId)
+    }
   })
 
   it('does not dangle aria-describedby when there is no readable deadline', () => {
-    // An unsigned URL renders no note, so the anchors must not reference a missing id.
+    // An unsigned URL renders no note, so the anchors must not reference a missing id (their tooltip's is there).
     const doc = prototypeDoc('https://d111.cloudfront.net/prototypes/proj-1/doc-1.html')
     renderTab(doc)
-    expect(screen.getByRole('link', { name: /Open in new tab/i })).not.toHaveAttribute('aria-describedby')
+    const ids = describedBy(screen.getByRole('link', { name: /Open in new tab/i }))
+    expect(ids.filter((id) => document.getElementById(id) === null)).toStrictEqual([])
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).not.toContainEqual(expect.stringMatching(/tied to your session/i))
   })
 
   it('reports a lapsed link instead of promising a window it cannot honour', () => {
@@ -216,15 +224,24 @@ describe('document pane height', () => {
    * whole generated application previewed in ~430px whether the monitor was 900px or
    * 1440px tall.
    */
-  it('gives a prototype the viewport rather than a fixed 500px', () => {
+  // 7.617.00 (the owner's priority-0 bug): a 70vh pane left the frame what its title, notices and actions did not take
+  // (a 938×214 strip on a 772 px tall window). The pane now grows with its content, at least 70vh, and from lg the
+  // frame's row holds a height of its own, so the xl grid stretching the pane to a long documents list never stretches
+  // the frame (its own viewport stays in view once the page is scrolled to it).
+  it('gives a prototype at least 70% of the viewport and its frame\'s row a height of its own from lg', () => {
     renderTab(prototypeDoc(signedUrl(Date.now() + HOUR_MS, 'sig-1')))
-    expect(screen.getByTestId('document-detail-pane')).toHaveClass('lg:min-h-[70vh]')
+    const pane = screen.getByTestId('document-detail-pane')
+    expect(pane).toHaveClass('min-h-[70vh]')
+    expect(pane).not.toHaveClass('lg:h-[70vh]')
+    expect(pane.querySelector('iframe')?.parentElement?.parentElement).toHaveClass('lg:flex-none',
+      'lg:h-[min(calc(100vh-10rem),900px)]')
   })
 
-  it('leaves prose documents on the shorter pane, where extra height is only whitespace', () => {
+  it('leaves prose documents on the shorter pane, where extra height is only whitespace', async () => {
     renderTab(proseDoc)
-    const pane = screen.getByTestId('document-detail-pane')
+    // The prose page is lazy-loaded.
+    const pane = await screen.findByTestId('document-detail-pane')
     expect(pane).toHaveClass('lg:min-h-[500px]')
-    expect(pane).not.toHaveClass('lg:min-h-[70vh]')
+    expect(pane).not.toHaveClass('lg:h-[70vh]')
   })
 })

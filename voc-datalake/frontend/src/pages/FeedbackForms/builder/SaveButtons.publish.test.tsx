@@ -12,7 +12,7 @@ import type { FormV2, LoadedForm } from '../model/formsV2'
 import { DEFAULT_THEME } from '../model/formsV2'
 
 const api = vi.hoisted(() => ({
-  saveForm: vi.fn<(formId: string, form: FormV2, revision: number) => Promise<LoadedForm>>(),
+  saveForm: vi.fn<(formId: string, form: FormV2, writeCount: number) => Promise<LoadedForm>>(),
 }))
 
 vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
@@ -21,7 +21,8 @@ vi.mock('../../../api/feedbackFormsV2Api', async (importOriginal) => {
 })
 
 import { FormsApiError } from '../../../api/feedbackFormsV2Api'
-import { STORED_META, expectRenamedSaved, renameDraft, renderWithDraft, sampleForm } from '../test/draftHarness'
+import { STORED_META, renameDraft, renderWithDraft, sampleForm } from '../test/draftHarness'
+import { setCurrentTrial } from '../../../workspace/currentTrial'
 import SaveButtons from './SaveButtons'
 import { THEME_UNREADABLE } from './useFormDraft'
 
@@ -39,16 +40,20 @@ beforeEach(() => {
   api.saveForm.mockImplementation((_id, form) => Promise.resolve(stored(form)))
 })
 
+/** Publish is held back (a click saves nothing) while Save still saves the draft Off. */
+async function expectPublishHeldBackAndSaveSaves(harness: ReturnType<typeof renderButtons>): Promise<void> {
+  await renameDraft(harness)
+  const publish = await screen.findByRole('button', { name: 'Publish' })
+  expect(publish).toHaveAttribute('aria-disabled', 'true')
+  await harness.user.click(publish)
+  expect(api.saveForm).not.toHaveBeenCalled()
+  await harness.user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ enabled: false }), 5, null) })
+}
+
 describe('an unreadable theme', () => {
   it('blocks Publish with the reason, and never Save', async () => {
-    const harness = renderButtons(GREY)
-    await renameDraft(harness)
-    const publish = await screen.findByRole('button', { name: 'Publish' })
-    expect(publish).toHaveAttribute('aria-disabled', 'true')
-    await harness.user.click(publish)
-    expect(api.saveForm).not.toHaveBeenCalled()
-    await harness.user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ enabled: false }), 3, null, 5) })
+    await expectPublishHeldBackAndSaveSaves(renderButtons(GREY))
   })
 
   it('only warns on a live form kept on its own unreadable theme: Update live form goes through', async () => {
@@ -60,7 +65,7 @@ describe('an unreadable theme', () => {
     expect(harness.probe.current?.problems.map((problem) => [problem.severity, problem.code]))
       .toContainEqual(['warning', 'themeUnreadableLive'])
     await harness.user.click(update)
-    await expectRenamedSaved(api.saveForm)
+    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed' }), 5, null) })
   })
 
   it.each([
@@ -95,7 +100,7 @@ describe('an incomplete language (F17)', () => {
     expect(dialog).toHaveTextContent('Polski respondents will see 2 texts in English.')
     expect(api.saveForm).not.toHaveBeenCalled()
     await harness.user.click(within(dialog).getByRole('button', { name: 'Publish anyway' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ enabled: true }), 3, null, 5) })
+    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ enabled: true }), 5, null) })
   })
 
   it('goes to the language to translate it instead', async () => {
@@ -113,6 +118,18 @@ describe('an incomplete language (F17)', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('Update the live form with missing translations?')
     await harness.user.click(within(dialog).getByRole('button', { name: 'Update anyway' }))
-    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed', enabled: true }), 3, null, 5) })
+    await waitFor(() => { expect(api.saveForm).toHaveBeenCalledWith('f_test', expect.objectContaining({ name: 'Renamed', enabled: true }), 5, null) })
+  })
+})
+
+// 7.71.00: a paused trial puts no form live until a platform admin extends or converts it; Save still works.
+describe('a paused trial', () => {
+  const PAUSED = { days: 30, expires_at: '2026-12-21T09:00:00+00:00', paused_at: '2026-12-21T09:00:05+00:00',
+    converted_at: null, paused: { plugins: 0, forms: 1 } }
+
+  it('holds Publish back with the reason, and still saves', async () => {
+    setCurrentTrial({ trial: PAUSED, playbook: null })
+    await expectPublishHeldBackAndSaveSaves(renderButtons(sampleForm()))
+    setCurrentTrial({ trial: null, playbook: null })
   })
 })

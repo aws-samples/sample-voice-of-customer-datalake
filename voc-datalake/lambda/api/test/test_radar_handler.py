@@ -56,7 +56,7 @@ def tables():
             ('positive', 'delivery', 'Arrived early'),
             ('negative', 'billing', 'Charged twice'),
         ]):
-            store_item(radar, 'acme', radar_item(_review(n, label, category, quote), 'acme', 'Acme'))
+            store_item(radar, 'acme', radar_item(_review(n, label, category, quote), 'acme', workspace=None), workspace=None)
         for label, count in (('positive', 1), ('negative', 3)):
             aggregates.put_item(Item={'pk': f'METRIC#category_sentiment#delivery#{label}', 'sk': _today(), 'count': count})
         yield radar, aggregates
@@ -103,7 +103,7 @@ def test_brand_detail_has_trend_and_redacted_love_and_hate(tables, lambda_contex
 def test_the_same_quote_appears_once_per_theme(tables, lambda_context):
     # Regression: a repost / second import of the same text listed the quote twice under one theme.
     radar, _ = tables
-    store_item(radar, 'acme', radar_item(_review(9, 'positive', 'delivery', 'Arrived early'), 'acme', 'Acme'))
+    store_item(radar, 'acme', radar_item(_review(9, 'positive', 'delivery', 'Arrived early'), 'acme', workspace=None), workspace=None)
     _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme', query={'days': '30'})
     [delivery] = [t for t in body['love'] if t['category'] == 'delivery']
     assert delivery['count'] == 3
@@ -119,7 +119,7 @@ def test_compare_puts_us_against_them_per_category(tables, lambda_context):
     radar, _ = tables
     # Ten of their reviews in a category is enough for a verdict (MIN_COMPARE_REVIEWS).
     for n in range(10, 18):
-        store_item(radar, 'acme', radar_item(_review(n, 'positive', 'delivery', f'Quick {n}'), 'acme', 'Acme'))
+        store_item(radar, 'acme', radar_item(_review(n, 'positive', 'delivery', f'Quick {n}'), 'acme', workspace=None), workspace=None)
     status, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare')
     assert status == 200
     delivery = next(row for row in body['categories'] if row['category'] == 'delivery')
@@ -133,12 +133,17 @@ def test_a_category_with_two_of_their_reviews_has_no_verdict(tables, lambda_cont
     assert (delivery['theirs']['volume'], delivery['too_few'], delivery['verdict']) == (2, True, None)
 
 
-def test_a_restricted_caller_gets_no_us_side_and_only_their_categories(tables, lambda_context):
+def test_a_restricted_caller_gets_the_us_side_of_its_own_sources_and_only_their_categories(tables, lambda_context):
+    """G226 (8.00.00): a caller granted none of our sources gets an empty "us" side summed over the sources it may see
+    (shared/radar_ours.py, its own moto test), never the plain counters that count every source."""
     _, aggregates = tables
-    aggregates.put_item(Item={**access_key(RESTRICTED_SUB), 'categories': ['billing'], 'sources': ['rival_reviews']})
-    _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare', claims=RESTRICTED_CLAIMS)
+    aggregates.put_item(Item={**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['billing'], 'sources': ['rival_reviews']})
+    with patch.object(radar_handler, 'visible_own_sources', return_value=()) as visible:
+        _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare', claims=RESTRICTED_CLAIMS)
+    assert visible.call_count == 1
     assert [row['category'] for row in body['categories']] == ['billing']
-    assert (body['ours_available'], body['categories'][0]['ours']) == (False, None)
+    assert (body['ours_available'], body['categories'][0]['ours']) == (
+        True, {'volume': 0, 'positive_share': None, 'negative_share': None})
     _, detail, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme', claims=RESTRICTED_CLAIMS)
     assert detail['love'] == []
 
@@ -148,7 +153,7 @@ def test_releases_come_back_newest_first_without_embeddings(tables, lambda_conte
     vector = [1.0] + [0.0] * 1023
     store_candidate(radar, ReleaseCandidate('acme', 'Acme', 'Dark mode', 'Shipped.', _today(),
                                             ('https://acme.com/n',), ('News',), 'official'),
-                    vector, datetime.now(UTC).date(), 'now')
+                    vector, datetime.now(UTC).date(), 'now', workspace=None)
     _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/releases')
     assert [(r['feature'], r['titles']) for r in body['releases']] == [('Dark mode', ['News'])]
     assert 'embedding' not in body['releases'][0]
@@ -214,10 +219,10 @@ def test_the_cached_overview_follows_new_radar_reviews(tables, lambda_context):
     from shared.data_version import bump_radar_version
     radar, _ = tables
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 3
-    store_item(radar, 'acme', radar_item(_review(9, 'negative', 'billing', 'Again'), 'acme', 'Acme'))
+    store_item(radar, 'acme', radar_item(_review(9, 'negative', 'billing', 'Again'), 'acme', workspace=None), workspace=None)
     # Unbumped, the memo still answers 3: the processor's per-batch bump is what moves it.
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 3
-    bump_radar_version(radar)
+    bump_radar_version(radar, None)
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 4
 
 
@@ -236,6 +241,6 @@ def test_releases_hide_sources_that_do_not_name_the_brand(tables, lambda_context
     store_candidate(radar, ReleaseCandidate('acme', 'Acme', 'Loops', 'Shipped.', _today(),
                                             ('https://acme.com/loops', 'https://tools.example/ai-controls'),
                                             ('Loops', 'Four layers of AI controls')),
-                    [1.0] + [0.0] * 1023, datetime.now(UTC).date(), 'now')
+                    [1.0] + [0.0] * 1023, datetime.now(UTC).date(), 'now', workspace=None)
     _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/releases')
     assert [(r['urls'], r['titles']) for r in body['releases']] == [(['https://acme.com/loops'], ['Loops'])]

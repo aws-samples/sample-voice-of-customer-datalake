@@ -34,6 +34,11 @@ describe('slugs', () => {
   it('previews the share link on the board link origin', () => {
     expect(sharePreview('https://voc.example.com/board/old', 'new-one')).toBe('https://voc.example.com/board/new-one')
   })
+
+  it("keeps a workspace's board under its workspace, and the deployment's /board on this page without a link", () => {
+    expect(sharePreview('https://voc.example.com/board/northwind-labs/old', 'new-one')).toBe('https://voc.example.com/board/northwind-labs/new-one')
+    expect(sharePreview('', 'new-one')).toBe(`${window.location.origin}/board/new-one`)
+  })
 })
 
 describe('parseEmails', () => {

@@ -13,11 +13,47 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import * as cxapi from 'aws-cdk-lib/cx-api';
 import { z } from 'zod';
 
 import { isRecord } from './guards';
 import type { NameInventory } from './name-inventory';
+import { sharedSynth } from './synth-cache';
 import { byCodeUnit } from '../utils/compare';
+import { WORKSPACE_HARD_DELETE_CONTEXT } from '../utils/workspace-hard-delete';
+
+/** The fake read's answer (fake-deployed-record-read.ts parses it), the shape of lib/utils/workspaces-native.ts
+ *  `DeployedRead`, written out here so this file imports nothing the read adds (it loads on code without it). */
+type FakeAnswer =
+  | { readonly kind: 'value'; readonly value: string; readonly account: FakeAccount }
+  | { readonly kind: 'not-found'; readonly account: FakeAccount }
+  | { readonly kind: 'no-credentials' }
+  | { readonly kind: 'failed'; readonly error: string; readonly cause: 'denied' | 'credentials' | 'other' };
+type FakeAccount = 'deployment' | 'other' | 'unbootstrapped' | 'unreadable';
+/** The fake stack read's answer, the shape of lib/utils/workspaces-native-detect.ts `StackRead`. */
+type FakeStackAnswer =
+  | { readonly kind: 'found'; readonly status: string; readonly account: 'deployment' | 'other' }
+  | { readonly kind: 'not-found' }
+  | Extract<FakeAnswer, { kind: 'no-credentials' | 'failed' }>;
+
+/** The fake: `answer` for a read of `parameterName`, the deployment's own "not found" for any other name; `stack`
+ *  for the read of VocCoreStack (8.00.00's detection), by default found `UPDATE_COMPLETE` in the deployment's account
+ *  (an existing deployment). */
+export interface FakeDeployedRead {
+  readonly parameterName: string;
+  readonly answer: FakeAnswer;
+  readonly stack?: FakeStackAnswer;
+}
+
+/** Where the fake's answer travels to the preload (fake-deployed-record-read.ts reads the same name). */
+const FAKE_DEPLOYED_READ_ENV = 'VOC_FAKE_DEPLOYED_READ';
+/** The AWS credential variables a fake synth runs without. */
+const AWS_CREDENTIAL_ENV = ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN'];
+/** What the CDK CLI sets in the app's environment; bin/ reads SSM only under it. */
+const { CLI_VERSION_ENV } = cxapi;
+/** The preload that answers the deployed record's read with the fake (`SynthOptions.deployedRead`). */
+const FAKE_DEPLOYED_READ_PRELOAD = join(__dirname, 'fake-deployed-record-read.ts');
 
 const PROJECT_ROOT = join(__dirname, '..', '..');
 
@@ -177,7 +213,13 @@ export function committedFeatureFlags(
  */
 function baseContext(): Record<string, unknown> {
   const committed: unknown = JSON.parse(readFileSync(join(PROJECT_ROOT, 'cdk.context.json'), 'utf8'));
-  const projectContext = isRecord(committed) ? committed : {};
+  // Never the projects' switch (3h-S12a-2a) nor the engineering agents' scope (3g3-c): their records are an operator's
+  // local edit, and a fixture synth sets them with `-c` itself when it wants them (lib/utils/workspaces-native.ts,
+  // engineering-workspace.ts).
+  const local = ['workspacesNative', 'engineeringWorkspace'];
+  const projectContext = isRecord(committed)
+    ? Object.fromEntries(Object.entries(committed).filter(([key]) => !local.includes(key)))
+    : {};
   return {
     ...cdkJsonContext(),
     ...projectContext,
@@ -308,15 +350,57 @@ export function cleanupAssemblyDirs(): void {
   }
 }
 
+/** How {@link synthApp} builds the app beyond its context (the test harness's own options; bin/ takes none). */
+export interface SynthOptions {
+  readonly buildWorkspaceHardDelete?: boolean;
+  /** Synthesize as the CDK CLI would (`CDK_CLI_VERSION` set), the deployed record's read answered by this fake
+   *  (fake-deployed-record-read.ts, preloaded): `answer` for `parameterName`, not found for any other. Without it the
+   *  synth runs outside the CLI, so bin/ reads nothing and no test calls AWS. */
+  readonly deployedRead?: FakeDeployedRead;
+}
+
+/** The suites that pin the hard delete's job and grants: the app with `-c workspaceHardDelete=true`
+ *  (lib/utils/workspace-hard-delete.ts). */
+export const HARD_DELETE_BUILD: SynthOptions = { buildWorkspaceHardDelete: true };
+
 /**
  * Synthesize the app with the given extra context. Throws {@link SynthFailure}.
+ *
+ * Within one vitest run, a synth without a fake read is made once and shared by every file that asks for the same
+ * context and region (synth-cache.ts); its assembly then lives in the run's cache, not in {@link createAssemblyDir}.
  *
  * @param region the app's region. Defaults to {@link SYNTH_REGION}, which the
  *               baseline is fingerprinted in; pass another only to observe what
  *               does and does not follow the app out of us-east-1.
+ * @param options `buildWorkspaceHardDelete`: synthesize with `workspaceHardDelete` set (the hard delete built), for
+ *               the suites that pin its job and grants (lib/utils/workspace-hard-delete.ts).
  */
-export function synthApp(context: Record<string, unknown> = {}, region: string = SYNTH_REGION): SynthResult {
+export function synthApp(context: Record<string, unknown> = {}, region: string = SYNTH_REGION,
+  options: SynthOptions = {}): SynthResult {
+  const synthContext = options.buildWorkspaceHardDelete ? { ...context, [WORKSPACE_HARD_DELETE_CONTEXT]: true } : context;
+  const fullContext = { ...baseContext(), ...synthContext };
+  // A synth with a fake read is never shared (synth-cache.ts): those suites watch their own output directory.
+  const shared = options.deployedRead === undefined
+    ? sharedSynth('app', { context: fullContext, region }, (dir) => { runSynth(dir, fullContext, region, options); })
+    : undefined;
+  if (shared !== undefined) return readAssembly(shared);
   const outdir = createAssemblyDir('voc-synth-');
+  runSynth(outdir, fullContext, region, options);
+  return readAssembly(outdir);
+}
+
+/** Run bin/voc-datalake.ts out of process into `outdir`. Throws {@link SynthFailure}. */
+function runSynth(outdir: string, fullContext: Record<string, unknown>, region: string, options: SynthOptions): void {
+  const entry = join(PROJECT_ROOT, 'bin', 'voc-datalake.ts');
+  // Never the CLI's marker from the calling shell: only a fake read makes this synth one the CLI runs. With a fake,
+  // the AWS credential variables are dropped too (profile files and an instance role are not hidden: the fake
+  // answers every name, so nothing reaches them).
+  const dropped = options.deployedRead === undefined ? [CLI_VERSION_ENV] : [CLI_VERSION_ENV, ...AWS_CREDENTIAL_ENV];
+  const callerEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !dropped.includes(name)));
+  const fake = options.deployedRead === undefined ? {} : {
+    [CLI_VERSION_ENV]: 'synth-app', [FAKE_DEPLOYED_READ_ENV]: JSON.stringify(options.deployedRead),
+  };
+  const preload = options.deployedRead === undefined ? [] : ['-r', FAKE_DEPLOYED_READ_PRELOAD];
   try {
     // `ts-node/register` is a documented entry point; `ts-node/dist/bin` is
     // ts-node's internal file layout, and a minor release that reorganizes
@@ -325,25 +409,29 @@ export function synthApp(context: Record<string, unknown> = {}, region: string =
     // form of the `--prefer-ts-exts` flag the bin shim used to take.
     execFileSync(
       process.execPath,
-      ['-r', require.resolve('ts-node/register'), join(PROJECT_ROOT, 'bin', 'voc-datalake.ts')],
+      ['-r', require.resolve('ts-node/register'), ...preload, entry],
       {
         cwd: PROJECT_ROOT,
         encoding: 'utf8',
         stdio: 'pipe',
         env: {
-          ...process.env,
+          ...callerEnv,
+          ...fake,
           TS_NODE_PREFER_TS_EXTS: 'true',
+          // (7.613.00) Compile only, never type-check: each synth type-checked the whole app again, about two thirds
+          // of a synth's time (a 12-test file 45 s -> 13 s of tests), and six synths ran past 120 s at load 212. The
+          // app's types are checked once, by validate.sh's "tsc: CDK app".
+          TS_NODE_TRANSPILE_ONLY: 'true',
           CDK_OUTDIR: outdir,
           CDK_DEFAULT_ACCOUNT: SYNTH_ACCOUNT,
           CDK_DEFAULT_REGION: region,
-          CDK_CONTEXT_JSON: JSON.stringify({ ...baseContext(), ...context }),
+          CDK_CONTEXT_JSON: JSON.stringify(fullContext),
         },
       },
     );
   } catch (error) {
     throw new SynthFailure(describeExecError(error));
   }
-  return readAssembly(outdir);
 }
 
 function describeExecError(error: unknown): string {

@@ -1,12 +1,13 @@
 /**
  * @fileoverview A segmented control (the design system's `tabs-track` recipe as toggle buttons, `aria-pressed`): Phone
  * | Desktop, Labels | Routing, Show as, Live | Test, Runs. A choice that is off keeps focus and says why in its
- * `title` and in the caller's visible hint (`aria-disabled`).
+ * Tooltip and in the caller's visible hint (`aria-disabled`).
  *
  * @module pages/FeedbackForms/ui/Segmented
  */
 import clsx from 'clsx'
 import type { LucideIcon } from 'lucide-react'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 
 export interface SegmentedChoice<T extends string> {
   readonly value: T
@@ -26,13 +27,15 @@ export default function Segmented<T extends string>({ label, choices, value, onC
   return (
     <div role="group" aria-label={label} className="tabs-track inline-flex flex-wrap">
       {choices.map((choice) => (
-        <button key={choice.value} title={choice.disabledReason} type="button" aria-pressed={choice.value === value}
-          aria-disabled={choice.disabledReason === undefined ? undefined : true}
-          className={clsx('tab', choice.value === value && 'tab-active', choice.disabledReason !== undefined && 'opacity-50')}
-          onClick={() => { if (choice.disabledReason === undefined) onChange(choice.value) }}>
-          {choice.icon !== undefined && <choice.icon size={14} aria-hidden="true" />}
-          {choice.label}
-        </button>
+        <Tooltip key={choice.value} kind="description" content={choice.disabledReason}>
+          <button type="button" aria-pressed={choice.value === value}
+            aria-disabled={choice.disabledReason === undefined ? undefined : true}
+            className={clsx('tab', choice.value === value && 'tab-active', choice.disabledReason !== undefined && 'opacity-50')}
+            onClick={() => { if (choice.disabledReason === undefined) onChange(choice.value) }}>
+            {choice.icon !== undefined && <choice.icon size={14} aria-hidden="true" />}
+            {choice.label}
+          </button>
+        </Tooltip>
       ))}
     </div>
   )

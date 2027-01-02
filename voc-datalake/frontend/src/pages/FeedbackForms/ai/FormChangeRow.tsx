@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { ChevronDown, ChevronRight, EyeOff, Flag, Hand, Languages } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import type { FormV2 } from '../model/formsV2'
 import type { FormChange } from '../model/formDiff'
 import { questionIcon } from '../ui/typeIcons'
@@ -102,9 +103,11 @@ export default function FormChangeRow(props: ChangeRowProps) {
           {!accepted && <span className="text-[12px] text-muted">{t('ai.diff.notApplied')}</span>}
         </label>
         {change.fields.length > 0 && (
-          <button title={expandLabel} type="button" className="icon-btn" aria-label={expandLabel} aria-expanded={expanded} onClick={() => onExpand(!expanded)}>
-            {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-          </button>
+          <Tooltip kind="label" content={expandLabel}>
+            <button type="button" className="icon-btn" aria-label={expandLabel} aria-expanded={expanded} onClick={() => onExpand(!expanded)}>
+              {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+            </button>
+          </Tooltip>
         )}
       </div>
       {expanded && <div className="pl-6"><FieldChanges change={change} before={before} after={after} /></div>}

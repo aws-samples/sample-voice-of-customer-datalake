@@ -89,9 +89,9 @@ class TestPlanShape:
 
     @pytest.mark.parametrize(('goal', 'error'), [
         (5, 'must be a string'),
-        ('', 'must be 1-500 characters'),
-        (' \u3000 ', 'must be 1-500 characters'),
-        ('g' * 501, 'must be 1-500 characters'),
+        ('', 'must be 1-500 characters (it has 0)'),
+        (' \u3000 ', 'must be 1-500 characters (it has 0)'),
+        ('g' * 501, 'must be 1-500 characters (it has 501)'),
     ])
     def test_goal_bounds(self, goal, error):
         assert _errors(_plan(_write('s1'), goal=goal)) == [_err(error, field='goal')]
@@ -143,8 +143,8 @@ class TestStepShape:
 
     @pytest.mark.parametrize(('title', 'error'), [
         (None, 'must be a string'),
-        ('  ', 'must be 1-120 characters'),
-        ('t' * 121, 'must be 1-120 characters'),
+        ('  ', 'must be 1-120 characters (it has 0)'),
+        ('t' * 121, 'must be 1-120 characters (it has 121)'),
     ])
     def test_title_bounds(self, title, error):
         assert _errors(_plan({**_write('s1'), 'title': title})) == [_err(error, 's1', 'title')]
@@ -216,7 +216,7 @@ class TestWaitShape:
     @pytest.mark.parametrize('wait_for', ['job', ['source_run'], None])
     def test_wait_for_names_the_kinds(self, wait_for):
         assert _errors(_plan(_wait('s1', {'for': wait_for}))) == [
-            _err('must be one of source_run, project_job, scraper_run', 's1', 'wait.for')]
+            _err('must be one of source_run, project_job, scraper_run, agent_run', 's1', 'wait.for')]
 
     def test_unknown_wait_keys_and_missing_fields(self):
         assert _errors(_plan(_wait('s1', {'for': 'project_job', 'source': 'x'}))) == [
@@ -251,7 +251,8 @@ class TestThinkShape:
         assert _errors(_plan(step)) == [_err('unknown keys: tone', 's1', 'think')]
 
     @pytest.mark.parametrize(('brief', 'error'), [
-        (None, 'must be a string'), ('', 'must be 1-2000 characters'), ('b' * 2001, 'must be 1-2000 characters'),
+        (None, 'must be a string'), ('', 'must be 1-2000 characters (it has 0)'),
+        ('b' * 2001, 'must be 1-2000 characters (it has 2001)'),
     ])
     def test_brief_bounds(self, brief, error):
         assert _errors(_plan(_think('s1', brief=brief))) == [_err(error, 's1', 'think.brief')]
@@ -264,12 +265,39 @@ class TestThinkShape:
 class TestLimits:
     @pytest.mark.parametrize(('make', 'kind', 'limit'), [
         (lambda n: _write(f's{n}'), 'write', 12),
-        (lambda n: _wait(f's{n}', _source_run()), 'wait', 6),
+        (lambda n: _wait(f's{n}', _source_run()), 'wait', 7),
         (lambda n: _think(f's{n}'), 'think', 4),
     ])
     def test_each_kind_is_capped_at_its_limit(self, make, kind, limit):
         _ok(_plan(*(make(n) for n in range(1, limit + 1))))
         assert _errors(_plan(*(make(n) for n in range(1, limit + 2)))) == [_err(f'at most {limit} {kind} steps', field='steps')]
+
+    def test_seven_steps_that_start_a_job_pass_and_an_eighth_is_refused_naming_the_job_tools(self):
+        def job(n: int) -> Step:
+            return _write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'})
+        _ok(_plan(*(job(n) for n in range(1, 8)), _write('s8')), is_admin=True)
+        assert _errors(_plan(*(job(n) for n in range(1, 9))), is_admin=True) == [_err(
+            'at most 7 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+            'generate_personas, generate_document, build_prototype, merge_documents)', field='steps')]
+
+    def test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts(self):
+        tools = [('run_source', 'scrapers', {'source': 'app_reviews_ios'}), ('run_scraper', 'scrapers', {'scraper_id': 'sc1'}),
+                 ('run_agent', 'agents', {'agent_id': 'ag_triage'}),
+                 ('generate_personas', 'project', {'project_id': 'p1', 'persona_count': 3, 'custom_instructions': 'Checkout'}),
+                 ('generate_document', 'project', {'project_id': 'p1', 'doc_type': 'prfaq', 'title': 'T', 'feature_idea': 'F'}),
+                 ('build_prototype', 'project', {'project_id': 'p1', 'title': 'T'}),
+                 ('start_research', 'project', {'project_id': 'p1', 'research_question': 'Why?'}),
+                 ('merge_documents', 'project', {'project_id': 'p1', 'output_type': 'prd', 'title': 'T', 'instructions': 'I',
+                                                 'document_ids': ['d1', 'd2']})]
+        seven = [_write(f's{n}', tool='run_source', pack='scrapers', args={'source': 'app_reviews_ios'}) for n in range(1, 8)]
+        jobs = _err('at most 7 steps that start a background job (run_source, run_scraper, run_agent, start_research, '
+                    'generate_personas, generate_document, build_prototype, merge_documents)', field='steps')
+        refused = {tool: _errors(_plan(*seven, _write('s8', tool=tool, pack=pack, args=args)), is_admin=True)
+                   for tool, pack, args in tools}
+        assert refused == {tool: [jobs] for tool, _, _ in tools}
+        extra = [_write(f's{n}') for n in range(9, 14)]
+        assert _errors(_plan(*seven, _write('s8', tool='build_prototype', pack='project', args={'project_id': 'p1', 'title': 'T'}),
+                             *extra), is_admin=True) == [_err('at most 12 write steps', field='steps'), jobs]
 
     def test_text_with_no_canonical_form_keeps_the_count_errors(self):
         raw = _plan(*(_write(f's{n}') for n in range(1, 14)), goal='bad \ud800')
@@ -383,7 +411,9 @@ class TestPlaceholders:
         assert _errors(raw) == [_err(message, 's3', 'write.args.name'), _err(message, 's4', 'wait.execution_id')]
 
     def test_write_output_may_fill_any_field(self):
-        _ok(_plan(_write('s1', produces=['execution_id']), _wait('s2', _source_run(execution_id='{{s1.execution_id}}'), after=['s1'])))
+        # (an output its tool records: create_project answers project_id, shared/plan_outputs.py)
+        job = {'for': 'project_job', 'project_id': '{{s1.project_id}}', 'job_id': 'job_1'}
+        _ok(_plan(_write('s1', produces=['project_id']), _wait('s2', job, after=['s1'])))
 
 
 class TestConductorTables:
@@ -393,8 +423,12 @@ class TestConductorTables:
         assert frozenset({
             'save_brand_settings', 'create_user', 'create_users', 'update_user', 'set_user_access', 'import_reviews',
             'save_radar_brands', 'run_radar_scan', 'create_participant_list', 'add_participants',
-            'draft_feedback_form',
+            'draft_prototype_revision', 'set_prototype_walkthrough',
+            'propose_knowledge_refresh', 'save_categories', 'draft_feedback_form',
+            'restore_document_version', 'update_prototype_pin',
         }) == CARD_ONLY_WRITE_TOOLS
 
     def test_admin_read_packs(self):
-        assert frozenset({'scrapers', 'settings'}) == ADMIN_READ_PACKS
+        # (agents: get_engineering_run; participants, 8.00.00: list_participant_lists, an administrator's outside a
+        # workspace)
+        assert frozenset({'scrapers', 'settings', 'agents', 'participants'}) == ADMIN_READ_PACKS

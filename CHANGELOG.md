@@ -17,6 +17,1531 @@ the platform package version.
 
 ## [Unreleased]
 
+## [8.00.00] - 2026-12-28
+
+Workspaces: one deployment serves many teams or customers, each with its own data, settings, members, credentials,
+logs, costs, exports and deletes. The release also adds autonomous engineering agents, voice personas, the Validate
+step, persona focus groups, the prototype builder and the import wizard, audits every accepted REST write, and takes
+erasure into every copy the platform keeps. **Major:** it re-keys two feedback indexes, so it cannot be deployed over
+an existing stack in one update, and it changes an account-wide Bedrock setting by default. Read the Upgrade notes
+before deploying over 7.09.05 or earlier.
+
+### Added
+
+- **Workspaces** ([multi-workspace.md](docs/multi-workspace.md)): one deployment holds many workspaces in the same
+  tables, buckets and Lambdas (the pool model). Inside a workspace every DynamoDB key starts with `WS#{ws}#`, every S3
+  object sits under `ws/{ws}/`, and the app's addresses are `/workspace/{slug}/…`. A person who belongs to several
+  workspaces chooses one in the workspace picker. Isolation is enforced in code, on the API and MCP as well as in the
+  web app. A new deployment starts on workspaces with no flag needed: a platform admin who signs in first is asked to
+  create one.
+- **Platform admins and the platform console:** the Cognito group `platform-admins` creates workspaces, lists every
+  workspace in Administration → Workspaces → All workspaces, and can enter any workspace as its admin. Each entry is
+  audited, and so is each grant and revoke of the group (`PUT /users/{username}/platform-admin`). Platform admins also
+  set what every workspace shares: the default theme and the operational alerts.
+- **Members and roles per workspace:** a person is a viewer, an editor or an admin in each workspace, with a different
+  role in each. Workspace admins add people by email on the Members page, change roles and remove members, and any
+  member can leave. With `-c emailFrom`, an existing account added to a workspace gets one notice email. Deleting a
+  user first removes their memberships, each audited. `scripts/workspaces/orphan_members.py` removes, audited, the
+  memberships of accounts that no longer exist ([multi-workspace.md → Invites](docs/multi-workspace.md#invites)).
+- **A workspace's own admins:** the deployment's `admins` group grants nothing inside a workspace. There, what is
+  admin-only follows the person's role in that workspace: the Data Explorer, Home's "needs your decision" cards, the
+  engineering agents' tabs, the Registry and the flow templates, the AI assistant's admin-only tools and their approval
+  cards, the participants tools, and every feedback read's category access ([categories.md](docs/categories.md)). A
+  deployment admin who is only an editor or a viewer there gets what that role gets. The user directory tools stay
+  with `admins` in every scope, and `set_user_access` needs both. Assistant plans judge an admin-only step by the
+  deployment's `admins` group, as `POST /agents/plans` does.
+- **Configuration per workspace** ([multi-workspace.md → Per-workspace configuration](docs/multi-workspace.md#per-workspace-configuration)):
+  brand, categories, dimensions, source profiles, category access, model picks, which plugins run (Workspace settings →
+  Plugins, within what the deployment offers), Radar with its own Exa key, memory, conversations, logs, MCP tokens,
+  feedback forms and boards, participants (only the workspace's admins and an entered platform admin see or change
+  them), the morning brief and its email on or off ([briefing.md](docs/briefing.md)), review links, the Documents
+  Library, company context and design references, the email intake and the Data Explorer. A workspace's general agents,
+  workflows and assistant plans are its own and run in it, and so are its engineering agents: connections and their
+  credentials, runs, knowledge, scorecards, the hard cap, the Fable switch, the roles' model choices and the GitHub
+  Issues follow. The S3 import stays deployment-wide, and its API serves a workspace's own files. Before the migration
+  into `default`, a project create from any other workspace is refused (400 `projects_in_deployment`).
+- **What a workspace's admins see of their workspace:** on Workspace settings, its own logs (validation failures,
+  processing errors, scraper runs) and, with the engineering agents, its own Kiro API key; on Agents → Connections and
+  in the setup guide, its own GitHub Issues source and connections; on a source card, its own webhook address
+  (`/webhooks/{plugin}/{ws}`); and in Source settings, each source's last scheduled run in the workspace, which
+  `GET /sources/status` with `X-Workspace-Id` returns as `scheduled_run`
+  ([plugin-architecture.md](docs/plugin-architecture.md)). System errors and alerts stay in Administration.
+- **Logs and model calls counted to their workspace** ([multi-workspace.md](docs/multi-workspace.md)): each
+  workspace's pass of a scheduled job names the workspace on its log lines, the deployment's own pass reads
+  `DEPLOYMENT`, and Administration → System → Logs leaves the workspaces' lines out. The public form, room vote and
+  review link routes, a webhook delivery and the global MCP endpoint count their log lines and model calls to the
+  workspace their stored row names, never to a request header. Every Bedrock, Comprehend and Translate call (persona
+  work, images, scanned PDFs, the product extract, a scraper's Auto-detect) is counted to its workspace, and the
+  Bedrock calls use that workspace's model picks.
+- **More of each workspace is its own:** the company memory a finished agent run or a project chat is learned into,
+  only while its owner still edits there ([memory.md](docs/memory.md)); a manual import's paste parse job, pasted text
+  included ([import-wizard.md](docs/import-wizard.md)); its delete records, also copied into its own audit; and its
+  erasures' review lists. A person's Product tab caps (60 link reads, 60 file reads and 20 extracts a day) are one
+  across every workspace. A deployment born on workspaces refuses an ingestor run that names no workspace, and no new
+  workspace may take the slug `login`.
+- **Credentials per workspace** ([multi-workspace.md → Credentials](docs/multi-workspace.md#credentials)): one SSM
+  Parameter Store SecureString per plugin, `/voc/ws/{ws}/credentials/{plugin}`, standard tier, encrypted with the
+  deployment's KMS key and made by the plugin's first save. Each plugin's ingestor runs as a role of its own that reads
+  only its own plugin's credentials.
+- **Workspace export** ([multi-workspace.md → Export and delete](docs/multi-workspace.md#export-and-delete)):
+  workspace admins export the whole workspace as one ZIP (JSONL per entity, the workspace's objects and a
+  `manifest.json` of what it holds and leaves out), downloaded through an audited 15-minute link for 7 days. It holds
+  the participants (never an address guard, a token hash or an ask's sender address), the prioritization board (a
+  room vote's ballot reads `anon`), the roles' model choices, the Fable switch and the engineering agents' rows, every
+  engineering row and transcript scanned for credentials and redacted first. Members' conversations, personal memories
+  and credentials are never exported, and the manifest says why. The export card refreshes on a push notice.
+- **Project import into a workspace** ([project-export.md](docs/project-export.md)): the operator script
+  `project-import.py` takes `--workspace <id or slug>` and writes a bundle's projects into that active workspace. On a
+  deployment on workspaces an import without `--workspace` is refused before anything is written, and `--workspace` on
+  one that is not is refused too.
+- **Workspace hard delete**, on by default (`-c workspaceHardDelete=false` turns it off; the request then answers 403):
+  Workspace settings → Delete workspace offers an export first, needs the slug typed and a legal basis, and removes
+  everything in the workspace, with a tombstone per deleted item, after a 21-minute fence during which a platform admin
+  can cancel it. Messages in flight during the fence are held, and a cancel replays them; the workspace's counters are
+  then rebuilt by a daily run (05:10 UTC) from the days the aggregator skipped. It also removes the workspace's
+  engineering credentials (each under its own SSM segment, held there by an explicit Deny), its MCP tokens and OAuth
+  grants, its paste parse jobs and an upload that lands after the delete started. Its verify pass checks each sweep
+  positively and records what is left per sweep. A platform admin reads its progress with
+  `GET /platform/workspaces/{ws}/delete`. Once a workspace is not active, the engineering agents stop writing in it
+  (409 `workspace_not_active`; a Stop still works).
+- **Trial workspaces** ([multi-workspace.md → Trial workspaces](docs/multi-workspace.md#trial-workspaces)): a platform
+  admin creates a trial of 14, 30 or 60 days with a starter pack (forms, categories, people with a role playbook). At
+  its end the trial pauses its plugins and forms and deletes nothing, until a platform admin extends or converts it.
+- **Cost per workspace** ([multi-workspace.md → Cost per workspace](docs/multi-workspace.md#cost-per-workspace)):
+  every Bedrock, Comprehend and Translate call and every image is counted to its workspace, and a daily rollup gives
+  platform admins an estimate from AWS list prices in Administration → Workspaces → Costs. It is an estimate, never a
+  bill.
+- **A daily token cap per workspace**, `-c workspaceDailyTokens=<n>`, off by default and with no fixed cost
+  ([multi-workspace.md](docs/multi-workspace.md#a-daily-token-cap-per-workspace)): once a workspace has used `n` tokens
+  in the UTC day its Bedrock calls are refused (429 `workspace_token_cap`, and the assistant says so), a streamed call
+  too: the Product tab's extract is refused once the day is used up, and its stream's tokens count. The deployment's
+  own calls are never capped.
+- **The migration into `default`** ([multi-workspace.md → The migration into default](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4)):
+  operator scripts in `voc-datalake/scripts/workspaces/` move an existing deployment's own data into a workspace named
+  Default, whose members are the deployment's people with the roles they had. Every command is a dry run until
+  `--apply`, and nothing runs from the app or by itself.
+- **Autonomous engineering agents**, deployed by default
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)): connect a repository, and agents (builder, fixer,
+  reviewers, gate runner, coach and more) turn an issue into a reviewed pull request. Each agent runs in its own Amazon
+  Bedrock AgentCore Runtime session behind deterministic quality gates, review rounds and a person's go, and a person
+  always merges. They run on the native harness or on Kiro CLI, on the model chosen per role or per run, within a
+  monthly hard cap per flow that runs started together cannot pass. Nothing costs
+  anything until an administrator connects a repository and starts a run. `-c engineeringAgents=false` leaves them
+  out.
+- **Engineering connections** ([autonomous-engineering.md → Repository connectors](docs/autonomous-engineering.md#repository-connectors)):
+  an in-app GitHub App flow, a fine-grained token for one repository, work on any public GitHub repository (read only
+  or through a fork), and GitLab, on gitlab.com or a self-managed instance whose public https address is named once when
+  the connection is created. Token connections refuse private repositories and classic tokens. A GitLab project access
+  token gets a rotation reminder 14 days before it expires, and Administration's Needs attention lists the tokens to
+  rotate. A connected repository can also feed the GitHub Issues source. A run on a fine-grained-token connection
+  comments on and labels its own issue, through the broker only and behind the token owner's own go (the comment says
+  whose token posted it); the token card asks for Issues (Read and write) only for that, and without it those writes
+  are refused while the run goes on.
+- **Engineering agents inside a workspace** ([autonomous-agents.md](docs/autonomous-agents.md)): a workspace admin's
+  agents list seeds the workspace's own Issue triage, Bug fixer and Feature builder (disabled), so its setup guide finds
+  them. The `voc-agent` label is asked for with the workspace's own GitHub App key, and Check installation moves a
+  GitHub App made in the workspace to the workspace's own webhook address, with an audit row.
+- **The engineering run workspace and registry:** each run has a live page at `/agents/engineering/<run>` with its
+  flow, its agents' sessions, steering and an inspector; the Registry composes every role's card; a library of 30
+  skills is read on demand; and the cards, skills, flows, gates and agent images are files in
+  `voc-datalake/templates/orchestration/`, checked by `npm run orchestration:validate`.
+- **The way of working in engineering flows**
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)): a run records its starter's way of working at its
+  start. For a person working Human-driven the run stops before every step that commits; for AI-assisted each
+  committing step waits for a person's go on it, given with **Give the go** in the run workspace
+  (`POST /agents/engineering/<run>/go` with `{step}`); AI-driven runs as before. The broker still checks the mode
+  live before every push.
+- **The PR review flow starts on a pull request** ([autonomous-engineering.md](docs/autonomous-engineering.md)): an
+  administrator, acting for themselves, starts it with Start a run and the pull request number
+  (`POST /agents/engineering/runs` with `pull_request`), or restarts a review run. It refuses a pull request that is
+  missing, closed or merged, reviews its head commit, maps the pull request's changed files to PR reviewers (10 a
+  page, on GitHub, GitLab and a self-managed GitLab), and runs to its comment without stopping at a person. Automations
+  cannot run it: saving an automation that picks such a flow, or turning one on, is 400 and Enable is 409
+  (`review_flow_needs_a_person`), and an automation saved on one before is skipped on each due tick with the reason
+  `review_flow`.
+- **Maps by pages:** a flow step that maps by `history` or `pr_pages` runs: the coordinator counts the pages, each
+  mapper reads its own page (50 commits, or 20 pull requests with their review threads), and its notes are drafted
+  into the repository's knowledge pack. A new read-only `pull_requests` read lists a repository's pull requests on
+  GitHub and GitLab. A launch on a page whose skill lacks that page's tool is refused with how to fix it.
+- **The code knowledge base** ([code-knowledge-base.md](docs/code-knowledge-base.md)): the engineering agents' index of
+  a repository at each commit (tree-sitter, 16 languages), and knowledge packs an administrator approves or rejects.
+  Every run builds it at its commit with no network
+  ([code-knowledge-base.md → In a run](docs/code-knowledge-base.md#in-a-run)), and the agents that read code query
+  it (search, symbols, callers and callees, modules, the overview, a change's impact across packages).
+- **Memory and learning steps in engineering flows**
+  ([autonomous-engineering.md → The flow a run follows](docs/autonomous-engineering.md#the-flow-a-run-follows),
+  [memory.md](docs/memory.md)): a `memory` read recalls the engineering agents' memory of its scope and the run's
+  company memory. A memory write saves by its scope: `repo` saves what the run learned of the repository as the
+  connection's repository memory (one versioned entry per topic, with provenance), `person` saves a short note to the
+  starter's own memory (live for a person working AI-driven, otherwise in their Needs review), and `role` drafts role
+  lessons. A `learning_loop` step runs Learn over the attempts so far.
+- **People's reactions as failures to learn from**
+  ([autonomous-engineering.md → People's reactions on the host](docs/autonomous-engineering.md#peoples-reactions-on-the-host)):
+  a pull request people closed without merging, or whose merge they reverted, is a `pr_rejected` failure; one merged
+  and then heavily edited within 14 days is a `heavy_edit` failure. Each is charged to the agent whose patch the run
+  pushed and learned in the next run of that role on the same connection.
+  `GET /agents/engineering/<run_id>/retrospective` lists them.
+- **Engineering reports:** at a run's end its commit reports, its pull request's and its goal report are built, the
+  goal report again after each lesson. The pull request's description links the run's PR report.
+- **Dependency caches** ([autonomous-engineering.md → The dependency caches](docs/autonomous-engineering.md#the-dependency-caches)):
+  once a run's commit is cached, every artifact its `package-lock.json`, hashed `requirements(-dev).txt` and
+  `Cargo.lock` pin is downloaded from the public registries only, by URL and hash, and the gate's dependency step
+  installs offline from them. No new flag and no fixed cost.
+- **Skill benchmarks:** a coach's proposed skill version is measured in its own AgentCore session (checks run without
+  network, Converse without cache points or a stream, so the two versions compare on one loop) and the verdict is
+  recorded. A repository connection can have its own benchmark cases, at most 10 live (Agents → Skills → a connection
+  → Benchmark cases; `GET`/`PUT /agents/engineering/connections/<id>/benchmark-cases[/<case>]`). A version that passes
+  never applies itself, in AI-driven mode too: an administrator accepts it (TENETS.md tenet 3).
+- **Curating the engineering agents' knowledge** ([autonomous-engineering.md](docs/autonomous-engineering.md)):
+  administrators of each workspace approve, edit, forget and restore the agents' repository and role memories with
+  their history; run a retention pass, previewed first, that hides stale memories and drafts (it never deletes);
+  promote a connection's skill version to shared; add a claim to a knowledge pack; and raise a held run's caps with a
+  reason. Each write leaves an audit row (who, what, ids, never content).
+- **Cross-run Learn**, weekly by default (`-c engineeringCrossRunLearn=weekly|off`): once a week each flow's runs of
+  the last 28 days are read for recurring failures, times and costs, within the flow's budget. Lessons and skill changes
+  are only proposed and wait for an administrator, who can also start a flow's pass now from Runs.
+- **The native harness caches prompts, compacts and streams** ([autonomous-engineering.md](docs/autonomous-engineering.md)):
+  Converse cache points for the models whose Amazon Bedrock card supports explicit prompt caching, with cache reads
+  and writes priced in the run's cost cap and spend; a conversation near its input budget (100,000 prompt tokens) is
+  summarised and its last ~20,000 tokens kept; and model calls stream (ConverseStream), ending only after 300 s without
+  an event or 30 minutes in all.
+- **Engineering file tools** ([autonomous-engineering.md → Fences and tools](docs/autonomous-engineering.md#fences-and-tools)):
+  `edit_file` changes one checkout file by exact text replacement and keeps its line endings and executable bit;
+  `read_file` reads in pages (at most 2,000 lines or 50 KB); a long `run` output shows its head and tail and keeps the
+  whole in a file `read_file` pages. The library skills undo and restore a fix with `edit_file`. Every role's card has
+  a new template version for these tools.
+- **Claude Fable 5.2 on both harnesses:** a judgement seat, a role (Agents → Registry → a role's Model) or a run (Model
+  for this run) can run Fable 5.2. On the native harness it runs on Amazon Bedrock under the account's data retention
+  mode. On Kiro it runs the Fable model the scope's Kiro key listing names, under Kiro's terms, billed in Kiro credits:
+  it does not depend on the account's Bedrock data retention mode or on `-c engineeringFableRetention`. While the
+  listing names none, the choice is refused at the save, the start and each launch (Refresh models on the Kiro CLI card
+  fixes it).
+- **Engineering deploy options** ([deployment.md](docs/deployment.md#engineeringagents)): `-c engineeringKiroRegion`
+  (default `us-east-1`) for a Kiro API key from another Kiro region; `-c engineeringKeptStores=true` to turn the agents
+  back on after they were turned off under `protectData`; and `-c engineeringTranscriptDays=<n>`: an ended run's
+  transcripts expire after 365 days by default, deleted once a day by voc-retention, each page recorded first.
+- **Talk to the personas by voice**, on by default where Amazon Nova Sonic runs: us-east-1, us-west-2, eu-north-1 and
+  ap-northeast-1 ([voice-personas.md](docs/voice-personas.md)). Press **Talk** on a persona and interview it out loud
+  in your language. It answers in a synthetic voice, grounded in its profile and in reviews it cites, and the transcript
+  is saved as a project document. **Talk it through** on the Product tab interviews the product team. The deployment
+  has 3,000 minutes a month (`voiceMonthlyMinutes`), with per-session and daily limits; the citation calls count in the
+  voice cost caps. `-c voicePersonas=false` leaves it out.
+- **Persona focus groups** ([project-workspace.md → Persona focus groups](docs/project-workspace.md#persona-focus-groups)):
+  2 to 6 personas discuss a topic over up to 3 rounds, each citing reviews from its own evidence, and the synthesis can
+  be saved as a document. It is always marked synthetic, never feedback.
+- **A persona's evidence refreshed without regenerating it**
+  ([persona-generation.md](docs/persona-generation.md#refreshing-a-personas-evidence-no-regeneration)): the newest
+  matching reviews are added to a persona's evidence, and the persona says how many new ones it does not hold yet. A
+  persona edit keeps the persona it replaces as a revision.
+- **Personas imported from a PDF** ([project-workspace.md](docs/project-workspace.md)): the import dialog's PDF step
+  reads the file's text with the Documents Library's extraction.
+- **The Product tab's sources** ([project-workspace.md → Product tab](docs/project-workspace.md#product-tab)): files
+  (PDF, Word, PowerPoint, images), public links, typed answers and voice interviews become the product's sources. An
+  extract proposes each field of the product description with citations, and nothing is written until a person
+  accepts it.
+- **Validate** ([project-workspace.md → Validate](docs/project-workspace.md#validate)): test a prototype against the
+  PRD's success criteria, with personas (synthetic) and with real testers inside the prototype, then decide from a
+  report that judges each criterion on real testers only. The testers' card carries over to every new prototype
+  version.
+- **The prototype builder** ([prototype-builder.md](docs/prototype-builder.md)): revise a prototype from the
+  assistant's chat bubble as a previewed draft, pick tester pins into a revision, restore an earlier version, and add a
+  skippable guided walkthrough. A revision says when an inherited visual could not be read, and discarding a draft
+  deletes its HTML and every S3 version, recorded.
+- **The document canvas** ([document-canvas.md](docs/document-canvas.md)): each project document is a page with an
+  outline and its evidence, edited in place (blocks, a "/" menu, Markdown shortcuts). Every save is a new version.
+  **Revise from comments** turns review comments into a new version, and the Review menu's persona review asks the
+  company personas when the project has none.
+- **A document's lineage** ([project-workspace.md](docs/project-workspace.md#lineage)): the Lineage button on the
+  document's evidence rail (`GET /projects/{id}/documents/{doc}/lineage`, MCP `documents_get` with `lineage: true`)
+  traces each sentence's citations, or the reviews the document was written from, to each review's Silver row and raw
+  bucket keys, as the reader may see them. A generated PR/FAQ or PRD cites its reviews sentence by sentence: the prompts
+  ask the model to mark each sentence with the reviews it rests on, and the generator stores the marks as `[fb:<id>]`
+  citations. Documents generated earlier keep their document-level lineage.
+- **Evidence for hand-written documents** ([project-workspace.md → Methodology](docs/project-workspace.md#methodology)):
+  a hand-written PR/FAQ or PRD may cite reviews (`cited_feedback_ids`), which become its evidence. A research, PR/FAQ or
+  PRD start that reads imported or copied personas with no evidence says so (`personas_without_evidence`).
+- **Feedback form reports** ([feedback-forms.md → Report](docs/feedback-forms.md#report)): an event feedback template,
+  "Ask why when the score is low" with skip rates, and a report per form (KPIs, segments of at least 5, heatmaps,
+  themes with real quotes, an optional AI summary, a one-page PDF) with a comparison across forms. A form save that
+  changes its settings keeps the values it replaces.
+- **The import wizard** ([import-wizard.md](docs/import-wizard.md)): Data sources → Import a file takes a CSV, TSV,
+  JSON or Excel file, says what each column holds, and imports it once a person confirms. A survey export becomes an
+  imported form.
+- **In-app micro-feedback**, off by default ([micro-feedback.md](docs/micro-feedback.md)): a thumbs up or down and
+  "What's missing?" after key actions, sent to a feedback form you choose and left out of the dashboards.
+- **Role playbooks** ([playbooks.md](docs/playbooks.md)): a first week on Home for a product manager, a Scrum master,
+  QA or engineering, with steps ticked from real activity, and the `playbook` MCP prompt.
+- **The leadership view** ([leadership-view.md](docs/leadership-view.md)): Insights → Leadership counts ideas taken to
+  prototype, validated decisions and cycle times by month or quarter, with the time saved as a labelled estimate.
+  AI-made artifacts record the way of working they were asked in, so "With AI" splits AI-assisted from AI-driven.
+- **The model check:** the deployment checks which models it can call (each model's agreement, access and quota), and
+  the model pickers, the assistant, plan steps, engineering runs and every other model call use only models that pass.
+  Administration → AI models shows the result and offers a new check (`GET`/`POST /settings/model/check`);
+  `-c modelCheckEnforce=false` keeps it shown but lets no call read it ([deployment.md](docs/deployment.md)).
+- **Web Reviews methods** ([web-reviews.md → Methods](docs/web-reviews.md#methods)): a review page can be read by the
+  signed AgentCore browser, from the Amazon Bedrock web search cache through an OpenAI GPT model, or as AgentCore Web
+  Search excerpts. **Automatic**, the default, tries them in that order, and each workspace learns which method reads
+  each site.
+- **Agent decisions by email**, opt-in and only with `-c emailFrom` ([autonomous-agents.md](docs/autonomous-agents.md);
+  Account → Preferences, `GET`/`PUT /settings/my-decision-email`): one email when an agent run stops for a decision the
+  person sees on Home, once a run and at most 10 a day, in their language, with no review or AI text.
+- **Two-step sign-in**, `-c requireMfa=true`, off by default and free
+  ([deployment.md](docs/deployment.md#required-mfa--c-requiremfa)): every app sign-in needs an authenticator-app code,
+  set up at each person's next sign-in. Passkeys are off while it is on; the board pool is unchanged.
+- **An audit row for every accepted REST write**
+  ([data-lake-structure.md → Write audit](docs/data-lake-structure.md#write-audit)) of every API: projects, settings,
+  feedback boards, participants, feedback forms, chat, workspaces, users, agents, memory, Radar, integrations,
+  scrapers, manual import, S3 import, Data Explorer, feedback edits, logs and MCP tokens; of a room vote's opening and
+  closing, which the ballots API writes itself with the actor's kind only; and of each write the engineering broker
+  makes on a repository host: the route, its ids, the actor and the release, never content and never expiring. A
+  workspace's rows go to its own audit, the deployment's to `AUDIT#write#<day>`, and each role may put only that
+  partition. A username in a path is never kept. The global MCP endpoint keeps its own audit, and a job worker's writes
+  are named by its `job_id`. A row that fails is counted in `WriteAuditFailures` and never fails the write.
+- **Counters you can check and rebuild** ([processing-pipeline.md](docs/processing-pipeline.md)): a daily
+  reconciliation (04:20 UTC, pay per use) recounts yesterday's counters per scope from the stored reviews and writes the
+  `AggregatesMismatch` metric, never a counter. Administration → Taxonomy → Categories and Workspace settings get
+  "Rebuild the counters" for one scope and a date range (`POST`/`GET /settings/aggregates/rebuild`). A category
+  reprocess job keeps what it changed, review by review ("What changed",
+  `GET /settings/categories/reprocess/{job_id}/changes`, [categories.md](docs/categories.md)).
+- **A review-date index** ([categories.md → Review date windows](docs/categories.md#review-date-windows)):
+  review-date windows read their days from a new keys-only index, `gsi6-by-review-date`, so a large import of old
+  reviews no longer slows them. A new deployment uses it from its creation; an existing one after the steps in the
+  Upgrade notes.
+- **Data catalogues:** `GET /feedback/catalogue?dataset=projects|documents|personas|aggregates|settings|jobs|audit`
+  (MCP `feedback_get_catalogue` with `dataset`, and a dataset switch on Data Explorer → Fields) describes a project's
+  rows, its documents, persona rows, the `METRIC#` counters and voc-aggregates' configuration (`SETTINGS#`), job
+  (`JOB#`) and audit (`AUDIT#`) rows: each stored attribute's type, meaning, the step that sets it, its personal-data
+  class and its allowed values ([data-catalogue.md](docs/data-catalogue.md)). A project's other row kinds, voc-jobs'
+  rows and a shared ontology are not catalogued yet.
+- **Erasure tools for admins** ([source-policies.md](docs/source-policies.md)): `GET /settings/erasure` returns each
+  job's `report` and pages on (`?cursor=`, "Show older erasures"); an admin can resolve, with a reason, an erasure
+  whose participants part could not finish (`POST /settings/erasure/{job_id}/resolve-participants`), and lift a
+  person's refusal to the engineering agents' memory with a recorded reason
+  (`POST /settings/erasure/agent-memory-lift`). An erasure can name a room vote's anonymous ballot by the id the vote
+  page shows (`field: ballot_id`).
+- **PII in other languages**, opt-in per source profile (`pii_llm`,
+  [source-policies.md → Names and addresses in other languages](docs/source-policies.md#names-and-addresses-in-other-languages-pii_llm-80000)):
+  the enrichment model looks for names and addresses in the languages Comprehend does not read, before enrichment. Pay
+  per use, off by default.
+- **Web scrapers honour robots.txt** (RFC 9309, [scrapers.md](docs/scrapers.md)): a disallowed page is skipped, and the
+  scraper card, its status, its run log and Logs → Scraper runs say so (`skipped_by_robots`). An admin can mark a
+  scraper "Ignore the site's robots.txt" for a site they own, also through the assistant's scraper cards.
+- **Quarantine for refused messages:** a redact source's message that SQS keeps refusing is kept, redacted, under
+  `quarantine/` before a plugin ingestor drops it; a summary-only source's message is never kept. Retention, erasure,
+  the export and the hard delete reach them, and the Data Explorer shows them read-only.
+- **MCP tools** ([mcp.md](docs/mcp.md)): read-only feedback form tools, the Product tab (`product_get`,
+  `product_write`), the Documents Library (`library_search`), the prototype drafts, walkthrough and pins
+  (`documents_update_prototype_pin`), the leadership view (`insights_get_adoption`) and the engineering runs;
+  `documents_update` takes `restore_from`, `projects_get` takes `persona_ids` or `fresh_for`, `projects_generate` takes
+  `step: persona_evidence`, and `company_get_context` takes `design_system` and `my_objectives`. A token made inside a
+  workspace acts on that workspace only.
+- **Plan mode** ([assistant-plan-mode.md](docs/assistant-plan-mode.md)): a step can pick among options the user
+  approved, wait for an agent run it started, and import a company's reviews before it builds from them. Think steps
+  read Radar, participant lists and the feedback boards as the approver. On the chat page the assistant reads what is
+  set up and running.
+- **Push refreshes** ([realtime.md](docs/realtime.md)): the engineering run monitor, the Kiro CLI card and the design
+  system section refresh when their job ends. Polling stays the fallback.
+- **Runtime alarms** `aggregates-mismatch`, `engineering-pull-request-unrecorded`, `plugin-secrets-refused`,
+  `api-4xx-rate` and `retention-failures` (a retention run that died), with the retention runs' alarm also reading the
+  worker's Lambda errors ([deployment.md](docs/deployment.md)).
+- **Expiring project rows** (`-c enableProjectsTtl`, on by default for a new deployment, off for an existing one until
+  it deploys `-c enableProjectsTtl=true`; VocCoreStack records the choice in SSM `/[<prefix>-]voc/projects/ttl`, so
+  later deploys keep it, [deployment.md](docs/deployment.md#enableprojectsttl)): voc-projects expires review links 30
+  days past their expiry, their routing and registry rows and reviewers' daily rate rows, and each removal gets an
+  `AUDIT#delete` record from the table's stream. A value other than `true` / `false` fails the synth.
+- **Operator scripts**, each a dry run until `--apply`: `rebuild_radar_counters.py` ([radar.md](docs/radar.md)),
+  `replay_stream_failures.py` ([processing-pipeline.md](docs/processing-pipeline.md)), `remove_orphan_ballots.py`
+  ([prioritization.md](docs/prioritization.md)), `orphan_secret_keys.py`, which writes under the shared secret's
+  lease so a save made meanwhile is kept ([plugin-architecture.md](docs/plugin-architecture.md)), `rekey_feedback.py`,
+  which copies every review stored under an old brand key to its source key (one transaction per review, nothing
+  deleted or counted twice) and marks each scope done
+  ([data-lake-structure.md](docs/data-lake-structure.md#the-feedback-key-and-its-re-key-80000)), and
+  `attribute_json_uploads.py`, which records the source of each JSON upload made before 8.00.00 (from its import run or
+  its items), so a whole-source erasure deletes it instead of listing it for review
+  ([source-policies.md](docs/source-policies.md#delete-all-data-from-a-source)).
+- **A read-only check for a deleted workspace's leftovers:** the ops e2e spec `tests/ops-workspace-orphans.spec.ts`
+  (`E2E_OPS=1 E2E_ORPHAN_WORKSPACE=<ws id>`) looks in every table, bucket and the credentials path a completed hard
+  delete sweeps for anything it left behind ([multi-workspace.md](docs/multi-workspace.md#export-and-delete)).
+- **Smaller additions:** the assistant drafts matrix questions; the /chat filter panel has Usefulness; the Radar brand
+  list names the sources that feed each brand (`fed_by`); the prototype pins list pages on; the forms widget takes
+  `retryDelays`; the Android app form offers Review Language and Store Country; app review collections cut short by
+  time go on from a backfill cursor ([mobile-app-reviews.md](docs/mobile-app-reviews.md)); plugin manifests gain the
+  capabilities `issueAnalytics`, `scraperConfigs`, `connectors` and `ingestor.githubAppSignIn`
+  ([plugin-architecture.md](docs/plugin-architecture.md)); a superseded locked Prioritization row offers "Add a row
+  with the newer documents" ([prioritization.md](docs/prioritization.md)); an agent or workflow archived in a
+  workspace can be deleted for good (`?permanent=true`, recorded first).
+- **Who decides at an agent run's gate** is an option: `gate_decider` on a workflow (`human`, `ai`,
+  `ai_then_human`) with a per-agent override, bounded by the agent owner's way of working (AI-driven only for `ai`,
+  AI-assisted gets `ai_then_human`, Human-driven a person). The workflow editor's settings and an agent's Settings set
+  it ([autonomous-agents.md](docs/autonomous-agents.md)).
+- **The AI judge:** at an exhausted loop, a failed gate without a fail path or a spent budget it decides (`ai`) or
+  recommends (`ai_then_human`) on the agent's reviewer model; at most 2 more rounds by the judge per run, never more
+  budget, and an unusable answer waits for a person. Each decision is a journal event with its rationale, model, tokens
+  and the documents judged; the Runs tab and Home's decision cards show the recommendation or decision with its
+  rationale and confidence, and a recommendation is pre-selected in the decision form
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- **Workspace settings → Logs → System errors:** a workspace's admins see their own workspace's error lines
+  (redacted), never another workspace's; the deployment's admins see the deployment's lines as before
+  ([deployment.md → System errors](docs/deployment.md)).
+
+### Changed
+
+- **Region** ([deployment.md → Region](docs/deployment.md#region)): us-east-1 is the default region for a new
+  deployment. A new deployment in another region needs `-c region=<that region>`, and an existing deployment stays in
+  the region of its VocCoreStack with no flag. Web search's OpenAI GPT models are always called in us-east-1, and never
+  under `-c inferenceScope=eu` ([eu-deployment.md](docs/eu-deployment.md)).
+- **Administration has eight tabs** ([account-vs-admin.md](docs/account-vs-admin.md)): General, Sources, Taxonomy,
+  Privacy & access, AI models, Workspaces, Engineering agents and System. Each section has its own path,
+  `/admin/<tab>/<section>`, and the Account page's tabs are `/account/<id>`. Across the app a tab, a section or the
+  item open is part of the path, so Back and Forward move between them and a copied link opens the same place.
+- **Actions in the UI** ([kiro-design-system.md](docs/kiro-design-system.md)): a row of actions holds at most two
+  buttons and the rest go in a menu (for example the workflow editor's toolbar is Save and More).
+- **Privacy by default** ([source-policies.md → Sources without a profile](docs/source-policies.md#sources-without-a-profile)):
+  a new deployment redacts the personal data of every source without a profile, and a new source profile starts at
+  Redact on every deployment.
+- **PII checks never fall back silently** ([source-policies.md](docs/source-policies.md)): when Comprehend cannot
+  read a form submit, a Data Explorer edit or a voice transcript, the record is marked `pii_check: pending` and checked
+  again until it passes, its text then redacted in place. The Silver versions kept while it waited are redacted too,
+  each checked on its own text, and the change is recorded. Before, the regex rules' result was kept.
+- **Reviews are kept through a Bedrock outage**
+  ([processing-pipeline.md](docs/processing-pipeline.md#reviews-stored-pending-on-a-bedrock-outage-80000)): a review
+  whose enrichment still fails on its last receive is stored pending, redacted by its source policy, and reads "Not
+  analysed yet", never "Other", until an hourly re-enrich pass fills it in. It counts in its day's total and its
+  source only. Administration → System → Environment shows how many wait. Before, it went to the dead-letter queue.
+- **Retention windows are a platform setting:** a source's window and its legal basis live in one platform row that
+  every workspace's items take, edited by the deployment's admins through `GET`/`PUT /settings/retention-windows`
+  ([multi-workspace.md → The retention windows' platform home](docs/multi-workspace.md#the-retention-windows-platform-home)).
+- **Erasure finds the person's accounts** ([source-policies.md](docs/source-policies.md)): the users API remembers
+  which account each address names when it creates or deletes one (a key-only row, no address stored), so an erasure
+  by email still reaches a deleted account's rows. The deployment's erasure by email (without a source) deletes the
+  person's app and board accounts through the users API's own rules (never the last admin; refusals counted). An
+  earlier erasure of the same address in another case counts as the person's. A person's own address change takes
+  effect only once the new address is verified (both pools keep the original until then; no screen changes one).
+- **Erasure reaches more of the person** ([source-policies.md](docs/source-policies.md),
+  [briefing.md → Erasure](docs/briefing.md#erasure)): an erasure by email deletes the person's own conversations and
+  personal memories, and takes them off plans (a workspace's own and hidden ones), the flag rows they edited, a list
+  board's audience and sign-up row, the engineering runs' messages, reactions and knowledge packs, and a running Radar
+  "Scan now". An erasure by name also matches a form's `submitter_name`, board names and
+  membership names. A person erased by id also loses their +1s, a legacy scoring label with their username becomes
+  "Team member", and an older +1 delete record's address-derived id is replaced. The address leaves free text
+  (comments, pin replies, run journals, board text, product documents' records, proposals and the product context),
+  replaced by `[removed]` and counted (`free_text_redacted`).
+- **Erasure reaches every copy of a review:** an erased review is taken out of other people's conversations and
+  memories (each marked `erased_evidence`, a memory then embedded again), out of the morning briefs that cite it
+  (rebuilt from what remains), out of documents' derivations, persona jobs' results and the engineering runs started
+  from it; the Silver versions that still hold a value a later change replaced are deleted. An email item's inbox
+  original and content row go with it, a whole-file upload is rewritten without the erased records
+  (`files_rewritten`), a whole-source erasure deletes its uploads no item points at, an item received again on a later
+  day loses every date folder, and each S3 import item names its file. A
+  retention window, and an erasure that could not judge a product document, close the workspace's exports too, and
+  the exports' last sweep waits past an export's timeout.
+- **Erasure jobs** ([source-policies.md](docs/source-policies.md)): a workspace's own erasure runs the citation index
+  pass in its scope first and reads its last partitions again at its end, so late writes are reached. A row naming no
+  workspace is skipped, counted and alarmed instead of failing every erasure. One person's agent-memory erasure runs a
+  page a step. A run that died alarms and leaves a failure record; a stalled job reads failed; an invoke older than 40
+  minutes is dropped. Refused participants are tried again, up to two more passes.
+- **Every delete record is written before its delete**, or the delete is refused (503 `delete_not_recorded`): projects
+  (documents, personas, product docs, comments, Library items), boards, participants, conversations and design
+  references ([project-workspace.md](docs/project-workspace.md)). A persona's delete removes its objects before its row
+  and marks its review threads, and a project delete records the objects S3 refused and sweeps them again.
+- **Prioritization ballots have their own partition**
+  ([prioritization.md → Storage](docs/prioritization.md#storage)): each ballot is written there, and readers and
+  deleters reach both partitions until a board is moved with `move_ballots.py` (Upgrade notes).
+- **Silver versions:** a review's Silver version is written before its in-place change, and a change whose version
+  cannot be kept is not made (an edit answers 500, the processor retries).
+- **A plugin's circuit breaker no longer turns its schedule off:** only `PUT /sources/{source}/disable` does, and the
+  "Paused after repeated failures" notice says every run is skipped until the source is reset. A workspace's scheduled
+  run records its own run row.
+- **Feedback forms take at most 10,000 responses a UTC day each**, after which submit answers 429 `form_daily_limit`;
+  an admin can raise a form's cap to at most 100,000 (Settings → Daily responses,
+  `POST /feedback-forms/{id}/daily-limit`, [feedback-forms.md](docs/feedback-forms.md)). The widget asks for its
+  configuration again after a failed read, and the iframe page is cached 5 minutes by the browser.
+- **Secrets move to SSM** ([deployment.md](docs/deployment.md)): the CDN signing key pair and the deployment's
+  design-tool tokens are SSM SecureStrings (`/voc/cdn/signing-key`, `/voc/design/integrations`), copied once from their
+  secrets by the deploy (the same key pair, so no signed URL breaks).
+- **`POST /scrapers` and `POST /integrations/{source}/apps` require `mode`** (`create` or `update`; 400 without it).
+- **Persona generation adds by default:** a request that names no `keep_existing_personas` adds personas; only an
+  explicit `false` replaces them ([persona-generation.md](docs/persona-generation.md)).
+- **The AI-writing gate covers custom documents** ([ways-of-working.md](docs/ways-of-working.md)): an MCP client,
+  agent or plan step writes a custom document only for a person working AI-driven, and the assistant refuses a custom
+  document while the person's PR/FAQ or PRD writing is locked (TENETS.md tenet 3).
+- **Document sections list PR/FAQ before PRD** (tenet 2's order), and blank PR/FAQ and PRD outlines are in the reader's
+  language.
+- **Board requests as evidence:** agents, plan steps, MCP, Pursue and merges inherit the feature-request flag from the
+  personas and documents they build on ([feature-requests.md](docs/feature-requests.md)).
+- **Plans** ([assistant-plan-mode.md](docs/assistant-plan-mode.md)): the approval sends the page's window, language and
+  date basis, handed to every step, and a plan may hold 7 jobs, so the import → personas → PR/FAQ → PRD → prototype
+  plan keeps its PRD step.
+- **A threshold trigger counts within an automation's sources**
+  ([autonomous-agents.md](docs/autonomous-agents.md#triggers-and-budgets)): per category or per subcategory, from new
+  per-source counters that start with this release; until a rebuild covers the window, the run records
+  `counts_start`.
+- **An agent run's steps read exactly its scope** (`scope.sources`, and subcategories instead of their whole
+  category), and the persona, research and document routes accept `subcategories`.
+- **Usefulness** ([data-quality.md](docs/data-quality.md)): the product-term point reads a cue-word table for each of
+  the nine UI languages, in the review's detected language.
+- **Queue messages:** a field the queue does not declare is folded into the item's `metadata` before the source policy
+  redacts it, instead of refusing the review; a rating of 0 reads as no rating.
+- **Who asked is recorded:** a plan step's write records its plan beside the approver, and a built prototype and its
+  revisions record who asked for them.
+- **The feedback indexes** `gsi4-by-feedback-id` and `gsi5-by-channel` are keyed on `gsi4pk` and `gsi5pk` instead of
+  `feedback_id` and `source_channel` ([data-lake-structure.md](docs/data-lake-structure.md)).
+- **MCP:** tools are named by area (`feedback_`, `projects_`, `documents_`, …), and `tools/list` is about 9,810 of its
+  10,500 estimated tokens: descriptions are shorter and the id rules are stated once in the server's instructions
+  ([mcp.md](docs/mcp.md)).
+- **Plugins** ([plugin-architecture.md](docs/plugin-architecture.md)): a manifest's `minPlatformVersion` is enforced,
+  a recorded `integrity` hash is checked on every load, and platform code finds plugins only by capabilities (TENETS.md
+  tenet 5). An S3 import file of an unsupported type writes a `failed` import-history record.
+- **Logs:** `voc-chat-stream` and `voc-plan-step` write every line as one JSON object, and an e2e request's lines,
+  plans and plan steps carry `test_run`, so `filter not ispresent(test_run)` drops e2e traffic. The cross-region export
+  functions get a 30-day log group, and with AWS WAF on each web ACL logs to its own `aws-waf-logs-` group for 30 days
+  with `Authorization` and `Cookie` redacted.
+- **Cost estimates price more** ([multi-workspace.md → Cost per workspace](docs/multi-workspace.md#cost-per-workspace),
+  [deployment.md](docs/deployment.md#engineeringmodelprices)): Opus 5, Opus 4.8, Sonnet 5, Sonnet 4.6, Haiku 4.5, the
+  Stability image models, Translate and Comprehend, from the AWS Price List, beside the 5.5 models and Fable 5.2; a
+  Claude Haiku 5.5 call past 100,000 prompt tokens at its long-context price; a model with no price at the dearest
+  figure of each part. A `-c engineeringModelPrices` row that names no cache part prices cache reads at its input and
+  cache writes at 1.25 times it.
+- **The engineering images run Python 3.15** ([deployment.md](docs/deployment.md#engineeringimages)): the harness
+  runs on one pinned CPython 3.15.3 at `/opt/voc/python` in every image, and a repository under test on the python
+  image builds with Python 3.15 (3.12 before), so a repository that pins a release with no Python 3.15 wheel fails its
+  dependency step.
+- **The standalone feedback board page** shows its own workspace's or the deployment's brand.
+- **Signing out in one browser tab ends the session in the other tabs too.**
+- **The workspace export and delete jobs reserve Lambda concurrency:** `voc-workspace-export` 10 and
+  `voc-workspace-delete` 2, beside the MCP endpoint's 20
+  ([deployment.md](docs/deployment.md#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)).
+- **The CDK app reads AWS at synth:** to detect the region and the projects' switch (`workspacesNative`) it calls
+  CloudFormation `DescribeStacks` on VocCoreStack and SSM `GetParameter`, with the new dependency
+  `@aws-sdk/client-cloudformation`.
+- **VocCoreStack holds managed policies the other stacks' roles import:** the Agents, workspaces, settings and
+  projects APIs' engineering, invoke and parameter grants, the write audit's three policies and, with
+  `-c workspaceDailyTokens`, the token cap's, which keeps VocApiStack under its resource and policy-size limits.
+- **Written down as by design:** one shared Web Reviews browser profile; engineering runs readable by administrators
+  only; accounts created by deployment administrators; a person's way of working and playbook the same in every
+  workspace; no sharing between workspaces in this release; the participants' ceiling of 5,000 emails a day for all
+  scopes together ([participants.md](docs/participants.md)); the synthetic document types (focus groups, interviews,
+  validation runs) never evidence.
+- **Docs** describe the release as it works, each workspace with its own, and the UI strings read correctly in all
+  nine languages.
+- **The quality gate** ([coverage-gate.md](docs/coverage-gate.md), [CONTRIBUTING.md → Quality gates](CONTRIBUTING.md)):
+  every production file of the frontend, Python and stream suites reaches the 80 % per-file coverage floor, so the
+  coverage baselines are empty, and branch coverage is printed, report-only. The backend's strict IAM check covers
+  every Python Lambda role. On CI pytest runs in two jobs and the audit steps in their own, and the dev-mock e2e run
+  takes three shards. The i18n check reads a reviewed list of values meant to stay the same as English.
+- Workshop Studio artifacts (`npm run generate:workshop-artifacts`) build a fresh deployment: `-c workshop=true`
+  (it needs `-c protectData=false`) leaves out what only an upgrade from an earlier release needs (the retired CDN and
+  design secrets, the identity pool kept for a 7.x import, the review registries marker reset, the retired shared
+  plugin secret on workspaces, the cut-over hold schedules); the engineering agents and the voice personas are off
+  in a workshop (their code lives in the CDK bootstrap bucket and image repository, which a Workshop account does not
+  have); `-c workspacesNative=true` and `-c enableProjectsTtl=true` are given, as a fresh deployment resolves them.
+  Every other deployment's templates are unchanged ([deployment.md](docs/deployment.md#workshop-studio-artifacts)).
+- **Feedback is keyed by its source alone:** `SOURCE#<source_platform>` (a workspace's
+  `WS#<ws>#SOURCE#<source_platform>`), never the brand, so changing `brandName` no longer splits a source's reviews
+  across partitions; the brand is a label on the review
+  ([data-lake-structure.md](docs/data-lake-structure.md#the-feedback-key-and-its-re-key-80000)). A workspace's
+  ingestion runs, webhook deliveries and reviews carry the workspace's own brand (Workspace settings → Brand), or none
+  (the review is then labelled with its source), never the deployment's. Until a scope's re-key is done, every reader
+  finds a review under either key: duplicate checks and refreshes, the feedback forms' cards, stats, submissions, Results
+  and Compare, and the feedback edits, Data Explorer's edit and the category reprocess write a copy's change onto its
+  original too; an erasure removes both rows and a workspace's hard delete reaches both. The feedback catalogue names the
+  source key, the brand label and the re-key's `rekey_of`, `rekeyed_to` and `rekeyed_at`.
+- **An erasure by a value rewrites a workspace's S3 import originals** (`ws/<ws>/raw/s3_import/`) instead of only
+  listing them in `files_needing_review`, through a role only voc-retention can assume; the worker's own role still may
+  not delete there ([source-policies.md](docs/source-policies.md#whole-file-archives)).
+- **An erasure by email takes the address out of plan mode's plans:** the goal, the approved plan, its summary, each
+  step's title, output and error and the plan's journal, for the person's own plans and every plan a workspace lists. A
+  deployment-wide plan someone else approved is not reached ([source-policies.md](docs/source-policies.md)).
+- **A raw-mode category reprocess runs each review under the stricter of its stored PII policy and its source's policy
+  today:** when today's is stricter it re-polices the stored texts (original text, title, URL, metadata; the author
+  removed; summary-only keeps the derived fields only) and keeps the Silver version redacted. It never loosens a review
+  ([categories.md](docs/categories.md)).
+- `period_days` is documented as the days an answer covers: the requested window held to the scope's data history (a
+  workspace whose reviews started today answers 1 to `days=30`).
+- TENETS.md says that a room vote's open and close are audited, and that a retention period saved before 6.00.00
+  without a legal basis keeps running by design (its editor warns, and its next save needs a basis).
+- **A second erasure in a workspace** is refused with a 409 that names the running one (`running_job`: job id, start,
+  step, end of its export wait), and Administration → Privacy & access shows a running erasure above the form and when
+  a start is refused. The retention worker logs `retention_phase` and `retention_exports_wait`
+  ([source-policies.md](docs/source-policies.md)).
+- The retired CDN signing-key secret is deleted with the stack, not retained (its key pair lives in SSM).
+- New deployments no longer get the two Secrets Manager secrets 8.00.00 retires (about $0.80 a month); an existing
+  deployment keeps them for its upgrade, detected and recorded per deployment (`-c keepRetiredSecrets`,
+  [deployment.md → Upgrading to 8.00.00: secrets to SSM](docs/deployment.md#upgrading-to-80000-secrets-to-ssm)).
+- Claude Opus 5.5's context window is recorded as 1,000,000 tokens (it was 200,000): the prototype build and the
+  agent conductor and reviewer budget their prompts on it.
+- Avatars and prototype links are signed with an expiry rounded to a 5-minute window, so the browser reuses its
+  cached images instead of downloading each avatar again on every page read.
+- Persona avatars declare their size and load lazily in lists, so pages no longer jump as they arrive and off-screen
+  avatars are not downloaded.
+- A new persona avatar is also stored as a 256 px WebP beside its original, and the app shows that copy (about 10 KB
+  instead of hundreds); avatars made earlier get theirs from a one-off backfill (Upgrade notes).
+- The document, persona and research jobs cache their prompt with Bedrock (Claude models), so a long PRD's
+  continuations re-read the earlier text at the cached price; a PRD's final step writes up to 16,000 tokens and a
+  prototype up to 64,000 before continuing.
+- **Revise from comments** no longer refuses a document over 60,000 characters: the document, its threads and its
+  evidence share the `documents` model's budget; the oldest resolved threads, then evidence reviews, are left out when
+  they do not fit (the prompt says how many; the result lists `left_out_thread_ids`), and only a document that cannot
+  fit with its open threads is refused. Prompt version 1.1.0 ([document-review.md](docs/document-review.md)).
+- The agent conductor may read the prototype under review (S3 `prototypes/*`, `ws/{id}/prototypes/*`, read only) for
+  the AI judge, and the assistant's agent run reads include the run's decision state and the AI judge's record.
+- Plans approved in a workspace before 8.00.00 stay where they are and keep working (read, list, cancel, step
+  decisions, export, erasure, hard delete); new plans are stored in their workspace.
+- **A faster local gate** ([coverage-gate.md](docs/coverage-gate.md)): `scripts/validate.sh --failed` reruns each test
+  step's failed tests first and stops if one still fails, then runs only the tests reached by the files changed since
+  that step's last green run (coverage not judged); after a failed pytest shard only that shard reruns. The new
+  `--incremental` does the same for every step and skips CodeQL, the audit synth and the detector tests while their
+  inputs are unchanged. A run without these flags, and CI, run every step as before.
+- **The AI judge also decides at an end step that asks for a person** (the "Needs a human" step a failed final review
+  leads to in "Reviews → Prototype"), when the gate decider is `ai`: it reads the final review's verdict and failed
+  checks with the documents and accepts (the run completes, the failed checks recorded as its open objections) or
+  stops. `ai_then_human` waits with the recommendation, which the person can keep; `human` and Human-driven owners are
+  unchanged ([autonomous-agents.md](docs/autonomous-agents.md#when-a-run-needs-a-human)).
+- **Bedrock prompt caching where a large prompt repeats** ([caching.md](docs/caching.md#bedrock-prompt-cache-80000)):
+  the documents the writing steps of one PR/FAQ share, a long answer from its second continuation on, the artifact
+  every persona of an agent's review panel reads, and the assistant's tool results from its second tool round on.
+  Claude 4+ models only, at most four cache points per request.
+- **A cache point only where a later call reads it** (measured live: the first version made the document chain about
+  16 % dearer, 1.62M input-token equivalents against 1.40M uncached): a document step no other step shares a prefix
+  with is one call and sends its prompt with no cache point of its own (each PR/FAQ's first step had written about
+  73,000 tokens that nothing read); the shared documents go first, before each writing step's own instructions, which
+  follow them in the same words (each writing step had re-written the same evidence behind its own system prompt); a
+  PRD's documents, read by its one writing step, are not cached; a continuation caches the answer from the second
+  continuation on, not the first. Expected: about 17 % fewer input-token equivalents on the same chain.
+- The cut-over report of the migration into `default` names the members the delta settled by sub; it is personal data,
+  the operator's to delete once read ([multi-workspace.md](docs/multi-workspace.md)).
+- The import wizard takes a reviews or tickets file up to 4 MB (was 10 MB, which one import request could not carry),
+  and Confirm says when a file is still too large once sent. After a failed survey import, Back then Continue resumes
+  into the same imported form instead of making a second one ([import-wizard.md](docs/import-wizard.md)).
+- Operator scripts: `remove_orphan_ballots.py` and `move_ballots.py` with `--workspace … --apply`, and
+  `delete_retired_tokens.py` when it finds a workspace's row, need `--workspaces-table` (or `WORKSPACES_TABLE`), so
+  each delete record is copied into the workspace's own audit; `backfill_conversants.py` takes `--workspaces-table`
+  (else the core stack's table) and leaves a workspace that is not active alone.
+- The engineering reviewers' `aws-security` checklist accepts the `DefaultPolicy` that CDK grant methods generate and
+  refuses only hand-written inline policy documents; the agents' serverless guidance prices SnapStart and keep-warm
+  pings as standing costs (opt-in behind a flag, tenet 7), and the CI templates they compare against grant only
+  `contents: read` and check a pull request's commits against its base on a full checkout.
+- A user granted some sources gets complete dashboard totals again: the grant is pushed into the item walk's DynamoDB
+  filter (the granted ids plus every stored source name keying to one, read once a minute from the source counters),
+  so the row cap counts only reviews the user may see. Over 100 names, or when that read fails, the grant is applied
+  after the read as before, and a source first stored within the minute appears after the next read
+  ([categories.md](docs/categories.md)).
+- AI assistant: web search stays on by default for new browsers, and the upgrade keeps the choice a person stored:
+  someone who switched web search off finds it off.
+- **Quotations in documents are checked before they are stored**
+  ([project-workspace.md → Lineage](docs/project-workspace.md#lineage)): a generated, merged or Revise from comments
+  PR/FAQ or PRD, an autonomous writer's save (MCP `documents_create` / `documents_update`, a plan step, an agent,
+  custom documents included) and the AI assistant's Create document and Update document cards check every quotation
+  against the reviews the prompt held, or the document's own reviews re-read with the writer's access (at most 200,
+  within 10 seconds). A quote found word for word gets its review's citation; any other (a persona's or a leadership
+  quote, a paraphrase, a translation) is marked "(illustrative quote)" in the document's language, and one the earlier
+  version held keeps its mark or citation. Text in code and a UI label named as one are left alone. A PR/FAQ's or
+  PRD's methodology block records `quotes: {checked, verbatim, illustrative, carried}`, and a merged one now stores a
+  methodology block (the Documents tab shows its gaps, such as `no_evidence` when the merge used no feedback). A
+  person's own save, restore or saved proposal is never marked and carries no counts. The assistant's card shows
+  exactly the text its save stores, and is not raised when the check cannot run. A save citing more than 200 reviews
+  its document does not list yet is refused with a 400. The prompts ask for word-for-word review quotes and an
+  illustrative persona quote (prfaq-generation 1.4.0, prd-generation 1.2.0), and a merge writes in its
+  `response_language` ([document-review.md](docs/document-review.md), [mcp.md](docs/mcp.md)).
+- MCP: `tools/list` offers the five `engineering_` tools only to a write token its scope's admin minted (inside a
+  workspace, that workspace's admin at the mint), and each call still re-checks the minter live; a member made admin
+  after minting a token mints a new one to see them. `GET /connect/tokens` inside a workspace answers
+  `can_mint_agent_runner: false`, so the Connect page no longer promises `agents_run` there ([mcp.md](docs/mcp.md)).
+- Mobile app reviews: an iOS or Android run names on its run row (`errors`), once per run, each stored connector it
+  skipped because its store id fails the run's check; a Run now of one app names only that app's
+  ([mobile-app-reviews.md](docs/mobile-app-reviews.md)).
+- Feedback forms: a report's AI summary that read a response an erasure has since removed says "This summary read
+  responses that are no longer stored" (`withheld: 'gone'`, over MCP too) instead of reading as an access problem, and
+  a long open-text question is free text whatever its `input_type`, quoted in the report as the AI summary reads it
+  ([feedback-forms.md](docs/feedback-forms.md)).
+- Engineering flows: at a quality gate, a committer's task is refused while the run's way of working holds commits
+  (Human-driven, AI-assisted); the coordinator posts the fix as a fixer's patch, which the flow's commit step commits
+  under its own go. The coach's benchmark step is admitted on its worst case (its cases × 2 skills × a case's token
+  budget at the role model's price, plus its VM time) against what is left of Learn's share of the run's cost cap, so
+  fewer benchmarks run on runs with small cost caps ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- Leadership view: the daily rollup counts each scope's assistant conversations on its own partition of a new
+  voc-conversations index, `gsi2-by-scope-kind-updated-at`, so a workspace's count no longer reads every workspace's
+  conversations; both conversation writers store `scope_kind` on every assistant conversation
+  ([leadership-view.md](docs/leadership-view.md)).
+- The migration into `default` has a new M2 step, `engineering-audit`: it copies the deployment's engineering audit
+  trails in voc-agents (the engineering, connections and settings audits, the setup guide's history, the agents' pause
+  history) into default's, each only if new, turning a username on a row into the account's id (a name no account
+  holds is left off the copy) and keeping the originals, so default's export lacks none of them. M1 accepts a
+  deployment that saved the engineering setup guide, and M2 copies the guide into default
+  ([multi-workspace.md](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4)).
+
+### Deprecated
+
+- **Kept for one more release, then removed:** the Cognito identity pool (now without a role), because the deployed
+  7.x VocApiStack still imports its id; the two retired secrets the design-tool tokens and plugin credentials moved out
+  of, created only on an upgraded deployment (`-c keepRetiredSecrets`, recorded per deployment) and never on a new one
+  (the CDN signing-key secret is deleted with the stack: its key pair lives in SSM); the email inbox's S3 → intake
+  queue statements, so a 7.09.05 inbox
+  upgrades to 8.00.00 directly ([email-intake.md](docs/email-intake.md)); and the prioritization ballots' reads and
+  deletes in the boards' own partitions ([prioritization.md → Storage](docs/prioritization.md#storage)).
+
+### Removed
+
+- **The MCP tool names from before the area names** (`list_projects`, `search_feedback`, …) answer JSON-RPC
+  `-32602 Unknown tool`, audited as `unknown`. `projects_get` no longer answers the flat `documents` list; read
+  `document_sections` ([mcp.md → Removed in 8.00.00](docs/mcp.md#removed-in-80000)).
+- **The identity pool's authenticated role and its role attachment**, so the pool hands out no AWS credentials;
+  `config.json` no longer carries `identityPoolId`, and VocCoreStack has no `IdentityPoolId` output.
+- The plugin manifest key `infrastructure.ingestor.selfInvoke`: every scheduled ingestor may invoke its own function,
+  and a manifest that still sets the key fails to load ([plugin-architecture.md](docs/plugin-architecture.md)).
+- In-app query links (`?tab=`, `?section=`, `?doc=`, `?view=`, Company's `?tab=mine`) are no longer read; each place
+  is a path instead.
+- The aggregator no longer brings down a pre-6.x persona row when it reverses an item; `rebuild_aggregates.py` zeroes
+  those rows, and `/metrics/personas` no longer flags a row at 0.
+- The engineering skills' never-routed shared seed, the unused text diff renderer and the agent memory store's
+  pending-drafts read; template adoption stays the way skills are seeded.
+
+### Fixed
+
+- **A project's delete removes its review links and their comment threads**, each recorded; before, both outlived the
+  project ([document-review.md](docs/document-review.md)).
+- **Alerting's alarms read the deployment's `Deployment` dimension** beside the service, so two deployments in one
+  account and region no longer fire each other's alarms; the aggregates-mismatch metric and its alarm carry it too.
+- **The assistant offers the participants tools only to administrators** ([participants.md](docs/participants.md));
+  before, anyone else got tools that could only answer 403.
+- **A fresh install of VocApiStack no longer fails on API Gateway's throttle**: the public routes' request models are
+  created before every route, so a first deploy no longer rolls back on a `429 Too Many Requests`.
+- **A review with an empty stored field opens:** a feedback item stored with a `NULL` optional text field (for example
+  `problem_summary` or `persona_name`) no longer shows "Feedback not found" on its page.
+- `DELETE /feedback-forms/{id}` with an unknown id, or a second delete, answers 404 "Form not found" (before, 200).
+- Two administrators who demote, disable, delete or revoke each other at the same moment can no longer leave the
+  deployment without an enabled administrator or platform admin: the second answers 409
+  ([account-vs-admin.md](docs/account-vs-admin.md)).
+- Saves made at the same time to the shared plugin settings no longer overwrite each other: changes to different keys
+  are both kept, a change to the same key is a 409 ([scrapers.md → Write rules](docs/scrapers.md#write-rules)).
+  `PUT /settings/sources` no longer replaces a profile list another admin saved since it was read (409).
+- Ingestion: a message whose item would pass DynamoDB's 400 KB is refused before its model call; a refused review whose
+  id changes every run no longer holds its source's watermarks back for good; a web reviews page given up after
+  repeated failures no longer stops the pages after it; a GitHub issue that leaves the Labels filter refreshes its
+  stored copy; app-review runs skip an app whose store id is malformed; two web reviews runs at once no longer lose
+  each other's learned outcomes.
+- Source policies, the restricted-source rule and source grants bind a scraper named outside the id format to its key
+  (`Shop Reviews` → `shop_reviews`) ([source-policies.md](docs/source-policies.md)).
+- The project sharing dialog's member search pages through the directory and says when more people match.
+- The browser's saved settings (time range, date basis, cached brand) are each signed-in person's own.
+- A Radar review imported twice is counted once in the daily counters; a channel-filtered sample breaks its ties by
+  usefulness; a duplicated prototype's pins go to its own form; a document title ending in several "(vN)" suffixes
+  stays in its series.
+- A teardown with `-c protectData=false` deletes the deployment's Radar Exa key parameter ([radar.md](docs/radar.md)).
+- Workshop Studio templates fit CloudFormation's 1,000,000-byte template limit again (VocProcessingStack's was
+  1,057,239 bytes): the converter writes them compact, compacts them losslessly (`scripts/compact-template.mjs`:
+  joins as one `Fn::Sub`, implied `DependsOn`, default deletion policies, short export names, unused metadata), and
+  stops the build when one is past the limit (a warning at 90 %). It no longer writes an S3 code location beside a
+  container-image Lambda's image, no longer reads digits of a CDK export name's hash as the account (which broke the
+  imports of VocCoreStack's exports), and fails the build when an import names no converted stack's export.
+- **The Autonomous Product agent runs in a workspace:** it creates and works on that workspace's projects as its owner
+  (at most an editor, never admin) and keeps edit on the projects it created. Before, every run in a workspace failed
+  at "Choose or create the project" with 403. An agent of another workspace, or the deployment's, still gets nothing
+  there; its new project goes to the category owner only when that person is an editor or admin of the workspace, else
+  to the agent's owner ([autonomous-agents.md → Identity](docs/autonomous-agents.md#identity)).
+- **The built-in "Reviews → Prototype" workflow writes the PRD:** every new Autonomous Product agent's copy has a
+  **Write the PRD** step after the personas agree on the PR/FAQ and before the prototype, in the methodology's order;
+  the PRD reads the run's PR/FAQ and the final review checks the PRD too
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- **Plan mode** ([assistant-plan-mode.md](docs/assistant-plan-mode.md)): a step title's 120-character limit is in
+  `propose_plan`'s schema and the plan rules, and a longer title is refused with the step, the field, the limit and its
+  length, so the assistant fixes it in one retry. A step may declare (`produces`) only an output it records (each
+  write's and wait's outputs are listed in the doc's Outputs section); the assistant and `POST /agents/plans` refuse any
+  other at the step instead of the plan failing at run time. A PRD after the plan's PR/FAQ builds on it: the PR/FAQ
+  job's wait records the document's id and `propose_plan` adds it to the PRD's `document_ids`, so the PRD no longer
+  says "made without a PR/FAQ: it was not selected"; a prototype step can take `source_prfaq_id` / `source_prd_id`
+  from those waits. A step that fails because an earlier step recorded no output says why no retry is offered.
+- **An uploaded design-system screenshot or HTML page is read once its file lands:**
+  `POST /settings/design-system/references/{id}/refresh` is its upload-complete call (a file not in the bucket is a
+  `409 not_uploaded` and the reference shows Failed with the reason), the web app makes it after every upload, and a
+  read or failed upload offers Fetch again. Before, an upload stayed "Reading…"
+  ([company-context.md](docs/company-context.md)).
+- **A persona review no longer loses personas whose answer was long:** each reply fits one model call (6,144 output
+  tokens, never continued), and a persona whose review is not filed carries a `reason` (`call_failed`, `cut_off`,
+  `unreadable`) that the comment panel names; the log gives the reply's shape, never its text
+  ([document-review.md](docs/document-review.md)).
+- A website the capture browser cannot read because of a server error also points to the screenshot / HTML upload, and
+  docs/company-context.md says what a site that walls the browser shows.
+- **Deleting a feedback-board request or +1** (or a board with its requests) deletes its raw copies too: the route
+  records a sweep row first and voc-retention empties the folder; a sweep that did not run is done by the next erasure
+  of its scope ([feature-requests.md → Raw copies](docs/feature-requests.md#raw-copies)).
+- **A person's erasure in a workspace no longer waits 16 minutes** when no export is running there: it ends in seconds
+  and the workspace's next erasure can start. A running export is still waited for, so it cannot write the erased
+  person back.
+- **Updating VocProcessingStack no longer fails on the retention worker's policy size** ("Maximum policy size of 10240
+  bytes exceeded"): the worker's object-writes policy is created only after its default policy has shrunk, and its S3
+  statements are joined, so the role's inline policies stay at 8,529 of 10,240 bytes during and after the update.
+- docs/source-policies.md no longer says a running Radar "Scan now" escapes an erasure.
+- **A dialog or side sheet opened on a document's page** (Versions) is no longer covered by the assistant's launcher
+  and floating panel, which took the click on its Close button: every dialog now renders at the top of the page, above
+  both ([kiro-design-system.md](docs/kiro-design-system.md)).
+- **Documents a model reads are budgeted by its context window, not fixed character caps:** a PRD read its PR/FAQ as
+  the first 3,000 characters (an agent's PRD said the PR/FAQ text was missing), a prototype its PRD and PR/FAQ as
+  12,000 each, a revision its prior HTML as 24,000, a merge 8,000 per document, research 5,000 per reference, the
+  persona review 60,000, the walkthrough draft 12,000 and Validate's criteria 40,000. Each now reads its documents
+  whole within the model's budget ((window − its answer and a 24,000-token frame, at least 40,000) × 0.5 × 4
+  characters: 1,920,000 on Claude Sonnet 5.5 and Opus 5.5); the document the methodology puts upstream comes first,
+  other references and the feedback corpus share what is left, and a document is cut only when it alone passes its
+  share, the prompt then saying so. Each call's input tokens stay on its `bedrock_usage` log line
+  ([project-workspace.md](docs/project-workspace.md)).
+- **The step that writes a PRD reads its PR/FAQ:** each step of the PR/FAQ and PRD chains reads only the previous
+  step's answer, and the reference documents reached the first one alone, so the PRD's writing step saw the solution
+  design and never the PR/FAQ (the agents' PRDs said "The agreed PR/FAQ was not included with this request"). The
+  document the methodology puts upstream (a PRD's PR/FAQ) now also reaches every step whose text is the document, as
+  the first step reads it; a PR/FAQ, which has no upstream document, is unchanged
+  ([project-workspace.md](docs/project-workspace.md)).
+- **A workspace's erasure no longer fails at its first step:** the pass that indexes the workspace's conversations
+  before an erasure (the review citations) read each member's conversations with a field the retention role was not
+  allowed to read, so every erasure inside a workspace (an erase by email, and the one a person's delete starts)
+  ended "Run failed" before deleting anything. The role may now read those keys and the last-change time, in a
+  workspace's partitions only ([source-policies.md](docs/source-policies.md)).
+- **A prototype's words are in its markup:** the builder no longer fills buttons and labels from a script at load
+  time, which the persona reviews, the final review, the outline, the walkthrough draft and Validate cannot see (a
+  rebuilt prototype read as "most buttons are unlabelled") ([prototype-builder.md](docs/prototype-builder.md)).
+- **An agent's final review and persona panel read each artifact whole:** the final review read the first 12,000
+  characters of PRDs of 17,000 to 23,000 (and 20,000 of a PR/FAQ, 12,000 of a prototype) and failed them as
+  "truncated mid-sentence". They now read the PR/FAQ, the PRD and the prototype whole within the reviewing model's
+  window budget, and are told, outside the DATA block, when one goes on past its share
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- The branded invitation email is back, per workspace (its own brand, design system and logo), with a 7-day temporary
+  password.
+- An engineering agent's Run now while a run is busy answers 409 (was 404).
+- An S3 import in a workspace (a source folder, an upload link, a reprocess) needs the `s3_import` plugin enabled
+  there (409 otherwise).
+- A workspace's admin can delete a Prioritization row whose project was deleted.
+- The engineering setup guide, and `GET`/`PUT /agents/engineering/settings` for a request naming no workspace,
+  answer 409 `moved_into_default` once the deployment's engineering agents moved into default, as every other
+  engineering route does.
+- The feedback re-key script (`scripts/retention/rekey_feedback.py --apply`) no longer reports the copies it has just
+  written as copies "from earlier runs": its line names them as this run's.
+- **The S3 import in a workspace** works in every workspace while the deployment enables the `s3_import` plugin: it
+  is deployment-only, so no workspace turns it on and a workspace no longer needs a plugin row of its own (before, a
+  workspace without one got 409 on every import). A paused trial starts no import (409), and a file that lands in its
+  folder through a link issued earlier is left in the bucket unread, its import history row saying "skipped: plugin
+  paused"; reprocess it once the trial is extended or converted
+  ([multi-workspace.md](docs/multi-workspace.md)).
+- **The agents' final review can check the prototype's design:** it reads the prototype's HTML source with its CSS
+  (styles, inline styles, fonts; scripts left out) beside the workspace's design system, within the model's window. It
+  read only the visible text, so "follows the company design system" could never pass.
+- **An agent that runs again in the same project reuses its personas** instead of adding more: when the project holds
+  the persona step's number, the step makes none ("Reused N persona(s)" in the run's journal); with fewer it makes only
+  the missing ones. A step param `fresh_panel: true` generates a whole new panel.
+- An erasure by email of a person whose account was deleted and re-created no longer fails at the board ballots phase:
+  every account the address names is carried and erased.
+- An erasure's whole-file rewrite leaves out a record only when the erased author, source id or CSV row id is in that
+  field's own column, so a rating or another column equal to the value no longer drops other customers' rows; a
+  rewrite cut after its new version was written finishes on the repeat instead of listing the file for review
+  ([source-policies.md](docs/source-policies.md#whole-files)).
+- An erasure finds the address in research notes, Library items and product documents by the shared boundary rule,
+  never as part of another address.
+- A rerun of an erasure that meets its own earlier re-key of a +1 the person gave again re-keys the new +1 instead of
+  failing `SupportKeptChanging`; a +1 delete record's workspace copy is replaced before the deployment's record, so a
+  rerun after a failed copy still reaches it.
+- Migration: M3's `resume` of a step 7 that already began goes on to the close instead of refusing
+  `last_check_refused` forever; step 7's tokens last check walks with the routes' own page cap (`--max-pages`), so a
+  large deployment's check can finish; M3's delta checks that every passage row of a gone Library item is the
+  migration's own copy before deleting any; M3's apply removes the pending tombstone of a copy whose source came back;
+  M4's rollback finds an erasure's record of a review link made since 8.00.00 instead of stopping `link_copy_changed`;
+  a refused reviewed dry run leaves no orphan report or `.sha256` file; copy steps that stop on an object keep the
+  object engine's own reason ([multi-workspace.md](docs/multi-workspace.md)).
+- `replay_stream_failures.py` counts a message it could not release and always prints its summary;
+  `enable_all_plugins` skips deployment-only plugins and paused trials and reports a refused pair instead of stopping.
+- A persona, research or agent read scoped to subcategories reads those subcategories' reviews.
+- A category reprocess job that hands over writes its change comparison first, so no rewritten review is missing from
+  it, and the comparison stops listing at about 300 KB, so long labels never stop the job.
+- A review-basis metrics read with a source, channel, urgent or facet filter, or by a caller restricted to some
+  categories or sources, walks the processing days with the filter pushed down, so a small source is no longer
+  undercounted; the review-date read stops on the request's time budget instead of timing out
+  ([categories.md](docs/categories.md)).
+- The adoption rollup checks its deadline before the conversation counts and the agent runs, so a long scope is cut
+  short and handed over instead of timing out with nothing written ([leadership-view.md](docs/leadership-view.md)).
+- A Radar review that still owes its PII check or its enrichment after an outage is retried and dead-lettered
+  (`RadarPendingRefused`), never stored pattern-redacted or unenriched for good: redrive the processing DLQ once the
+  outage is over ([radar.md](docs/radar.md)). Radar's compare and page, for a caller whose source access hides one of
+  your sources, read their categories concurrently, so a large taxonomy stays inside the route's time limit.
+- A review lookup no longer reads every DynamoDB validation error as a missing index (which answered 404).
+- A late upload into a workspace whose delete runs to its end in one invocation is swept too, never left in the import
+  bucket (D5; [multi-workspace.md](docs/multi-workspace.md)).
+- Renaming a workspace that the deployment's move has not opened yet answers a 409 that says so and writes no audit
+  row, instead of "reload and try again" forever.
+- The model's name and address pass (`pii_llm`) replaces whole words only: a short name no longer cuts other words
+  such as "Analysis" ([source-policies.md](docs/source-policies.md)).
+- The import wizard refuses a workbook whose rows would pass the response limit (`table_too_large`: save it as CSV)
+  instead of failing with a bare gateway error ([import-wizard.md](docs/import-wizard.md)).
+- A GitHub Issues run whose GitHub App cannot sign in (no engineering agents, or an App its scope did not connect)
+  fails and counts toward the circuit breaker instead of ending "completed" with nothing read; a breaker trip leaves
+  the schedule as it is, and the setup card says a run signs in with its own scope's App
+  ([github-issues.md](docs/github-issues.md)).
+- A survey import into an imported form fails before writing anything when the processing queue is not configured,
+  instead of reporting every row imported; an imported form keeps its answered questions locked even when the import's
+  mark was lost.
+- Putting a form live in a workspace answers the saved form as stored, so the editor's next save is no longer refused
+  as "changed by someone else"; deleting an unknown form id answers 404 "Form not found" in either scope.
+- Deleting a feature request (or its board) removes the raw copies of every +1 it deletes, also past 2,000 +1s or one
+  given during the delete (D5; [feature-requests.md](docs/feature-requests.md)).
+- A form's AI summary reads each response once across its pages, so one arriving while it reads no longer fails it,
+  and a temporary read failure says "try again" instead of "The form was deleted"
+  ([feedback-forms.md](docs/feedback-forms.md)).
+- The embeddable feedback widget never draws a form the page destroyed, or a second form after a new `init`, when a
+  config read it was retrying answers late ([feedback-forms.md](docs/feedback-forms.md)).
+- The AI judge waits for a person when it cannot read the run's documents or journal (the projects Lambda unreachable
+  or timed out), instead of failing the run, and reads the newest 500 journal events of a long run
+  ([autonomous-agents.md](docs/autonomous-agents.md)).
+- The Agents API starts in a deployment built with `-c engineeringAgents=false` (the judgement routes no longer import
+  the engineering package at load).
+- A workspace's engineering agents start runs from GitHub issues again (the issue claim is written with the run in the
+  workspace).
+- A PR/FAQ, PRD or research step on imported or copied personas with no evidence carries the "personas without
+  evidence" warning again.
+- The agent decision email checks who the run is for before reading their account, and counts the people it could not
+  reach before its timeout (`out_of_time`).
+- An engineering agent with no daily cap of its own is skipped as `daily_cap` once it ran today (its default, one a
+  day), instead of reading the repository on every tick.
+- `GET /agents/engineering/knowledge/<connection>` says `truncated: true` when a connection has more than 5,000 pack
+  rows.
+- A plan's end is retried when an approval of the same person's next plan writes their plan slots at the same moment,
+  so the plan no longer stays running and holding a slot.
+- A workflow whose assertion names a check that is not text is refused with a 400 naming the rule (it was a 500); a
+  change of an engineering flow's inputs shows in the save preview's diff.
+- Deleting a composed Prioritization row no longer reads the whole board (it failed on a large board).
+- Merging documents reads every page of a large project (selected documents past the first 1 MB were dropped).
+- A product source deleted while Extract runs is skipped instead of failing the extract.
+- Project → Validate: "Read criteria from the PRD" no longer overwrites criteria someone saved while it ran (unless
+  asked to replace them); a malformed AI answer (an id that is not text) no longer fails the plan or the synthetic
+  run; saving the criteria no longer throws away the card's unsaved tasks, nor the other way round.
+- A voice interview whose save meets a passing AWS fault is kept and saved on the next read, never deleted, and a
+  transcript part that cannot be read is never dropped ([voice-personas.md](docs/voice-personas.md)).
+- A persona focus group in a workspace at its daily token cap ends with the cap's message instead of a "finished"
+  group with no answers.
+- Deleting a user no longer removes their workspace memberships when the delete then fails (the address is remembered
+  first).
+- OAuth sign-ins (Kiro and other MCP clients) no longer show as personal tokens on the Connect page or count against
+  the 10 active tokens.
+- A source-profiles save that meets another admin's save says which changed (the default PII policy or the profiles).
+- Turning the morning brief's email off in one workspace while turning it on in another no longer leaves the second
+  without email.
+- Home's "Create a feedback form" step is no longer ticked by an AI form draft that was never saved.
+- With `-c protectData=false`, the deployment's Radar Exa key is deleted only while VocProcessingStack itself is being
+  deleted, never on the rollback of a failed update ([radar.md](docs/radar.md)).
+- With the administrators' hard cap on, a person's Restart or Resume of an engineering run is capped at what is left
+  of the flow's month and holds it, as a first start does (a flow with nothing left starts no child), and a raise of a
+  run's cost cap counts the flow's other live runs' holds and raises the run's own hold in the same transaction; the
+  ceiling is read on the month the run's start held in.
+- Engineering readiness refuses Enable for a GitLab connection whose project access token expired, and its hard-cap
+  check counts what the flow's live runs hold, as a start does.
+- An MCP client's engineering run requests keep to their caps (3 a token, 20 in all) and are asked once per Run now,
+  also when two are asked at the same moment or more than 100 were asked in a day: the later one is declined, saying
+  why ([mcp.md](docs/mcp.md)).
+- A connection's own benchmark cases keep to 200 per connection, retired ones included, so their list is always whole
+  and a retirement never answers 404 for a stored case; a case holding a lone surrogate is refused with a 400. A skill
+  benchmark whose result reads but which the gate cannot decide books its tokens to the run's Learn spend.
+- A repository's go.mod and pom.xml are read in linear time, and workspace member and CODEOWNERS globs are matched a
+  path segment at a time, so a hostile file or pattern can no longer hang the impact and layout reads; a malformed
+  gate, triage or tenets record no longer stops a step's assertions from being recorded; a cross-run Learn pass that
+  fails after its week's claim records the week as failed, saying why.
+- A retried engineering start whose read of the starter's way of working fails is refused, saying so, and leaves the
+  live run alone (it moved an active run with a working coordinator to a person).
+- An engineering session's status file with a token count off its shape (a string, a float, a negative, Infinity)
+  reads that count as 0, instead of failing the runner's status read and, three in a row, the session.
+- A Kiro engineering session nudged once is nudged again, not ended, at a later turn end once it has called a tool or
+  been steered or continued since, as the Converse loop is.
+- An administrator's rollback of an engineering skill that committed is answered as done even when the version it
+  replaced cannot be read for its announcement (its reason says so), instead of an error that a retry met with 409.
+- An engineering agent's start whose invoke fails in the Lambda service (a `ServiceException`, or any error but a
+  refusal before the function runs) keeps the run open and its lock held, as a timeout does, so a trigger can no
+  longer start a second run beside a live one.
+- Agents → Automations → Set up (Fix on "Can't run"): an automation whose repository connection was removed starts
+  from a connection it can use, so Save no longer sends the removed one again.
+- Signing in after the deployment's API endpoint changed (a replaced VocApiStack) no longer signs the person out in a
+  loop: the saved browser config takes `config.json`'s endpoint again.
+- A workspace's admins, and platform admins who entered a workspace with an editor or viewer membership, see what the
+  server lets them do: Leadership, the Library's writes, Describe your form, a drafted form card, deleting a
+  participant list, a person's erasure, Build from this PRD, and Administration → Sources' connection settings and
+  Reset follow the role the API applies, and a refused save is said.
+- Projects → Compare and merge keeps the dialog open and marks a ticked change that no longer fits as a conflict,
+  instead of dropping it silently.
+- Links in assistant answers, a run's pull request and a docs pull request are clickable only for safe addresses (a
+  `/\t/host` link is no longer taken for an in-app page; the pull request links need http(s)).
+- Administration → Sources: retention windows saved before a failed profile save are no longer reverted; the
+  deployment's erasure, run inside a workspace, warns by the deployment's schedules.
+- Agents: Save in the leave-page prompt explains why a shared flow cannot be saved there; the Set up drawer saves its
+  own flow's budget and names the Flows page for a shared one; a run's layout survives switching runs; a token go is
+  offered only when one token matches; an unreadable caps raise holds Send; Create from a skill reads every accepted
+  version.
+- A reference upload whose completion call was dropped is retried, so it no longer stays at "Reading".
+- Data Explorer treats `quarantine/` as read-only like the server; the contact question's policy link opens the
+  workspace's own settings inside a workspace; an unknown response id reads at most 20 pages.
+- Data sources: an app card whose run row has no start time no longer polls forever, and Run now comes back.
+- The category reprocess panel says when a platform admin inside a workspace cannot read the source list, instead of
+  hiding the picker.
+- The usefulness band of an untranslated review in another language again counts the English product words it mixes in
+  ("Update", "Login") ([data-quality.md](docs/data-quality.md)).
+- The AI model settings, the `#` list with the Library off (it shows the limit) and the playbook's brief subscription
+  step (seen at once) read their data safely.
+- The category reprocess panel's source picker works for a platform admin who entered a workspace:
+  `GET /settings/categories/reprocess` also answers `sources`, the scope's known source ids, under the reprocess
+  route's own gate (`null` when they cannot be read), and the panel reads them there instead of the erasure list
+  ([categories.md](docs/categories.md)).
+- Voice personas: the citation calls after each persona turn are counted to the session's workspace. The transcript
+  job logs their tokens as `Converse` usage lines, so they show in the workspace's cost, and, with
+  `-c workspaceDailyTokens`, they count toward its daily token cap once the transcript is saved
+  ([voice-personas.md](docs/voice-personas.md) → Cost).
+- GitHub Issues no longer archives an issue that left the Labels filter, or its comments, in the raw bucket when
+  nothing of it was stored: the ingestor and the webhook send such a copy inline, and the processor archives it only
+  when it refreshes a stored item (named on the item, so an erasure deletes it) ([github-issues.md](docs/github-issues.md)).
+- Web Reviews: an `auto` target that switches between the browser and web search no longer stores a recent or undated
+  review twice (each queued review names its other ids, `alias_ids`, which the processor's duplicate check reads), and
+  two short reviews by one author on one day relayed by a model are no longer stored as one. Stored reviews keep their
+  ids. The raw copy of a review skipped this way is recorded on the stored review (`also_archived_as`), so an erasure
+  of that review deletes the copy too, every version ([web-reviews.md](docs/web-reviews.md)).
+- A workspace export deletes its work objects once nothing reads them (each hand-over the previous part's tail; a
+  completed or failed export, one that fails on an unreadable run state included, all of them) instead of leaving
+  them to the 10-day lifecycle rule.
+- Erasure jobs: a finished job no longer keeps `waiting_until`; a retried workspace erasure resolution writes one audit
+  row; a board audience's erasure record is put once per place, board and job; a deleted board row's sweep entry with
+  no readable `created_at` stays pending instead of closing over an unswept folder; a Radar review's erasure deletes
+  its content marker only while the marker is its own ([source-policies.md](docs/source-policies.md),
+  [radar.md](docs/radar.md), [feature-requests.md](docs/feature-requests.md)).
+- Deleting an app connector that is not in the list writes nothing; the processor reads a workspace's status afresh
+  before dropping a message too large to hold, so a delete cancelled moments ago loses none; a stale aggregates
+  rebuild freed by a reprocess start ends with its own job notice; a copied persona starts its own edit counter and
+  refresh time; the Library's retry refusal says a stopped item can be read again too; a retried document save with no
+  `edit_id` is one version even when the quotation check judged a quote differently on the retry; voc-retention waits
+  for every managed policy it uses at deploy; synth fails with a message, instead of granting silently, when two
+  engineering roles of a stack ask for different agent models or the `APP_VERSION` aspect cannot read a function's
+  variables.
+- Engineering agents: a Human-driven run ends saying it opened no pull request; the retrospective weighs a role's
+  carried people's-reaction failures past those other runs took (up to 50 rows) and logs any left unweighed; the code
+  knowledge base skips a malformed search row or call edge, and a change's impact answer says `truncated` when its
+  caps cut it; a long output line is read in pieces, a command output page (one ending at the 8 MB cap included)
+  never shows part of a credential, a failed final transcript flush drops no later events, and a file name near 255
+  bytes can be written; a role's shared skill is seeded once when two Skills visits meet, and a failed first seed no
+  longer blocks later ones; a Shut down resent while the agents save records its note once; the Understand run's
+  waiting detail stays within 500 characters; the node image warms TypeScript 6.0.3, ESLint 10.17.0 and Vitest 5.1.2,
+  the repository's pins.
+- Engineering benchmarks: a benchmark's spend (the larger of the result's and the session's token count, and its VM
+  seconds) is booked in the run's Learn spend and the ledger on every way out; its running token count no longer
+  freezes after a count write whose answer was lost; the platform's benchmark record of a coach's skill version is
+  now written (before, none ever landed).
+- Agents → Runs says when a background re-read of the run requests failed, above the requests already listed; Agents
+  → Knowledge says when a knowledge pack's overview stopped at its 5,000-row limit; Participants waits for a workspace
+  admin's role instead of showing the "administrators only" notice for a moment; Administration → Workspaces → Create
+  trial keeps Create off, saying the form templates are loading, until they are read; an engineering run's page lists
+  two reactions, or two task moves, of the same second reliably.
+- Radar → Compared with us: for a user whose source access hides one of your sources, the overall "us" side counts
+  reviews in every category, one that has since left your taxonomy included, and the whole-window side reads its
+  sources concurrently, well inside the 29 s limit ([radar.md](docs/radar.md)).
+- Daily token caps: a persona round (@mentions, `consult_personas`, focus groups) that meets the workspace's cap ends
+  at once with the cap's message, stopping and waiting for its other persona calls, instead of showing "no answer"
+  cards and calling the model again; voice personas count Nova Sonic's own tokens toward the cap (with
+  `-c workspaceDailyTokens`) when the transcript is saved, and the transcript job waits up to 30 seconds for the
+  relay's last usage record, so a session ended with End keeps its last minute's tokens
+  ([multi-workspace.md](docs/multi-workspace.md), [voice-personas.md](docs/voice-personas.md) → Cost).
+- The email redaction rule replaces an address whose local part holds an apostrophe or another character email allows
+  (`o'brien@…`) whole, and an engineering run's decision point (a failed checkout's error output) is stored with email
+  addresses replaced by `[EMAIL]` on its history row and current state, keeping the host of a `git@host:` or
+  `https://user@host/` line.
+
+### Security
+
+- **Pillow advisory CVE-2026-137940** (no fixed release yet): the avatar thumbnails decode only PNG and JPEG, the
+  image model's own output, and never use ImageMath, so the crafted-TIFF crash cannot be reached; the dependency
+  audit carries a reviewed ignore for it until 2027-03-30.
+- **Workspace isolation is tested on every route:** each API route is classified as workspace-scoped or not, and the
+  scoped ones answer another workspace's ids with the same 404 as a missing item. A new route that is not classified
+  fails the suite.
+- **Feedback forms are authorized per route on the server** ([feedback-forms.md](docs/feedback-forms.md)), closing the
+  gap that let any signed-in user change or delete any form: outside a workspace only the deployment's admins or the
+  creator change or delete; inside one viewers read, editors and admins create and change, and admins or the creator
+  delete. Readers who may not change a form see its responses through the `feedback_form` source's PII policy. The
+  signed-in routes answer with the app's own origin; only the four public widget routes answer `*`.
+- **Review link ids are stored only as a hash**
+  ([document-review.md → How a link's id is stored](docs/document-review.md#how-a-links-id-is-stored)): every row of a
+  link made since 8.00.00 is keyed by the SHA-256 of its id; the id itself sits only on the series' pointer while the
+  link is active, so `GET …/share` is unchanged. Reviewers' and an `anyone` board's posters' counters are keyed by an
+  HMAC under the deployment's own digest key (an SSM SecureString minted once at deploy).
+- **Credentials:** the deployment's shared plugin-credentials secret is encrypted with the deployment's
+  customer-managed key; on a deployment on workspaces no role can read or write it, and a plugin-settings request naming
+  no workspace is a 409 `workspace_required`. The integrations and scrapers roles are explicitly denied a workspace's
+  design-tool tokens and Radar Exa key.
+- **Narrower roles:** the chat stream, plan steps, metrics API, Data Explorer, forms Lambda, the project job Lambdas,
+  the research step, the chat API and the engagement API hold only the DynamoDB reads their code makes, none a Scan;
+  the document generator can no longer list the raw bucket's keys; a workspace's plugin config history is denied to
+  every role but its writers; the ballots' own partition keeps the ballot deletes off the scoring setup. voc-retention's
+  grants are split so each fits IAM's quotas: its guard Denies in one Denies policy of its own, an id-replacement Deny
+  pair per partition on its own table, and every S3 write in a second inline policy.
+- **Public and delegated callers:** a workspace's webhook computes the signature's HMAC even when the workspace routes
+  nowhere, so a large body takes the same time either way. The voice relay reads its session's evidence only through a
+  presigned GET of one object. An in-app micro-feedback answer opens only on its form's pages. An MCP credential reads
+  only its minter's objectives, an agent none, and no delegated caller writes them.
+- **The engineering agents are sandboxed:** each session is its own microVM with nothing in and only TCP 443 out, each
+  of its users held to its own allowlist through a proxy, and a person's go before a pull request. Skill versions,
+  role lessons and scorecards are written only by `voc-engineering-proposals`; only the PR reviewer comments on a pull
+  request, and only on the one its run was started on. The dependency filler refuses a missing or mismatched hash, any
+  host outside the public registries and any redirect. Self-managed GitLab hosts pass the SSRF rule and every request is
+  pinned to the vetted public addresses.
+- **A project-pinned MCP token** gets no feedback form tools, and its feedback reads leave out the stored contact
+  fields. Agent decision emails are sent only from `-c emailFrom` and re-check each person in Cognito first.
+- **Marketplace subscriptions are held to named listings.** The Bedrock model-agreement provider (VocCoreStack) and the
+  Fable data-retention resource (VocProcessingStack) may subscribe the account only to the Marketplace products of
+  the models they agree to (`aws-marketplace:ProductId`, `lib/utils/marketplace-product-ids.ts`), never to any
+  product; every `aws-marketplace:Subscribe` must carry that condition.
+- **CORS preflights answer the site's own origin** (with `Vary: Origin`); only the feedback widget's four public
+  routes, which run on customers' own sites, still answer `*`. `.kiro/steering/structure.md` lists every
+  unauthenticated route with its caller, its control and its preflight origin.
+- **No plain-password sign-in on the web app client.** It keeps SRP, choice-based sign-in (passkeys) and refresh;
+  `scripts/test-api.sh` signs in over SRP with `frontend/scripts/cognito-id-token.mjs` (the password read from
+  `VOC_TEST_PASS`, never put on a command line) ([deployment.md → App sign-in flows](docs/deployment.md#app-sign-in-flows)).
+- **App passwords need at least 15 characters** (was 8), with MFA on or off, as NIST SP 800-63B-4 asks of a
+  single-factor password; the sign-in page (new password, reset password) and Account → Change password check it too.
+- Log groups and the ECR repositories keep AWS-managed encryption by decision: the deployment's one customer-managed
+  key stays for the customer data stores, and no other key is managed.
+- voc-retention's rewrites of a workspace's S3 import originals run under their own role,
+  `RetentionWorkerImportRewriteRole`, limited to one workspace id's `ws/<ws>/raw/s3_import/*` (read, put, version
+  delete) and the bucket key.
+- A feedback board's raw copy archived after an erasure changed its request or +1 is swept (every erasure change stamps
+  `erased_at`, and the edit routes check after their archive), and an erasure that stops between its change and its
+  second sweep leaves a guard the next erasure sweeps; both kept the erased address before.
+- WAF logs (opt-in, `-c enableWaf=true`) redact the URI path, the query string and the Referer header, beside
+  Authorization and Cookie: ballot, review-link, OAuth and email-token ids never reach the log.
+- Engineering, retention and review-link grants are held to `default` and one workspace id per pattern, or to named
+  attributes (`dynamodb:Attributes`).
+- The engineering board refuses to act on a workspace's run for a request naming no scope.
+- Domain APIs read a workspace's member and META rows only through the resolver's attributes (never a member's email or
+  name).
+- Changing a workspace's Radar Exa key checks the caller's role fresh, so an admin demoted moments before is refused.
+- A chat run uses, and counts its tokens to, only a workspace its caller is a verified member of.
+- The aggregates rebuild (Administration) no longer scans voc-aggregates: it lists the deployment's counters on the
+  counters index, as a workspace's (`ws_counter` = `COUNTERS`).
+- A participant's erasure by id (Participants) starts its feedback-board erasure through the settings API as the
+  admin who asked, so the engagement API can no longer write an erasure job; inside a workspace it now needs one of
+  the workspace's own admins, as every erasure does.
+- A run's tenets and knowledge-pack drafts are written by the engineering proposals writer, so the runtime can no
+  longer replace a tenets or pack counter (and drop an acceptance or approval); the bus router and report builder
+  are denied the learning, repository, run-routing, write-claim and cache rows.
+- The Radar brand guard of a workspace has a partition of its own, so the Radar API can no longer write over a
+  source's config list; a guard written before keeps working until the next brand-list save moves it.
+- **One workspace can no longer use up the day's email sending of the others or of the deployment:** a workspace's
+  daily send cap is at most the deployment's new `workspace_daily_max` (1,000 by default, set by the deployment's
+  administrators in Administration → Privacy & access → Boards → Participant email, or with `PUT
+  /participants/settings`), and the deployment's own asks are counted apart (`SENDCOUNT#{day}` / `SCOPE#deployment`);
+  5,000 a day over every scope still holds. In a workspace the card's daily limit takes that maximum as its own
+  ([participants.md](docs/participants.md)).
+- A form report's AI summary is built from the form's stored answers that the person who asks may see (read by the
+  server through the forms API with their own category, source and workspace access), never from text the browser
+  sends; `POST /settings/form-reports` takes `{form_id, filters}` ([feedback-forms.md](docs/feedback-forms.md)).
+- An assistant plan approved in a workspace is keyed in that workspace (`WS#{ws}#PLAN#{id}`, listed per workspace), so
+  no other workspace's request can reach it by key; the export, hard delete and erasure grants name one workspace id
+  there, never a wildcard workspace ([assistant-plan-mode.md](docs/assistant-plan-mode.md)).
+- Every engineering-agent grant on voc-engineering (runs, skills, memories, scorecards, cross-run records, write
+  claims, cache claims, the sandbox record) and the scrapers API's workspace watermark reads name the deployment's
+  scope and one workspace id, never a wildcard workspace that could match another family's keys.
+- A workspace's morning brief builds its release-watch card from the workspace's own feedback only (D8).
+- A retention window that deletes a workspace's form test responses also closes and clears the workspace's exports
+  (D5).
+- A workspace export leaves out the assistant conversation a plan was approved from (a member's own), reads only keys
+  in its Scan of voc-engineering and reads those rows by key in the workspace's own partitions.
+- A workspace delete's audit rows (kept for good) name the workspace by id and slug, never by its name.
+- A failed paste import's job says "The reviews could not be parsed…", never an AWS error message naming the account
+  or a resource.
+- The persona's turns of a voice interview go through the PII redaction like the person's.
+- The assistant's `get_engineering_run` refuses a caller who is not an administrator itself, beside the toolset's
+  filter.
+- The engineering board's role is denied writes of the rows other code trusts (a run's routing rows, the broker's
+  write claims, the cache claims, the repositories' counters), as the router's and the report builder's are
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- The learning loop's writer and voc-retention read only the attributes they name of a run, a conversation, a memory,
+  a session cursor or a plan cap row: a read without a projection is refused.
+- The engineering checkout and dependency caches are kept per workspace: the cache writer fills in the run's own scope
+  (that workspace's connection credential and claim row), entries live under
+  `engineering/cache/<scope>/<connection>/`, and a session may mount and read only its own scope's prefix; before, a
+  workspace run's fill used the deployment's credential or was refused, and two workspaces' connections of one id
+  shared one cache ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- The connector broker refuses an agent's code-host write once the agent's own run's workspace is being deleted, and
+  reads a binary file's text too (each run of 24 or more printable ASCII, UTF-8 or UTF-16 characters counts as an
+  added line for the quoted-review and personal-data checks), so text no longer reaches the code host behind one NUL
+  byte.
+- The GitLab client's caches (a passed CI-protection check, the default branch, the token's own user, a member's
+  level) are kept per workspace and instance, so one connection's answer is never reused for another workspace's
+  connection of the same id or a connection moved to another instance.
+- The engineering proposals writer reads the run every skill proposal, lesson and scorecard row names from the
+  workspace's own `META` row before it writes, and refuses one whose run is not the workspace's or whose proposer,
+  base, lesson scope, agent or scorecard run names another connection than the run started on
+  ([autonomous-engineering.md](docs/autonomous-engineering.md)).
+- An engineering mapper's package listing refuses a package reached through a link or resolving outside the checkout,
+  so a repository's `pkg -> /` never lists the sandbox's files; a native session's deny of the Kiro key names every
+  AWS partition.
+- The engineering images install boto3 and every distribution it needs from one hashed lock file
+  (`templates/orchestration/images/common/harness-requirements.txt`: wheels only, each checked against its sha256,
+  nothing resolved at build time); a `BOTO3_VERSION` that is not the lock's boto3 fails the build
+  ([deployment.md](docs/deployment.md)).
+- An erasure by email declines a plan step that is waiting for its approver on a write naming the erased address, as
+  the approver's Decline does: the step fails with an "erased" reason, a `step_declined` journal event records it, and
+  its dependents are skipped. The waiting write itself is never rewritten. Each such step is counted in the erasure
+  job's `plan_steps_declined` ([source-policies.md](docs/source-policies.md),
+  [assistant-plan-mode.md](docs/assistant-plan-mode.md)).
+- Once the deployment has any workspace, `PUT /settings/retention-windows` needs a platform admin, checked live
+  against the user pool; a deployment admin who is not one gets 403. Before the first workspace the deployment's
+  admins save the windows as before, and the read stays theirs ([multi-workspace.md](docs/multi-workspace.md)).
+- **Guarded audit partitions for the engineering agents and agents** (TENETS.md D4,
+  [autonomous-engineering.md](docs/autonomous-engineering.md)): the engineering audit (Kiro key, curation, raised
+  caps, Learn, the Fable switch), repository connections (a connection, a GitHub App, the Issues source), the
+  engineering settings' history (hard cap, role models, setup guide), a skill version's history, a Registry card's
+  creation, a knowledge pack's approval, a tenets decision, an agent docs rendering, a person's approval, forget or
+  restore of the agents' memory, an agent's pause and resume, the broker's host-write rows and an engineering run's
+  history (status changes, signals, caps raises, task moves) each go to an `AUDIT#…` partition of their own
+  (`WS#{ws}#AUDIT#…` in a workspace) under the audit-row guard: voc-agents joins the guarded tables, each partition has
+  one named writer, and no role may change or remove a row. A workspace's export carries them, and its hard delete and
+  an agent's delete for good keep them. The guard's entry for the Agents API names exactly `AUDIT#engineering` and
+  `AUDIT#engineering#…`, not any partition starting with those characters.
+- **Those audit rows name a person by their Cognito user id alone**, never a username (which can be an email address;
+  a page reads the name from the user pool when it shows one), and a run's history rows name nobody: who made each
+  change is a row of the run's own partition. What a person typed (a signal's note, a caps raise's or a block's
+  reason, a connection change's or a skill decision's reason, a knowledge pack decision's reason) is kept on an
+  editable row beside the audit row, never on it. The Kiro key's models listing lock records who asked by id too.
+- **An erasure by email reaches the engineering agents' records of people**
+  ([source-policies.md](docs/source-policies.md)): the person on a run's history becomes "a person", and the erased
+  address is taken out of the typed notes beside the audit rows, the notes and reasons on run history written before,
+  a tenets decision's reason, an administrator's note on a skill decision, and the names and typed reasons on the
+  engineering settings (hard cap, role models, Fable switch, Kiro key), the setup guide, the repository connections
+  (each connection, its GitHub Apps, a change's reason) and their CI attestations, history from before this release
+  included. voc-retention holds its own copy of the engineering settings' and connections' write Deny, with one
+  exception, an update of those names and reasons: it still cannot put, delete or change a cap, a model, a key, a
+  connection or an attestation.
+- **An erasure of a review reaches every quotation and citation of it in projects**
+  ([project-workspace.md → Lineage](docs/project-workspace.md#lineage), [source-policies.md](docs/source-policies.md)):
+  every review a stored document's text cites (`[fb:<id>]`) is kept in its `input_feedback_ids` (a save, merge,
+  restore or revision keeps a citation only of a listed review, one the earlier version held or one the writer may see,
+  and removes any other), and retention's lineage passes also find a document whose `content` or `analysis` cites an
+  erased review, one stored before this release included. They remove the citation (with the space, brackets and
+  separators it leaves empty) and replace the quotation it attributes (also after a short attribution, or closing a
+  blockquote) and the same words quoted elsewhere uncited with `[quote removed: the review was erased]` in the
+  document's language, counted in `erased_evidence.quotes_removed`; a kept review's quotation stays, and the erased
+  review's own text is never read. The saved earlier revisions of research and custom documents get the same. A
+  persona loses the representative quote an erased review supplied, in its job result and every saved revision, and
+  its saved revisions lose the erased review's ids and are marked like the persona. A quotation is attributed to a
+  review only in the review's stored, redacted form. voc-retention's role gains only the reads and rewrites of
+  `content`, `analysis`, `quotes`, a revision's `persona` and `erased_evidence` these need, on the deployment's and one
+  workspace id's project and document-version partitions.
+- A document save (edit, restore, Revise from comments) that read the document before an erasure's lineage pass
+  changed it is refused with a 409 instead of writing the erased review's id and citation back, and a save by an MCP
+  client, a plan step or an agent that adds a citation of a review erased while the save checks its quotations is
+  refused (409 `review_erased`); saving again leaves the citation out.
+- **Plan mode and erasure** ([assistant-plan-mode.md](docs/assistant-plan-mode.md),
+  [source-policies.md](docs/source-policies.md)): an approved plan write, or a write step about to run, that names an
+  address an erasure by email ran on since the plan was approved no longer runs: the step fails with "Not run: the
+  write named a person whose data was erased after the plan was approved." and its dependents are skipped. Each
+  erasure by email records its start, that it is still running, and its end (before its audit row) under the
+  address's hash (`AUDIT#erased_address#…`, never the address), which the agent conductor reads before each write
+  step; a run killed at its end counts until an hour after its last record, and an address whose local part holds any
+  character email allows is found. The deployment's erasure by email also reaches every deployment plan, whoever
+  approved it, through a deployment plans registry, and takes the address out of their text.
+- The feedback processor can no longer invoke `voc-retention`: a passed name-and-address recheck asks for its Silver
+  rewrite with a message on a new queue, `voc-pii-silver-rewrite`, and `voc-retention` runs only that rewrite from the
+  queue, refusing, logging and counting any other mode a message names (`RetentionRunFailed`, error type
+  `QueuedModeRefused`), so the processor's role cannot start an erasure or a retention run
+  ([data-lake-structure.md → Silver history](docs/data-lake-structure.md#silver-history-silver)).
+- The engineering agents' quality gate runs git with every filter driver the checkout's own `.git/config` names
+  switched off, never recurses into a submodule, and refuses a checkout whose git config points its work tree
+  elsewhere, so a command planted in a repository's config never runs during the gate's reset or status.
+- Workspace settings → Export follows the download link only when the server's answer is an https address, and the
+  platform costs read logs its range only, never the caller's sub (the API access log names who asked).
+
+### Upgrade notes
+
+**Before the deploy**
+
+- **Do not deploy over an existing stack in one update.** The re-key of `gsi4-by-feedback-id` and `gsi5-by-channel`
+  and the new `gsi6-by-review-date` take five deploys (remove gsi4, add it on `gsi4pk`, remove gsi5, add it on
+  `gsi5pk`, add gsi6), then a backfill of both keys on every stored feedback item; no script ships for that backfill.
+  Until it ends, reads by id and by channel miss the older items
+  ([multi-workspace.md → Upgrading](docs/multi-workspace.md#upgrading)).
+- **The deploy changes an account-wide Bedrock setting.** With the engineering agents on (the default) and outside
+  `-c inferenceScope=eu`, the deploy sets Amazon Bedrock's data retention in the app region to `aws_review` for the
+  whole AWS account, so that Claude Fable 5.2 can run on the native harness. This affects every application in that
+  account and region: AWS may review prompts and responses for abuse and keep Fable 5.2's request data for up to 30
+  days, and Bedrock then invokes only models that support the mode. Every model the deployment grants was checked live
+  under `aws_review` in us-west-2 or us-east-1, and the synth warns of what was not. The deploy never lowers the
+  setting and leaves it as it is when the stacks are removed. `-c engineeringFableRetention=false` leaves the setting
+  alone (Fable on Amazon Bedrock is then refused by name unless the account is already set; Fable on Kiro does not
+  depend on it); how to set it back is in [deployment.md](docs/deployment.md#engineeringfableretention).
+- **New defaults on an upgrade**, each with its own flag: the engineering agents (`-c engineeringAgents=false`), voice
+  personas in us-east-1, us-west-2, eu-north-1 and ap-northeast-1 (`-c voicePersonas=false`; 3,000 minutes a month, at
+  most about $150), the workspace hard delete (`-c workspaceHardDelete=false`) and the weekly cross-run Learn
+  (`-c engineeringCrossRunLearn=off`). The agents run sessions only once their images are pushed and named
+  (`-c engineeringImages`) and the sessions have a network (`-c engineeringAgentNetwork`, which needs a NAT gateway
+  you pay for) ([deployment.md](docs/deployment.md#engineeringagents)).
+- **Engineering transcripts:** an ended run's transcripts expire after 365 days. To keep them longer, set
+  `-c engineeringTranscriptDays=<days>` (1 to 36,500) before the deploy and on every later one.
+- **Workspaces on an existing deployment:** the deploy detects an existing deployment and keeps `workspacesNative` off,
+  so it keeps working in its own scope as before. Moving it into workspaces is the operator-run
+  [migration into `default`](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4). The deploying
+  credentials need `cloudformation:DescribeStacks` and `ssm:GetParameter`
+  ([deployment.md](docs/deployment.md#workspacesnative)).
+- **Region:** an existing deployment stays where its VocCoreStack is. A new deployment outside us-east-1, and a CI or
+  packaging synth that the CDK CLI runs with an account, needs `-c region=<its region>`. Web search's stack deploys to
+  us-east-1, so an app in another region also needs `npm run cdk:bootstrap -- aws://unknown-account/us-east-1`
+  ([deployment.md → Region](docs/deployment.md#region)).
+- **Lambda concurrency:** the account's concurrency quota must be at least 132, or 130 with
+  `-c workspaceHardDelete=false`; otherwise raise it first or lower `-c mcpReservedConcurrency`
+  ([deployment.md](docs/deployment.md#reserved-concurrency-of-the-mcp-endpoint--c-mcpreservedconcurrency)).
+- **New Bedrock models:** Claude Fable 5.2 (engineering agents), Amazon Nova Sonic (voice), and the OpenAI GPT models of
+  web search in us-east-1. Each deploy accepts their model agreements, best effort; Administration → AI models shows
+  what is missing, and `-c modelAgreementRetry=<value>` runs them again. The deploy needs Docker or Finch for the new
+  container images.
+- **The deploying role and the deployment key:** the deploy re-encrypts the shared credentials secret under the
+  deployment's key, so the CloudFormation role needs that key's Encrypt and Decrypt (the default key policy gives
+  them).
+- **API and MCP clients:** move MCP clients to the current tool names (the old → new table is in
+  [mcp.md → Removed in 8.00.00](docs/mcp.md#removed-in-80000)); a client reading `projects_get`'s `documents` reads
+  `document_sections`. Send `mode` (`create` or `update`) on `POST /scrapers` and `POST /integrations/{source}/apps`.
+  Send `keep_existing_personas: false` to replace personas; without it they are added. Anything outside the app that
+  reads `IdentityPoolId` or `cognito.identityPoolId` must stop, and a tool that calls the signed-in `/feedback-forms`
+  routes from another origin in a browser no longer gets a CORS answer.
+- **Third-party plugins:** a manifest whose recorded `integrity` hash no longer matches its code, or whose
+  `minPlatformVersion` is later than 8.00.00, fails the synth; regenerate the hash with `npm run generate:integrity`.
+- **With `-c inboundEmailDomain`:** a 7.09.05 inbox upgrades to 8.00.00 directly. This release moves delivery to
+  SES → SNS → the intake queue and keeps the S3 → queue path during the deploy, so no email goes unqueued; the release
+  after 8.00.00 removes the S3 path ([email-intake.md](docs/email-intake.md)).
+- **If you set these options:** `-c emailFrom` now also brings `voc-agent-decision-mail`, and needs the SES identity
+  verified. A Kiro API key from a Kiro region other than us-east-1 needs `-c engineeringKiroRegion=<region>`, and the
+  agents' network must admit `management.<region>.kiro.dev` and `runtime.<region>.kiro.dev`. A
+  `-c engineeringModelPrices` row without `cacheRead` / `cacheWrite` should set them to what you pay. With
+  `-c requireMfa=true`, `scripts/test-api.sh` and the production e2e suite can't sign in with a password alone. With
+  AWS WAF on, its logs add CloudWatch Logs charges per GB.
+- **IAM:** VocProcessingStack adds `RetentionWorkerImportRewriteRole` (and `IMPORT_REWRITE_ROLE_ARN` on the retention
+  worker), and the category reprocess worker gains `comprehend:DetectPiiEntities` with `PII_COMPREHEND=1`; VocCoreStack
+  gains one customer-managed policy, `AgentsApiWriteAuditPolicy`, attached to the agents API's role; the MCP tokens
+  role may put voc-projects' `AUDIT#write#*` and voc-workspaces' `AUDIT#WS#*`. None has a fixed cost.
+- **Rebuild the layers** (`scripts/build-layers.sh`) before deploying: the signing-deps layer now ships Pillow 13.0.0
+  and is also attached to the persona generator and importer jobs.
+- The settings API (and its assist twin) may now invoke `voc-feedback-form-api` synchronously (VocCoreStack's
+  settings core policy).
+
+**Deploy order**
+
+- **VocCoreStack first, and with VocApiStack.** VocCoreStack gains managed policies and exports that the other stacks'
+  roles import. Its board pool's sign-up trigger reads the hashed review links, so deploy it in the same deploy as
+  VocApiStack (`cdk deploy --all` and `npm run deploy:infra` do): with VocApiStack alone, an outside reviewer cannot
+  sign up through a link made after the deploy.
+- **The review-date index** goes in a deploy of its own after the gsi4 and gsi5 re-key (see the first note). A new
+  deployment needs neither step.
+- **Build and push the four engineering images** (`python`, `node`, `rust`, `java`) from this release's tree with
+  `npm run images:build -- <language> <tag> --push`, then deploy their digests with
+  `-c engineeringImages='{"python":"sha256:…","node":"sha256:…","rust":"sha256:…","java":"sha256:…"}'`
+  ([deployment.md](docs/deployment.md#engineeringimages)). A language with no image refuses its launches, and a runtime
+  keeps running the image its digest names until the new digest is deployed. Build them from this release's final
+  tree: their runner mounts only its own scope's checkout-cache prefix (`engineering/cache/<scope>/<connection>/`),
+  and their harness's boto3 comes from the hashed lock
+  (`templates/orchestration/images/common/harness-requirements.txt`, botocore 1.43.124 with boto3 1.43.124; a
+  `BOTO3_VERSION` other than the lock's fails the build). An image built earlier holds whatever botocore was newest
+  then and cannot read the scoped cache.
+- **Turning the engineering agents off later:** deploy VocProcessingStack and VocApiStack first with
+  `-c engineeringAgents=false --exclusively`, then the rest. To turn them back on after turning them off under
+  `protectData`, deploy with `-c engineeringKeptStores=true` and keep it on every later deploy
+  ([deployment.md](docs/deployment.md#engineeringagents)).
+
+**After the deploy**
+
+- **Add the first platform admin by hand.** An upgraded deployment gets the `platform-admins` group with no member:
+  `aws cognito-idp admin-add-user-to-group --user-pool-id <UserPoolId> --username <user> --group-name platform-admins`.
+- **Run the one-off scripts**, from `voc-datalake/`, each first as the dry run shown and then again with `--apply`
+  (and `--operator <your id>` where shown). All are safe to re-run.
+  - The retention windows' move, right after the first deploy: `.venv/bin/python scripts/retention/move_windows.py`
+    (about 20 minutes). Until it has run the daily retention run fails by name and deletes nothing, and uploads, form
+    imports and plugin runs of sources that keep personal data are refused and retried
+    ([deployment.md](docs/deployment.md#source-policies-and-the-retention-worker)).
+  - The review registries, once the drain the script names has passed, even if the dry run says the marker is there:
+    `.venv/bin/python scripts/projects/backfill_review_registries.py`. Until then an erasure by email of the deployment
+    fails by name before it deletes anything. Then
+    `.venv/bin/python scripts/projects/sweep_deleted_project_reviews.py` (`--apply --operator <your id>`) removes the
+    review links and threads that projects deleted before the upgrade left behind.
+  - The review-date index, after its deploy: `.venv/bin/python scripts/retention/backfill_review_dates.py`. Until
+    then review-date windows walk the processing days, as before.
+  - The accounts an erasure must find:
+    `.venv/bin/python scripts/retention/remember_identities.py --user-pool-id <UserPoolId>`.
+  - The prioritization ballots, before you deploy the release after 8.00.00:
+    `.venv/bin/python scripts/projects/move_ballots.py --all --workspaces-table <voc-workspaces table>`
+    (`--apply --operator <your id>`), again until every board says "already moved"
+    ([deployment.md](docs/deployment.md#move-the-prioritization-ballots-800)).
+  - The legacy methodology block for documents made before 6.04.00:
+    `.venv/bin/python scripts/projects/backfill_legacy_methodology.py --region <region>` (`--apply --operator <your id>`)
+    ([deployment.md](docs/deployment.md#upgrading-to-80000-the-legacy-methodology-backfill)).
+  - The flag rows' editors, so an erasure of an admin reaches the flags they edited:
+    `.venv/bin/python scripts/workspaces/flag_editors_backfill.py --aggregates-table <voc-aggregates table>`.
+  - The pin form registry, so an erasure, the export and the hard delete reach every pin:
+    `.venv/bin/python scripts/workspaces/pin_form_ids_backfill.py --aggregates-table <voc-aggregates table>`.
+  - The review link registry's `ttl`:
+    `.venv/bin/python scripts/workspaces/review_link_registry_ttl_backfill.py --projects-table <voc-projects table>`.
+  - The per-source counters, so threshold triggers over sources stop reporting `counts_start`, and the pre-6.x persona
+    rows: `.venv/bin/python scripts/retention/rebuild_aggregates.py --stack VocCoreStack --region <region>` with no
+    `--from` or `--to`, once for the deployment and once per workspace with `--workspace ws_…`. `--apply` refuses while
+    any item was processed in the last 24 hours; add `--allow-recent` once the aggregator's `IteratorAge` is zero
+    ([processing-pipeline.md](docs/processing-pipeline.md#rebuilding-aggregates-for-a-window)).
+  - **By 2027-01-31**, or the import history and MCP token audit rows written before 5.76.00 expire:
+    `.venv/bin/python scripts/retention/remove_ttl.py --stack VocCoreStack --region <region>`
+    ([deployment.md](docs/deployment.md#upgrading-from-a-release-with-a-90-day-ttl-before-20300)).
+  - The per-project MCP tokens retired in 3.00.00:
+    `.venv/bin/python scripts/mcp_tokens/delete_retired_tokens.py` (`--apply --operator <your id>`)
+    ([mcp.md](docs/mcp.md)).
+  - The board accounts confirmed before 5.45.00:
+    `.venv/bin/python scripts/ops/board_legacy_accounts.py --before <the day you first deployed 5.45.00 or later>`
+    ([feature-requests.md](docs/feature-requests.md)).
+  - If needed: `scripts/retention/rebuild_radar_counters.py` once per scope, to drop the counts of Radar reviews
+    erased earlier; `scripts/plugins/orphan_secret_keys.py`, to remove the shared plugin secret's keys no loaded plugin
+    reads; `scripts/workspaces/orphan_members.py --table <voc-workspaces table> --user-pool-id <UserPoolId>`, for the
+    memberships of deleted accounts.
+- **Nothing to run for these:** voc-retention runs the workspace counters' and the plans' registry backfills itself,
+  and the MCP tokens list its creator index; until their marks are written (within a day or two) a workspace's export
+  and hard delete refuse by name
+  ([deployment.md](docs/deployment.md#upgrading-from-70905-or-earlier-the-workspace-counters-and-the-plans-registry-backfills)).
+  The deploy copies the old secrets' values to SSM and mints the digest key; under `protectData`, delete the three old
+  secrets by hand after the next release
+  ([deployment.md → Upgrading to 8.00.00: secrets to SSM](docs/deployment.md#upgrading-to-80000-secrets-to-ssm)).
+  The first retention run indexes the existing conversations, memories and briefs for erasure.
+- **Review links made before 8.00.00** keep working by their raw id until they expire, at most 90 days after the
+  deploy; then no raw-keyed link admits anyone
+  ([document-review.md → How a link's id is stored](docs/document-review.md#how-a-links-id-is-stored)).
+- **Save alerting again** (Administration → System → Logs → Alerts), so the alarms move to the new `Deployment`
+  dimension and get the new alarms. With the committed plugins and the defaults, alerting reads 74 alarm metrics, about
+  $7.40 a month before the free tier (67 without the engineering agents)
+  ([deployment.md → Operational alerts](docs/deployment.md#operational-alerts-administration--system--logs--alerts)).
+  The reconciliation and the counters' daily rebuild add Lambdas and EventBridge
+  rules to VocProcessingStack, with no fixed cost.
+- **The migration into `default` copies more:** besides the families it moved before, it copies the deployment's
+  morning briefs and their subscribers, assistant plans, the AI-model picks and the agents' seed markers (the default
+  agent's `AGENTSEED` / `META` and the engineering agents' `AGENTSEED#<slug>` / `META`, as `SEED#<slug>`, so an agent
+  archived before the move is not seeded again). Any other row in those partitions makes the agents step refuse with
+  `unknown_seed_row`, naming the row; a 7.09.05 table holds only the default agent's marker. Run its steps as
+  [multi-workspace.md](docs/multi-workspace.md#the-migration-into-default-3h-m0-to-m4) lists them.
+- **Routed MCP tokens lose the agents tools:** after the move into default, a deployment-wide MCP token routed into
+  default is refused and says to make a new token inside the default workspace. A token made in a workspace is not
+  offered `agents_run`; a workspace's admins start runs in the app ([mcp.md](docs/mcp.md)).
+- **What changes for people:** people who used to change or delete any feedback form get 403
+  (`form_admin_or_creator`) unless they are an admin or its creator, and a form made before 7.04.00 has no recorded
+  creator, so only admins. Nobody can change their own email address. A form receiving more than 10,000 responses a day
+  is refused past that until an admin raises its cap. An app connector whose stored id is not a numeric App Store id or
+  an Android package name is skipped. Scrapers skip pages a site's robots.txt disallows, and every page of a site whose
+  robots.txt answers 5xx or 429 or can't be reached for that run. The browser's shared `voc-config` record is not
+  carried over, so each person picks their time range once more. A schedule a circuit breaker turned off before this
+  release stays off until the source is turned on again. Links with `?tab=` or `?section=` are not read; save the new
+  paths.
+- **Sources without a profile:** an upgraded deployment keeps personal data for them, as before, until an admin
+  switches the default to Redact. New source profiles start at Redact.
+- **Logs and metrics:** the assistant Lambdas' lines are JSON, so saved Logs Insights queries that parsed their text
+  should read the fields. New metrics include `SilverVersionFailures` (rising means edits are refused: check the raw
+  bucket's access), `WriteAuditFailures`, `AggregatesMismatch`, `PiiCheckPending`, `FeedbackStoredUnenriched` and
+  `RetentionUnscopedRowsSkipped`. Outside us-east-1, the old `CustomCrossRegionExport…` log groups stay: give them a
+  retention or delete them.
+- **Sign-in scripts:** `scripts/test-api.sh` and any script of yours that ran `aws cognito-idp initiate-auth
+  --auth-flow USER_PASSWORD_AUTH` against the web client are refused after this deploy. Run `npm install` in
+  `voc-datalake/frontend` and use `node frontend/scripts/cognito-id-token.mjs <UserPoolId> <UserPoolClientId>
+  <username>` with the password in `VOC_TEST_PASS` (test-api.sh does this itself).
+- **Passwords:** existing passwords shorter than 15 characters keep working; Cognito checks the policy only when a
+  password is set, changed or reset. The `deployment-test` user needs a password of 15 or more characters the next
+  time it is set; the e2e users (32) and the bootstrapped `admin`'s temporary password (16) already meet it. To make
+  everyone move now, reset their passwords from Administration → Users.
+- **Adding a model:** a new allowlisted model also needs its Marketplace product id in
+  `voc-datalake/lib/utils/marketplace-product-ids.ts` (from the model's card in the Bedrock user guide), or the synth
+  fails.
+- **Re-key the feedback after the deploy:** once the 8.00.00 deploy has finished (VocProcessingStack included), and not
+  while a workspace's hard delete runs, run from `voc-datalake/` with read and write on voc-feedback and voc-aggregates:
+  `.venv/bin/python scripts/retention/rekey_feedback.py` (dry run), then `--apply`, then the dry run again to check that
+  nothing is left under an old key and every scope is marked (`--scope deployment|<ws id>` for one scope). It costs one
+  strongly consistent Scan of voc-feedback and one two-write transaction per copied review, and is safe to interrupt and
+  re-run. Exit code 1 names reviews stored twice under two brands after a `brandName` change: resolve them and run it
+  again; that scope stays unmarked meanwhile and its readers keep reading both keys. The originals are kept
+  (`rekeyed_to`, no index keys); removing them is a later decision. A deployment created on 8.00.00 needs nothing. A
+  deployment moving into `default` may run it before or after the move; after it, with `--scope default` if the
+  deployment's mark has no `all_scopes`. The processor's role gains `dynamodb:Query` on `gsi4-by-feedback-id` only.
+- **JSON uploads made before 8.00.00:** run `.venv/bin/python scripts/retention/attribute_json_uploads.py --raw-bucket
+  <bucket>` once, then with `--apply`, so a whole-source erasure deletes them. Raw copies of board rows deleted before
+  8.00.00 are reached only by a whole-source erasure of `feature_requests`.
+- **Workflows copied before this release keep their steps**, including the Autonomous Product copies already seeded in
+  each workspace: to get the PRD, add a **Write the PRD** step in the workflow editor between the PR/FAQ's persona
+  review (`agreed`) and **Build the prototype**.
+- A PR/FAQ or PRD job running during the deploy saves without sentence citations.
+- **Projects TTL on an existing deployment:** it stays off. Run `scan_projects_ttl.py`, then deploy once with
+  `-c enableProjectsTtl=true`. A deployment that already ran with `-c enableProjectsTtl=true` passes it on its first
+  8.00.00 deploy, or the TTL turns off. Deploy credentials need `ssm:GetParameter` on `/[<prefix>-]voc/projects/ttl`.
+- **Engineering token connections:** existing fine-grained tokens keep working; for issue comments and labels, replace
+  the token with one that also has Issues (Read and write).
+- **The deployment's counter rebuild waits for a layout stamp:** after the upgrade, voc-retention stamps the
+  deployment's older counter rows on its own (two daily windows, at least 12 hours apart). Until then a rebuild of the
+  deployment's counters ends failed with "The deployment's counters are still being listed for the rebuild": start it
+  again a day or two later. Workspace rebuilds and new deployments are not affected.
+- **Run the avatar thumbnails backfill once** from `voc-datalake/` (`.venv/bin/python
+  scripts/projects/backfill_avatar_thumbnails.py` for the dry run, then `--apply --operator <id>`; needs Pillow): it
+  gives every persona avatar made earlier, projects' and company personas', in every workspace, its 256 px copy beside
+  the original and points the persona at it; the original is never changed or deleted, and a second run changes
+  nothing ([deployment.md](docs/deployment.md#upgrading-to-80000-the-avatar-thumbnails-backfill)).
+- **Email counts:** the deployment's own asks start a new count (`SCOPE#deployment`) at zero on the deploy day, so they
+  may send up to their cap again that day (still within 5,000 for every scope); a workspace whose stored daily cap is
+  above 1,000 now sends at most 1,000 a day until the deployment's administrators raise `workspace_daily_max`.
+- **The built-in Autonomous Product workflow** ("Reviews → Prototype") now sets `gate_decider: ai`: an AI-driven
+  owner's runs are decided at their gates by the AI judge; runs already waiting keep waiting.
+- **The checkout cache refills once:** entries move to `engineering/cache/<scope>/<connection>/`, so the first launch
+  of each commit after the upgrade fills the cache again; the old entries expire with the bucket's 30-day rule. The
+  agent roles' policies grow by about 44 bytes each.
+- **A paste import parsed but not confirmed inside a workspace before the deploy** answers 404 on confirm (its job
+  moved to the workspace's keys; the job lives an hour): paste it again.
+- **Operator scripts take `--workspaces-table`:** `remove_orphan_ballots.py` and `move_ballots.py` with `--workspace …
+  --apply`, and `delete_retired_tokens.py` when it finds a workspace's row, refuse to run without it (or
+  `WORKSPACES_TABLE`); pass the core stack's voc-workspaces table.
+- **Three roles gain narrow permissions, no new resource, no fixed cost:** voc-retention an UpdateItem and a PutItem on
+  voc-agents' plan partitions (a declined plan step and its journal event, attribute-limited); the settings API a
+  Query of voc-workspaces' `WORKSPACES` listing partition; the voice relay one more attribute of its own session row,
+  `citation_usage` (a session that ran before the upgrade has none, and its citation tokens stay uncounted).
+- **An owner who never chose a way of working counts as AI-driven** (the documented default, `GET /users/me/ai-mode`),
+  so the AI judge decides at their workflows' gates when the workflow says `ai`. To keep a person deciding, set the
+  owner's way of working to Human-driven or AI-assisted, or the workflow's gate decider to `human`.
+- **A new SQS queue, no action:** VocProcessingStack adds `voc-pii-silver-rewrite` and its dead-letter queue
+  `voc-pii-silver-rewrite-dlq` (the Core key, TLS only) with an event source mapping on `voc-retention`; pay per use,
+  no fixed cost. A message moves to the dead-letter queue after 5 failed receives. With alerting on, the dead-letter
+  queue gets its own alarm and a row on Administration → System → Logs (`pii-silver-rewrite-dlq`);
+  [deployment.md](docs/deployment.md) says how to redrive it.
+- **A new voc-conversations index, no action:** VocCoreStack adds `gsi2-by-scope-kind-updated-at` (keys only, on
+  demand, built in the background while the table stays available). voc-retention's daily `review_citations` phase
+  gives the conversations saved before this release their `scope_kind` (one pass, then trailing passes a day apart
+  until one finds none left; one conditional update of that attribute each, no message read or changed), and the
+  leadership view's rollup keeps today's read until that walk is done, so its figures do not change during the upgrade.
+- **The deployment plans registry fills once:** after the deploy, the daily retention window starts the layout
+  backfill's `deployment_plans` step (a keys-only Scan of voc-agents' plan rows, twice, 12 hours apart), which lists
+  the deployment plans approved before this release in `PLAN#deployment_registry`. Until its mark is written, an
+  erasure by email does not reach such a plan someone else approved. An erasure that ran before this release left no
+  record in `AUDIT#erased_address#…`, so a plan write approved before it is not stopped by the new check.
+- **The migration's `engineering-audit` step reads the user pool:** the operator running the migration into `default`
+  needs `cognito-idp:ListUsers` on the user pool, to turn a username on an engineering audit or settings history row
+  into the account's id for default's copy. A migration run adds the step to its M2 steps; the deployment's original
+  rows are unchanged.
+- **Audit rows written before this release stay where they were** (the claims' partitions, `CONNECTIONS#<ws>`, the
+  settings', skills', cards', knowledge packs', memory's, agents' and runs' own partitions): no migration. They are
+  still read and exported, and an erasure by email still rewrites them there; new rows go to the new partitions.
+- **New read routes:** `POST /projects/{id}/documents/{document_id}/quote-check` and
+  `POST /projects/{id}/documents/quote-check`, which the AI assistant's Update document and Create document cards call
+  before they are raised. An approval card raised before the deploy and still pending keeps its unchecked text until
+  it expires with its interrupt.
+- **New customer-managed policies in VocCoreStack, deploy it first as always:** `AgentsApiEngineeringPolicy` and
+  `AgentsApiEngineeringWritesPolicy` (the Agents API's engineering reads and writes), and
+  `EngineeringSupervisorWritesPolicy`, `EngineeringStartWritesPolicy` and `EngineeringBoardWritesPolicy` (the
+  supervisor's, start function's and board's writes, their permissions unchanged), their ARNs exported to the stacks
+  whose roles use them. Narrow role changes, no new resource: voc-agent-conductor one projected Query of
+  `AUDIT#erased_address#*`, the voice relay one more attribute of its session row (`usage_final`), the workspace
+  export role's voc-agents Query the new audit partitions, voc-retention the project, version and engineering
+  administrators' rows statements above (it keeps ten managed policies).
+- **The engineering images changed again in this release** (the node image's TypeScript, ESLint and Vitest pins, the
+  benchmark session's case budget, the quality gate's git settings): an image built from an earlier tree must be built
+  and pushed again, as the image note above says.
+- **Documents stored before this release are not rewritten.** A citation the row does not list joins its lineage on
+  the document's next save, restore or revision, or is removed by the next erasure or retention pass that runs with its
+  review's source. The first erasure or retention run after the deploy reads the text of every document, each
+  document-version partition and each persona's revisions in the projects it walks (one Query page per 100
+  revisions), so it transfers more data.
+- **Documents made before this release:** a PR/FAQ or PRD whose generation gathered its evidence before the deploy is
+  saved without the quotation check (regenerate it to have its quotations checked), and a merged PR/FAQ or PRD made
+  before it has no methodology block, so the legacy methodology backfill marks it `legacy_document`.
+
+
 ## [7.09.05] - 2026-12-24
 
 A new data lake tenet, D8: each workspace is its own boundary. Tenets only; nothing in the platform changes.

@@ -60,7 +60,7 @@ WHICH MUTATION MAKES EACH ASSERTION FAIL
       fails test_an_out_of_contract_archetype_is_counted_as_unclassified, whose
       positive control is test_a_populated_item_is_not_counted_under_the_empty_value.
       That property is what makes PERSONA_ARCHETYPES the whole space of buckets either
-      branch can produce, which the aggregator's collision guard depends on.
+      branch can produce, which the rebuild's zeroing of old-axis rows depends on.
     * Change the `METRIC#persona#` key prefix in the code of either handler — fails
       test_neither_side_spells_the_persona_partition_in_its_own_code, which is what
       keeps `get_metric_type`, the `metric_type` GSI and the read paths working while
@@ -95,7 +95,9 @@ from shared.feedback import PERSONA_PREFIX, PERSONA_UNKNOWN, persona_bucket
 
 # test/ → api/ → lambda/ → voc-datalake/, then the two files that share the axis.
 _REPO = Path(__file__).resolve().parents[3]
-AGGREGATOR_SOURCE = 'lambda/aggregator/handler.py'
+# The aggregator's side: its counter derivation (8.00.00: shared/counter_dimensions.py, which the aggregator imports;
+# aggregator/test/test_persona_field_lockstep.py pins that import).
+AGGREGATOR_SOURCE = 'lambda/shared/counter_dimensions.py'
 METRICS_SOURCE = 'lambda/api/metrics_handler.py'
 SHARED_MODULE = 'shared.feedback'
 
@@ -404,9 +406,10 @@ class TestBothScanBranchesCountEveryItem:
 class TestTheMixedWindowSaysSoInTheRESPONSE:
     """🔑 A QUALIFIED ANSWER MUST SAY IT IS QUALIFIED, which a comment cannot do.
 
-    For up to `AGGREGATE_RETENTION_DAYS` after the move, the aggregates branch returns
-    rows the OLD derivation wrote — free-text names and a capitalised `Unknown` — beside
-    the enum's values, and the counts are all correct. A caller reading
+    Until `scripts/retention/rebuild_aggregates.py` ran once after 8.00.00, the aggregates
+    branch returns rows the OLD derivation wrote — free-text names and a capitalised
+    `Unknown` — beside the enum's values. The rebuild zeroes them (never deletes), so a
+    zeroed row holds nothing and no longer raises the flag. A caller reading
     `{'churn_risk': 40, 'Unknown': 6000, 'Veronica Chen': 1}` cannot tell residue from a
     live bucket, and an MCP caller is a model that will report on those keys.
 
@@ -430,6 +433,7 @@ class TestTheMixedWindowSaysSoInTheRESPONSE:
         argument: an absent flag and a false one must not look alike.
       * Normalise legacy keys into PERSONA_UNKNOWN on read — fails
         test_the_counts_come_back_exactly_as_stored.
+      * Flag a bucket whatever its count — fails test_a_row_the_rebuild_zeroed_does_not_say_so.
       * Derive the admitted set locally instead of from PERSONA_ARCHETYPES — caught by
         TestNeitherSideKeepsItsOwnCopy, which is where that property already lives.
     """
@@ -466,6 +470,15 @@ class TestTheMixedWindowSaysSoInTheRESPONSE:
         )
 
         assert body['has_legacy_persona_buckets'] is True, body
+
+    @patch('metrics_handler.aggregates_table')
+    def test_a_row_the_rebuild_zeroed_does_not_say_so(self, mock_agg, api_gateway_event, lambda_context):
+        """A legacy row at 0 is what the rebuild leaves; counted as stored, never flagged."""
+        body = _aggregate_body([self._row(ARCHETYPE, 40), self._row(self.LEGACY_ROW, 0)],
+                               mock_agg, api_gateway_event, lambda_context)
+
+        assert body['has_legacy_persona_buckets'] is False, body
+        assert body['personas'] == {ARCHETYPE: 40, self.LEGACY_ROW: 0}, body
 
     @patch('metrics_handler.aggregates_table')
     def test_the_counts_come_back_exactly_as_stored(
@@ -611,7 +624,7 @@ class TestTheScanPathMeasuresTheArchetype:
         no allowlist — so a value the enrichment contract never declares can reach a
         stored item. `persona_bucket` counts it as the empty value, which is what makes
         PERSONA_ARCHETYPES the whole space of buckets either branch can produce, and
-        the aggregator's collision guard depends on that being true of BOTH sides.
+        the rebuild's zeroing of old-axis rows depends on that being true of BOTH sides.
 
         The positive control is its sibling below: a contract-declared archetype must
         still get its own bucket, or "everything is unclassified" would pass this.

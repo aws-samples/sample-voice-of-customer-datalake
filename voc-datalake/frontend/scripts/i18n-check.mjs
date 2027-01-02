@@ -9,7 +9,8 @@
  *   3. Empty values   — keys whose value is an empty string or whitespace-only
  *   4. Unused keys    — keys in English that are never referenced by source code t() calls
  *   5. Missing in source — t() calls in source code that reference keys not found in English files
- *   6. Untranslated   — target values identical to English (informational only)
+ *   6. Untranslated   — target values identical to English (informational only), except the
+ *                       reviewed ones in i18n-intended-english.json (i18n-intended-english.mjs)
  *
  * Usage:  node scripts/i18n-check.mjs
  *
@@ -23,6 +24,7 @@ import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { collectSourceFiles, flattenEntries, loadLocale, localeNamespaces, stripPlaceholders } from './i18n-locales.mjs'
 import { extractKeyUsages, isValidPluralVariant, pluralBase, resolveKeyUsages } from './i18n-keys.mjs'
+import { loadIntendedEnglish } from './i18n-intended-english.mjs'
 
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
@@ -32,6 +34,7 @@ const SOURCE_LANG = 'en'
 const LANGUAGES = ['es', 'fr', 'de', 'pt', 'ja', 'zh', 'ko', 'pl']
 const NAMESPACES = localeNamespaces(SOURCE_LANG)
 const DEFAULT_NS = 'common'
+const INTENDED_ENGLISH = loadIntendedEnglish(LANGUAGES)
 
 // ── helpers ──────────────────────────────────────────────────────────
 
@@ -167,6 +170,8 @@ for (const ns of NAMESPACES) {
         if (v.startsWith('http') || v.startsWith('@') || v.startsWith('#')) return false
         // Skip values containing only template variables like "{{count}}"
         if (stripPlaceholders(v).trim().length === 0) return false
+        // Reviewed as intended English (a name, a cognate, a format string), while English is unchanged
+        if (v === sourceVal && INTENDED_ENGLISH.allows(ns, k, lang, sourceVal)) return false
         return v === sourceVal
       })
       .map(([k]) => k)
@@ -274,6 +279,14 @@ if (unusedInEnglish.length > 0) {
   for (const key of unusedInEnglish.sort()) {
     console.log(`  ⚪ ${key}`)
   }
+}
+
+const staleIntended = INTENDED_ENGLISH.unused()
+if (staleIntended.length > 0) {
+  // Informational: a stale entry suppresses nothing (its English changed, or the value is translated now)
+  console.log(`\nℹ  Stale i18n-intended-english.json entries (${staleIntended.length}): no longer a same-as-English value, remove them:`)
+  console.log('─'.repeat(60))
+  for (const entry of staleIntended.sort()) console.log(`  ⚪ ${entry}`)
 }
 
 if (!hasProblems && unusedInEnglish.length === 0) {

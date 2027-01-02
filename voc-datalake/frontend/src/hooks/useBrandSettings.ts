@@ -20,8 +20,8 @@ import { useConfigStore } from '../store/configStore'
 export const brandSettingsKey = () => ['brand-settings'] as const
 
 /**
- * `GET /settings/brand`, once there is an API: one cache entry for the shell, Administration's brand settings and the
- * forms builder's form brand (api/formBrandApi.ts).
+ * `GET /settings/brand` (the current workspace's brand inside one, the deployment's outside), once there is an API:
+ * one cache entry for the shell, Administration → General and the workspace's settings page.
  */
 export function useBrandSettings(apiEndpoint: string) {
   return useQuery({

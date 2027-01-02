@@ -169,7 +169,7 @@ def ask_logo_model(content: Sequence[dict]) -> ModelAnswer:
     from shared.converse import converse_blocks
     from shared.model_config import get_active_model_id
 
-    model_id = get_active_model_id(SURFACE)
+    model_id = get_active_model_id(SURFACE, call=True)  # (its own request: a fall counted)
     response = converse_blocks(_bedrock_client(), content, surface=SURFACE, system_prompt=PICK_SYSTEM_PROMPT,
                                max_tokens=PICK_MAX_TOKENS, max_retries=1, step_name=STEP_NAME, model_id=model_id,
                                call_label='client.converse(logo pick)')

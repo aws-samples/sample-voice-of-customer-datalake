@@ -25,7 +25,7 @@
 
 import clsx from 'clsx'
 import {
-  FilePlus2, Lock, Pencil, Trash2,
+  FilePlus2, History, Lock, Pencil, Trash2,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -34,7 +34,7 @@ import { SCORABLE_TYPE_META } from './prioritizationUtils'
 import type { PrioritizationRowView } from './prioritizationUtils'
 import type { ProjectDocument } from '../../api/types'
 import type { TFunction } from 'i18next'
-import type { ReactElement } from 'react'
+import type { ReactElement, RefObject } from 'react'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 
 /**
@@ -57,6 +57,12 @@ type OpenPicker = 'none' | 'recompose' | 'compose'
  * see — which is exactly the shape `performRowWrite` avoids in `useRowLifecycle`.
  */
 type SubmittingPicker = Exclude<OpenPicker, 'none'>
+
+/**
+ * Where the Add-row picker's selection starts (G190): the row's own documents, or — from the "newer documents" button
+ * a superseded frozen row offers — its `fresherDocumentIds`, the project's newest document of each type the row holds.
+ */
+type ComposeSeed = 'held' | 'fresher'
 
 /**
  * Everything a row needs to offer its composition, in one object threaded whole
@@ -140,6 +146,7 @@ export interface RowCompositionActions {
 
 /** Shared empty list, so a project with no read documents allocates nothing per render. */
 const NO_CANDIDATES: readonly ProjectDocument[] = []
+const NO_IDS: readonly string[] = []
 
 /**
  * Would deleting this row be refused before it started?
@@ -181,7 +188,7 @@ function isProjectsOnlyDefaultRow(
  * than in the parent, so closing the picker discards a half-made choice instead of
  * leaving it to reappear later, and NOTHING re-seeds it while it is open: not a prop
  * (state is seeded once, by `useState`) and not a `key` at the call site, which is only
- * the mode. That is what makes the promise real — a background refetch changing the
+ * the mode and where its selection starts (`ComposeSeed`), never the ids. That is what makes the promise real — a background refetch changing the
  * row's stored composition (the hourly prototype re-sign, another reviewer's recompose)
  * must not rewrite what somebody has ticked, and a `key` carrying the stored ids used to
  * do exactly that by remounting.
@@ -246,7 +253,10 @@ function DocumentPicker({
                     PR/FAQ with the same name and the choice is between them. */}
                 <span className="min-w-0">
                   <span className="font-medium">{doc.title}</span>
-                  <span className="text-muted"> · {typeMeta ? t(typeMeta.i18nKey) : doc.document_type}</span>
+                  {/* The space between the spans, not inside one: an element's own text is
+                      trimmed in its accessible name, which then read "Title· PRD". */}
+                  {' '}
+                  <span className="text-muted">· {typeMeta ? t(typeMeta.i18nKey) : doc.document_type}</span>
                 </span>
               </label>
             )
@@ -283,6 +293,92 @@ function DocumentPicker({
         </button>
       </StickyActionBar>
     </div>
+  )
+}
+
+/** The open picker of a row's two composition asks (`mode`), seeded with the row's documents or the newer ones. */
+function ComposePicker({
+  mode, seed, candidates, heldIds, fresherIds, pending, onSubmit, onCancel, t,
+}: {
+  readonly mode: SubmittingPicker
+  readonly seed: ComposeSeed
+  readonly candidates: readonly ProjectDocument[]
+  readonly heldIds: readonly string[]
+  readonly fresherIds: readonly string[]
+  readonly pending: boolean
+  readonly onSubmit: (mode: SubmittingPicker, documentIds: readonly string[]) => void
+  readonly onCancel: () => void
+  readonly t: TFunction
+}): ReactElement {
+  return (
+    <>
+      {/* Which ask this picker is for, above the group it belongs to: the two
+          differ only in what a save means, and a reviewer who opened the wrong one
+          has nothing else on screen telling them so. */}
+      <p className="mt-2 text-xs text-text">
+        {mode === 'compose' ? t('composition.addRowHint') : t('composition.editHint')}
+      </p>
+      <DocumentPicker
+        // The MODE alone, so switching between the two asks starts a fresh selection
+        // while a background refetch — which moves the row's stored composition but
+        // not this — leaves the reviewer's ticks exactly where they are. The stored
+        // ids used to be part of this key, and remounting on them silently discarded
+        // an in-progress selection; reopening the picker is what picks up a landed
+        // save, since it closes on submit.
+        key={`${mode}:${seed}`}
+        documents={candidates}
+        // The row's own documents either way. For an edit that is the composition
+        // being changed; for a new row it is a starting point a reviewer narrows
+        // or widens, since "another combination" is stated relative to this one.
+        initialIds={mode === 'compose' && seed === 'fresher' ? fresherIds : heldIds}
+        submitLabel={mode === 'compose' ? t('composition.saveNewRow') : t('composition.save')}
+        pending={pending}
+        // The mode is narrowed by the caller, where it is already known not to be `'none'`,
+        // which is what lets `submit` dispatch exhaustively — see there.
+        onSubmit={(documentIds) => onSubmit(mode, documentIds)}
+        onCancel={onCancel}
+        t={t}
+      />
+    </>
+  )
+}
+
+/** An admin's delete of the row, or, on a project's only default row, why there is none. */
+function RowDeleteControls({
+  isOnlyDefaultRow, rowCountSettled, pending, buttonRef, onAsk, t,
+}: {
+  readonly isOnlyDefaultRow: boolean
+  readonly rowCountSettled: boolean
+  readonly pending: boolean
+  readonly buttonRef: RefObject<HTMLButtonElement | null>
+  readonly onAsk: () => void
+  readonly t: TFunction
+}): ReactElement | null {
+  // Delete in its own region under the two composition asks: two buttons a row (docs/kiro-design-system.md rule 10).
+  if (!isOnlyDefaultRow) {
+    return (
+      <div className="mt-2 border-t border-border pt-2">
+        <button type="button" ref={buttonRef} onClick={onAsk} disabled={pending} className="btn btn-danger btn-sm">
+          <Trash2 size={14} aria-hidden="true" />
+          {t('composition.deleteAction')}
+        </button>
+      </div>
+    )
+  }
+  // WHY there is no delete here, for the admin who would otherwise look for one.
+  // Said in words rather than left as an absence, the same treatment the freeze
+  // gets above: "a project's only default row cannot be deleted" is a fact a reader
+  // can act on — by adding a second row first — and a silently missing control is
+  // not. Shown only to somebody who would have been offered the control, since a
+  // non-admin has no delete to explain, and only where the count behind it has
+  // settled — see `rowCountSettled`. Where it has not, the control is simply absent
+  // for the moment, which is the recoverable half of the same caution.
+  if (!rowCountSettled) return null
+  return (
+    <p className="mt-2 flex items-start gap-1.5 text-xs text-text">
+      <Lock size={14} className="mt-0.5 flex-shrink-0 text-muted" aria-hidden="true" />
+      {t('composition.onlyRow')}
+    </p>
   )
 }
 
@@ -327,9 +423,16 @@ export default function RowCompositionPanel({
   } = composition
   const { t } = useTranslation('prioritization')
   const [openPicker, setOpenPicker] = useState<OpenPicker>('none')
+  const [seed, setSeed] = useState<ComposeSeed>('held')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const candidates = candidatesByProject.get(row.project_id) ?? NO_CANDIDATES
   const heldIds = row.documents.map((doc) => doc.document_id)
+  // The combination to score instead, offered only where the row is superseded (its lineage's own contract).
+  const fresherIds = row.lineage.stale ? row.lineage.fresherDocumentIds : NO_IDS
+  const openCompose = (from: ComposeSeed) => {
+    setSeed(from)
+    setOpenPicker((open) => (open === 'compose' && seed === from ? 'none' : 'compose'))
+  }
   const isOnlyDefaultRow = isProjectsOnlyDefaultRow(row, rowsByProject)
   /**
    * The three action-row buttons, so a write can name the control it came from and the
@@ -389,71 +492,36 @@ export default function RowCompositionPanel({
         <button
           type="button"
           ref={addRowButton}
-          onClick={() => setOpenPicker((open) => (open === 'compose' ? 'none' : 'compose'))}
-          aria-expanded={openPicker === 'compose'}
+          onClick={() => openCompose('held')}
+          aria-expanded={openPicker === 'compose' && seed === 'held'}
           disabled={pending}
           className="btn btn-secondary btn-sm"
         >
           <FilePlus2 size={14} aria-hidden="true" />
           {t('composition.addRow')}
         </button>
-        {canDelete && !isOnlyDefaultRow ? (
+        {/* A superseded frozen row's switch to the newer documents (G190): the Add-row picker with them ticked. The row
+            itself is never re-pointed: its ballots describe the documents it holds. */}
+        {fresherIds.length > 0 ? (
           <button
             type="button"
-            ref={deleteButton}
-            onClick={() => setConfirmingDelete(true)}
+            onClick={() => openCompose('fresher')}
+            aria-expanded={openPicker === 'compose' && seed === 'fresher'}
             disabled={pending}
-            className="btn btn-danger btn-sm"
+            className="btn btn-secondary btn-sm"
           >
-            <Trash2 size={14} aria-hidden="true" />
-            {t('composition.deleteAction')}
+            <History size={14} aria-hidden="true" />
+            {t('composition.addFresherRow')}
           </button>
         ) : null}
       </div>
-      {/* WHY there is no delete here, for the admin who would otherwise look for one.
-          Said in words rather than left as an absence, the same treatment the freeze
-          gets above: "a project's only default row cannot be deleted" is a fact a reader
-          can act on — by adding a second row first — and a silently missing control is
-          not. Shown only to somebody who would have been offered the control, since a
-          non-admin has no delete to explain, and only where the count behind it has
-          settled — see `rowCountSettled`. Where it has not, the control is simply absent
-          for the moment, which is the recoverable half of the same caution. */}
-      {canDelete && isOnlyDefaultRow && rowCountSettled ? (
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-text">
-          <Lock size={14} className="mt-0.5 flex-shrink-0 text-muted" aria-hidden="true" />
-          {t('composition.onlyRow')}
-        </p>
+      {canDelete ? (
+        <RowDeleteControls isOnlyDefaultRow={isOnlyDefaultRow} rowCountSettled={rowCountSettled} pending={pending}
+          buttonRef={deleteButton} onAsk={() => setConfirmingDelete(true)} t={t} />
       ) : null}
       {openPicker === 'none' ? null : (
-        <>
-          {/* Which ask this picker is for, above the group it belongs to: the two
-              differ only in what a save means, and a reviewer who opened the wrong one
-              has nothing else on screen telling them so. */}
-          <p className="mt-2 text-xs text-text">
-            {openPicker === 'compose' ? t('composition.addRowHint') : t('composition.editHint')}
-          </p>
-          <DocumentPicker
-            // The MODE alone, so switching between the two asks starts a fresh selection
-            // while a background refetch — which moves the row's stored composition but
-            // not this — leaves the reviewer's ticks exactly where they are. The stored
-            // ids used to be part of this key, and remounting on them silently discarded
-            // an in-progress selection; reopening the picker is what picks up a landed
-            // save, since it closes on submit.
-            key={openPicker}
-            documents={candidates}
-            // The row's own documents either way. For an edit that is the composition
-            // being changed; for a new row it is a starting point a reviewer narrows
-            // or widens, since "another combination" is stated relative to this one.
-            initialIds={heldIds}
-            submitLabel={openPicker === 'compose' ? t('composition.saveNewRow') : t('composition.save')}
-            pending={pending}
-            // The mode is narrowed HERE, where it is already known not to be `'none'`,
-            // which is what lets `submit` dispatch exhaustively — see there.
-            onSubmit={(documentIds) => submit(openPicker, documentIds)}
-            onCancel={() => setOpenPicker('none')}
-            t={t}
-          />
-        </>
+        <ComposePicker mode={openPicker} seed={seed} candidates={candidates} heldIds={heldIds} fresherIds={fresherIds}
+          pending={pending} onSubmit={submit} onCancel={() => setOpenPicker('none')} t={t} />
       )}
       {/* The existing shared dialog, used as it is — `ConfirmModal` already owns the
           dialog semantics and the focus trap, and it lands initial focus on Cancel, which

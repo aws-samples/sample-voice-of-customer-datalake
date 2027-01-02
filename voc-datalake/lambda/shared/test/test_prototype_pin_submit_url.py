@@ -59,18 +59,38 @@ class TestWidgetOption:
 class TestObjectMetadata:
     def test_names_the_submit_url_when_the_widget_carries_it(self):
         html = inject_pin_widget(HTML, FORM, URL)
-        assert prototype_object_metadata(DOC, html, API) == {PIN_SUBMIT_URL_METADATA_KEY: URL}
+        assert prototype_object_metadata(DOC, html, API, workspace=None) == {PIN_SUBMIT_URL_METADATA_KEY: URL}
 
     def test_is_empty_without_an_api_base(self):
-        assert prototype_object_metadata(DOC, inject_pin_widget(HTML, FORM, URL), None) == {}
+        assert prototype_object_metadata(DOC, inject_pin_widget(HTML, FORM, URL), None, workspace=None) == {}
 
     def test_is_empty_when_the_html_has_no_widget(self):
-        assert prototype_object_metadata(DOC, HTML, API) == {}
+        assert prototype_object_metadata(DOC, HTML, API, workspace=None) == {}
 
     def test_is_empty_when_the_widget_cannot_post_standalone(self):
-        assert prototype_object_metadata(DOC, inject_pin_widget(HTML, FORM), API) == {}
+        assert prototype_object_metadata(DOC, inject_pin_widget(HTML, FORM), API, workspace=None) == {}
 
     def test_is_empty_when_the_widget_belongs_to_another_document(self):
         other = pin_form_id('prototype_other')
         html = inject_pin_widget(HTML, other, pin_submit_url(other, API))
-        assert prototype_object_metadata(DOC, html, API) == {}
+        assert prototype_object_metadata(DOC, html, API, workspace=None) == {}
+
+    def test_a_workspace_versions_metadata_names_its_own_forms_submit_url(self):
+        """3h-S7's submit part: a version made in a workspace carries that workspace's form (``scoped_pin_form_id``),
+        and its object's metadata names that form's submit URL, never the deployment's."""
+        from shared.prototype_pins import scoped_pin_form_id
+        from shared.ws_repo import WorkspaceScope
+
+        a = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        own = scoped_pin_form_id(DOC, workspace=a)
+        url = pin_submit_url(own, API)
+        html = inject_pin_widget(HTML, own, url)
+        assert prototype_object_metadata(DOC, html, API, workspace=a) == {PIN_SUBMIT_URL_METADATA_KEY: url}
+
+    def test_a_workspace_widget_is_not_the_deployments_documents(self):
+        from shared.prototype_pins import scoped_pin_form_id
+        from shared.ws_repo import WorkspaceScope
+
+        own = scoped_pin_form_id(DOC, workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+        html = inject_pin_widget(HTML, own, pin_submit_url(own, API))
+        assert prototype_object_metadata(DOC, html, API, workspace=None) == {}

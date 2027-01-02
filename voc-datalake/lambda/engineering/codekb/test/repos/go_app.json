@@ -1,0 +1,8 @@
+{
+ "files": {
+  "go.mod": "module example.com/calc\n\ngo 1.22\n",
+  "ops/ops.go": "package ops\n\nimport \"example.com/calc/util\"\n\n// Add adds two numbers.\nfunc Add(a, b int) int {\n\treturn util.Clamp(a + b)\n}\n\nfunc divide(a, b int) int {\n\treturn a / b\n}\n\ntype Calculator struct {\n\tBase int\n}\n\nfunc (c *Calculator) Total(v int) int {\n\treturn Add(c.Base, v)\n}\n\ntype Shape interface {\n\tArea() int\n}\n",
+  "ops/ops_test.go": "package ops\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fail()\n\t}\n}\n",
+  "util/util.go": "package util\n\nimport \"fmt\"\n\nfunc Clamp(v int) int {\n\tfmt.Println(v)\n\treturn v\n}\n"
+ }
+}

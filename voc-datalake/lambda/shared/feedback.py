@@ -6,7 +6,7 @@ and job Lambdas (document generator, document merger).
 
 import logging
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 
@@ -14,7 +14,9 @@ from boto3.dynamodb.conditions import Key
 
 from shared import category_access
 from shared.category_access import CategoryScope
+from shared.feedback_partitions import category_partition, date_partition
 from shared.feedback_sampling import (
+    POOL_FIELDS,
     POOL_MAX_ROWS,
     FeedbackPool,
     Partition,
@@ -26,9 +28,13 @@ from shared.feedback_sampling import (
 from shared.indexes import FEEDBACK_BY_CATEGORY_INDEX, FEEDBACK_BY_DATE_INDEX
 from shared.item_filters import NO_ITEM_FILTERS, ItemFilters, parse_item_filters
 from shared.logging import logger as powertools_logger
+from shared.model_config import CHARS_PER_TOKEN
 from shared.prompt_labels import PromptLabels
+from shared.review_date_index import index_ready, read_review_window
+from shared.subcategory_scope import stored_subcategory_pairs
 from shared.time_budget import WalkBudget
 from shared.timestamps import ISO_DAY_RE
+from shared.ws_repo import WorkspaceScope
 
 logger = logging.getLogger(__name__)
 
@@ -85,13 +91,13 @@ PERSONA_FIELD = 'persona_type'
 # (`existing_customer|prospect|churn_risk|advocate|unknown`) rather than as a
 # bespoke `Unknown`: the contract already defines a value for this exact idea, so
 # every bucket name is one the contract declares. Aggregate rows written before the
-# field moved keep their old `Unknown` bucket and age out on their 90-day TTL
-# (`AGGREGATE_RETENTION_DAYS`); the transition is forward-only by design, with one
-# exception on the REVERSAL path — see `aggregator/handler.py::LEGACY_PERSONA_FIELD`.
+# field moved keep their old `Unknown` bucket: aggregates are kept for good, and since
+# 8.00.00 no reversal brings those rows down. `scripts/retention/rebuild_aggregates.py`
+# zeroes every persona row outside PERSONA_ARCHETYPES (CHANGELOG 8.00.00, Upgrade notes).
 #
-# ⚠️ SO FOR UP TO 90 DAYS THE TWO BRANCHES OF ONE ROUTE DISAGREE, which is worth
-# saying plainly because it is a time-bounded instance of the very defect class this
-# file exists to prevent. `/metrics/personas` and `/feedback/entities` each have a
+# ⚠️ SO UNTIL THAT REBUILD RAN THE TWO BRANCHES OF ONE ROUTE DISAGREE, which is worth
+# saying plainly because it is an instance of the very defect class this file exists
+# to prevent. `/metrics/personas` and `/feedback/entities` each have a
 # SCAN branch that re-derives the bucket from raw items — so it reports the new axis
 # for every item, whatever wrote it — and an AGGREGATES branch that reports what the
 # stored rows say, which for pre-move days is legacy free text plus `Unknown`. Over a
@@ -99,8 +105,7 @@ PERSONA_FIELD = 'persona_type'
 # `unknown` as two buckets meaning one thing, and `?date_basis=review` answers
 # differently for the same window. Accepted rather than papered over: folding
 # `Unknown` into this value at the two aggregates strip sites would hide the
-# disagreement without making the stored rows agree, and the write side needs the two
-# spellings to stay distinct (`LEGACY_PERSONA_UNKNOWN`).
+# disagreement without making the stored rows agree; the rebuild is what makes them agree.
 #
 # WHAT THIS BUCKET CANNOT TELL YOU, said out loud because the next person to ask
 # "is enrichment healthy?" will look exactly here: it merges "the enrichment
@@ -126,15 +131,11 @@ PERSONA_UNKNOWN = 'unknown'
 # the rows this deploy writes are exactly `PERSONA_PREFIX + <a member of this set>`
 # and nothing else. Two things depend on that being a FACT:
 #
-#   * the reversal's pre-deploy compatibility
-#     (`aggregator/handler.py::_reverse_a_pre_deploy_persona_row`) builds a partition
-#     key out of a free-text `persona_name` and must refuse to aim its `-1` at a row
-#     this deploy actively writes. Membership of this set is the only way it can know
-#     — and while an arbitrary `persona_type` could still reach a pk, that test was
-#     WRONG: review demonstrated a live `METRIC#persona#loyal` row (this repo's own
-#     fixtures use `persona_type: 'loyal'`, and `PUT /data-explorer/feedback` accepts
-#     the field with no allowlist) decremented 500 → 499 for an item counted
-#     elsewhere, because `loyal` is not in this set and so passed the guard;
+#   * `scripts/retention/rebuild_aggregates.py` zeroes every persona row outside this
+#     set as one only the old `persona_name` derivation wrote. While an arbitrary
+#     `persona_type` could still reach a pk that would have zeroed a live row (this
+#     repo's own fixtures use `persona_type: 'loyal'`, and `PUT /data-explorer/feedback`
+#     accepts the field with no allowlist);
 #   * a dimension a caller GROUPS BY is only useful if its value space is knowable.
 #     An MCP client reading these keys can enumerate them from the contract.
 #
@@ -192,7 +193,7 @@ def persona_bucket(item: dict) -> str:
     docstrings can keep aligned. The property the axis now rests on — every row this
     deploy writes is named by a member of PERSONA_ARCHETYPES — is a property of the
     DERIVATION, not of the constants, so a second copy of it is a second place the
-    value space can be widened. The write side's collision guard would then be
+    value space can be widened. The rebuild's zeroing of old-axis rows would then be
     reasoning about a set the read side no longer respects.
 
     `or`, not a `.get` default: the processor strips None before writing, but a
@@ -203,7 +204,7 @@ def persona_bucket(item: dict) -> str:
 
     Membership, not just non-emptiness, and the two call sites need it for different
     halves of one reason. On the WRITE side it is what makes the rows this deploy
-    creates enumerable, which the pre-deploy collision guard depends on. On the READ
+    creates enumerable, which the rebuild's zeroing of old-axis rows depends on. On the READ
     side it is what stops the scan branch reporting a bucket the aggregates branch
     could not have produced for the same item — one window, two branches, two value
     spaces, which is the defect class this axis has now been repaired for twice.
@@ -216,7 +217,7 @@ def has_legacy_persona_buckets(buckets: Iterable[str]) -> bool:
     """Does this persona breakdown contain a bucket the current axis cannot write?
 
     🔑 A READ-SIDE HONESTY FLAG, and the reason it exists is the transition note at
-    `PERSONA_UNKNOWN`: for up to `AGGREGATE_RETENTION_DAYS` the aggregates branch of
+    `PERSONA_UNKNOWN`: until `rebuild_aggregates.py` ran, the aggregates branch of
     `/metrics/personas` and `/feedback/entities` returns rows written by the old
     derivation — free-text names and a capitalised `Unknown` — beside the enum's
     values, and a caller cannot tell residue from a live bucket. An MCP client is a
@@ -233,11 +234,11 @@ def has_legacy_persona_buckets(buckets: Iterable[str]) -> bool:
     corrupts the one bucket an operator watches to judge enrichment health. The counts
     come back exactly as stored; only their presence is flagged.
 
-    Membership of PERSONA_ARCHETYPES is the whole test, and it is complete for the
-    same reason the aggregator's collision guard is: `persona_bucket` closes the axis,
-    so every bucket THIS deploy can write is a member. Deletable once no pre-move
-    aggregate row can survive — `AGGREGATE_RETENTION_DAYS` after the deploy — and the
-    flag going permanently false is the signal.
+    Membership of PERSONA_ARCHETYPES is the whole test, and it is complete because
+    `persona_bucket` closes the axis, so every bucket THIS deploy can write is a
+    member. The callers pass only buckets holding a count: the rebuild zeroes a
+    pre-move row rather than deleting it, so a zeroed row is residue that holds nothing
+    and the flag is false once the rebuild ran.
     """
     return any(bucket not in PERSONA_ARCHETYPES for bucket in buckets)
 
@@ -304,9 +305,8 @@ def sample_walk_days(days: int) -> int:
 # surviving records can be counted rather than estimated.
 REVIEW_BLOCK_MARKER = '### Review '
 
-# Rough Bedrock/Claude tokenisation for English prose. Only used to convert a
-# model's advertised context window (quoted in tokens) into a character budget.
-CHARS_PER_TOKEN = 4
+# Rough Bedrock/Claude tokenisation for English prose (shared/model_config.py's): converts a model's advertised
+# context window (quoted in tokens) into a character budget.
 
 # Tokens a persona/document generation chain spends on things that are NOT
 # feedback content: the system prompts, the templated instructions wrapped
@@ -333,8 +333,9 @@ MAX_LABEL_CHARS = 60
 
 # Upper bound on the characters format_feedback_for_llm emits per item, given
 # the per-field caps above. Measured:
-#   plain item (600-char original_text):                   ~820 chars
-#   every optional field present and at its cap:         ~2 100 chars
+#   plain item (600-char original_text):                   ~855 chars
+#   every optional field present and at its cap:         ~2 135 chars
+# (7.614.00: the review date and the import date each on their own line, +33.)
 # Pinned by TestFeedbackBudgetDerivation in shared/test/test_feedback.py — if
 # the formatter grows a field, that test fails rather than letting the derived
 # item limits quietly stop fitting the budget.
@@ -366,8 +367,13 @@ def feedback_char_budget(
 
     Returns:
         A character budget, never negative.
+
+    The reserve is sized to the model: at most half its window (a 32,000-token model reserves 16,000, where
+    the fixed 40,000 left it nothing, and every document was written from one review); a window of 80,000 tokens or
+    more reserves ``overhead_tokens`` as before, so Claude's budgets are unchanged.
     """
-    usable_tokens = max(window_tokens - overhead_tokens, 0)
+    reserve_tokens = min(overhead_tokens, window_tokens // 2)
+    usable_tokens = max(window_tokens - reserve_tokens, 0)
     return int(usable_tokens * utilisation) * CHARS_PER_TOKEN
 
 
@@ -413,6 +419,10 @@ def count_feedback_records(context: str) -> int:
     return context.count(REVIEW_BLOCK_MARKER)
 
 
+#: Said after a feedback block cut short; it comes on top of ``max_chars`` (a caller sharing a budget leaves room).
+FEEDBACK_TRUNCATED_NOTE = '\n\n[... additional feedback truncated ...]'
+
+
 def truncate_feedback_context(context: str, max_chars: int) -> tuple[str, int, bool]:
     """Trim a formatted feedback block to ``max_chars`` on a record boundary.
 
@@ -441,7 +451,7 @@ def truncate_feedback_context(context: str, max_chars: int) -> tuple[str, int, b
         head = head[:cut]
     records_used = count_feedback_records(head)
     return (
-        head + '\n\n[... additional feedback truncated ...]',
+        head + FEEDBACK_TRUNCATED_NOTE,
         records_used,
         True,
     )
@@ -484,6 +494,8 @@ class _PoolRequest:
     max_dated_days: int
     extra: ItemFilters
     scope: CategoryScope | None
+    #: The workspace whose feedback is read (None: the deployment's), each partition's own key prefix.
+    workspace: WorkspaceScope | None
 
     @property
     def by_category(self) -> bool:
@@ -493,12 +505,13 @@ class _PoolRequest:
         """Category partitions (all time, windowed by ``admits``) or one day partition per day, newest first."""
         if self.by_category:
             for category in self.categories:
-                yield Partition(FEEDBACK_BY_CATEGORY_INDEX, Key('gsi2pk').eq(f'CATEGORY#{category}'))
+                yield Partition(FEEDBACK_BY_CATEGORY_INDEX,
+                                Key('gsi2pk').eq(category_partition(self.workspace, category)))
             return
         today = datetime.now(UTC)
         for i in range(self.days):
             date = (today - timedelta(days=i)).strftime('%Y-%m-%d')
-            yield Partition(FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq(f'DATE#{date}'), dated=True)
+            yield Partition(FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq(date_partition(self.workspace, date)), dated=True)
 
     @cached_property
     def window_floor(self) -> str:
@@ -539,16 +552,37 @@ def _read_matching_pool(
     if request.extra.channel:
         pool = read_channel_pool(
             feedback_table, request.extra.channel, window_cutoff(request.days),
-            admit=request.admits, budget=budget, max_rows=max_rows,
+            admit=request.admits, budget=budget, max_rows=max_rows, scope=request.workspace,
         )
         if pool is not None:
             return pool
+    review_pool = _read_review_pool(feedback_table, request, budget=budget, max_rows=max_rows)
+    if review_pool is not None:
+        return review_pool
     return read_pool(
         feedback_table, request.partitions(), admit=request.admits, budget=budget,
         row_condition=request.extra.row_condition(),
         max_dated=0 if request.by_category else request.max_dated_days,
         stop_after=stop_after, max_rows=max_rows,
     )
+
+
+def _read_review_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudget,
+                      max_rows: int) -> FeedbackPool | None:
+    """A review-basis window's rows from ``gsi6-by-review-date`` (shared/review_date_index.py), or None: the request
+    is not one (the import basis, a category read, which its own partitions serve), its scope's reviews are not all
+    keyed yet (no backfill mark), or the window has no days the index serves; the caller then walks the import days.
+
+    Every row is read from the table with ``POOL_FIELDS`` and passes the request's predicate, as on the walk.
+    """
+    if request.date_basis != DATE_BASIS_REVIEW or request.by_category or not index_ready(request.workspace):
+        return None
+    window = read_review_window(feedback_table, request.workspace, request.window_floor, fields=POOL_FIELDS,
+                                budget=budget, max_rows=max_rows)
+    if window is None:
+        return None
+    rows, capped = window
+    return FeedbackPool(rows=[row for row in rows if request.admits(row)], read=len(rows), capped=capped)
 
 
 def _sample_window(feedback_table, request: _PoolRequest, size: int) -> list[dict]:
@@ -584,8 +618,11 @@ def query_feedback_by_date(
     date_basis: str = DATE_BASIS_IMPORTED,
     category_scope: CategoryScope | None = None,
     item_filters: ItemFilters = NO_ITEM_FILTERS,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> list[dict]:
-    """Query feedback items by date range with optional filters.
+    """Query feedback items by date range with optional filters, in ``workspace`` (its by-date, by-category and
+    by-channel partitions, ``WS#{ws}#…``; None the deployment's, as before: 3h-S8).
 
     This is the single source of truth for date-based feedback queries.
     All handlers should use this instead of reimplementing the date loop.
@@ -620,7 +657,7 @@ def query_feedback_by_date(
     """
     request = _pool_request(
         feedback_table, days=days, sources=sources, categories=categories, sentiments=sentiments,
-        date_basis=date_basis, category_scope=category_scope, item_filters=item_filters,
+        date_basis=date_basis, category_scope=category_scope, item_filters=item_filters, workspace=workspace,
     )
     if request is None:
         return []
@@ -630,7 +667,7 @@ def query_feedback_by_date(
 def _pool_request(
     feedback_table, *, days: int, sources: list[str] | None, categories: list[str] | None,
     sentiments: list[str] | None, date_basis: str, category_scope: CategoryScope | None,
-    item_filters: ItemFilters,
+    item_filters: ItemFilters, workspace: WorkspaceScope | None,
 ) -> _PoolRequest | None:
     """The read a request makes, or None when it can match nothing (no table, an emptied scope)."""
     if not feedback_table:
@@ -650,17 +687,18 @@ def _pool_request(
         max_dated_days=lookback_days(days),
         extra=item_filters,
         scope=category_scope,
+        workspace=workspace,
     )
 
 
-def feedback_context_exists(feedback_table, filters: dict) -> bool:
-    """Does anything match ``filters`` (the :func:`get_feedback_context` dict)?
+def feedback_context_exists(feedback_table, filters: dict, *, workspace: WorkspaceScope | None) -> bool:
+    """Does anything match ``filters`` (the :func:`get_feedback_context` dict) in ``workspace``?
 
     The synchronous pre-check of the persona and research routes: the same
     window, filters and scope as the job's read, stopping at the first match
     instead of reading the whole pool.
     """
-    request = _pool_request(feedback_table, **_context_query_args(filters))
+    request = _pool_request(feedback_table, **context_query_args(filters), workspace=workspace)
     if request is None:
         return False
     # The probe sits on a synchronous REST call: a bounded read, and a read it could
@@ -672,13 +710,14 @@ def feedback_context_exists(feedback_table, filters: dict) -> bool:
     return bool(pool.rows) or pool.capped
 
 
-def context_request(feedback_table, filters: dict) -> _PoolRequest | None:
-    """The read :func:`get_feedback_context` makes for ``filters``; None when it can match nothing.
+def context_request(feedback_table, filters: dict, *,
+                    workspace: WorkspaceScope | None) -> _PoolRequest | None:
+    """The read :func:`get_feedback_context` makes for ``filters`` in ``workspace``; None when it can match nothing.
 
     For the wizards' live count (``shared/persona_feedback_preview.py``): the same window,
     partitions and predicate the generation's sample is drawn from.
     """
-    return _pool_request(feedback_table, **_context_query_args(filters))
+    return _pool_request(feedback_table, **context_query_args(filters), workspace=workspace)
 
 
 def read_context_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudget) -> FeedbackPool:
@@ -686,7 +725,8 @@ def read_context_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudg
     return _read_matching_pool(feedback_table, request, budget=budget)
 
 
-def get_feedback_context(feedback_table, filters: dict, limit: int = 50) -> list[dict]:
+def get_feedback_context(feedback_table, filters: dict, limit: int = 50, *,
+                         workspace: WorkspaceScope | None) -> list[dict]:
     """Get feedback items based on filters for LLM context.
 
     Thin wrapper around :func:`query_feedback_by_date` that unpacks a
@@ -703,11 +743,12 @@ def get_feedback_context(feedback_table, filters: dict, limit: int = 50) -> list
     Returns:
         An even sample (see :func:`query_feedback_by_date`) of the matching feedback
     """
-    return query_feedback_by_date(feedback_table, limit=limit, **_context_query_args(filters))
+    return query_feedback_by_date(feedback_table, limit=limit, **context_query_args(filters), workspace=workspace)
 
 
-def _context_query_args(filters: dict) -> dict:
-    """The :func:`query_feedback_by_date` keyword arguments a stored filters dict means."""
+def context_query_args(filters: dict) -> dict:
+    """The :func:`query_feedback_by_date` keyword arguments a stored filters dict means (also a document job's read,
+    shared/document_feedback.py)."""
     return {
         'days': filters.get('days', 30),
         'sources': filters.get('sources'),
@@ -720,21 +761,25 @@ def _context_query_args(filters: dict) -> dict:
 
 
 def _context_item_filters(filters: dict) -> ItemFilters:
-    """``channel`` / ``dims`` / ``tag`` from a stored filters dict; a malformed ``dims`` is ignored.
+    """``channel`` / ``dims`` / ``tag`` and (8.00.00) the ``subcategories`` pairs from a stored filters dict; a
+    malformed ``dims`` is ignored.
 
     ``dims`` may be the query-string form (``'key:value,...'``) or a mapping.
     Ignored rather than raised: these dicts come from stored jobs and tool calls,
-    and a bad filter must narrow nothing rather than fail the job.
+    and a bad filter must narrow nothing rather than fail the job. The pairs were checked when the job was started
+    (shared/subcategory_scope.py ``validate_subcategory_pairs``).
     """
     dims = filters.get('dims')
     if isinstance(dims, Mapping):
         dims = ','.join(f'{key}:{value}' for key, value in dims.items())
     params = {'channel': filters.get('channel'), 'tag': filters.get('tag'), 'dims': dims}
     try:
-        return parse_item_filters(params)
+        parsed = parse_item_filters(params)
     except ValueError:
         logger.warning('Ignoring a malformed dims filter')
-        return parse_item_filters({**params, 'dims': None})
+        parsed = parse_item_filters({**params, 'dims': None})
+    pairs = stored_subcategory_pairs(filters.get('subcategories'))
+    return replace(parsed, subcategory_pairs=pairs) if pairs else parsed
 
 
 def format_feedback_for_llm(items: list[dict], labels: PromptLabels | None = None) -> str:
@@ -787,7 +832,8 @@ def format_feedback_for_llm(items: list[dict], labels: PromptLabels | None = Non
         lines.append(f"""
 ### Review {i}
 - Source: {_clip(names.source(item.get('source_platform')), MAX_LABEL_CHARS)}
-- Date: {item['source_created_at'][:10] if item.get('source_created_at') else 'N/A'}
+- Review date: {item['source_created_at'][:10] if item.get('source_created_at') else 'N/A'}
+- Imported on: {item['date'][:10] if item.get('date') else 'N/A'}
 - Sentiment: {_clip(item.get('sentiment_label', 'unknown'), MAX_LABEL_CHARS)} (score: {float(item.get('sentiment_score', 0)):.2f})
 - Category: {_clip(names.category(item.get('category')), MAX_LABEL_CHARS)}
 - Rating: {item.get('rating', 'N/A')}/5

@@ -17,14 +17,16 @@ the row needs no cross-invocation aggregation. Each part writes the running tota
 run's warnings as ``errors``; the row's contract for the UI and the assistant is
 unchanged. A manual run keeps its ``execution_id`` in every part (frequency and
 watermark checks stay skipped); a scheduled run's parts carry none, so each app
-still gets its due check. A single-app run never needs a second part.
+still gets its due check. A single-app run never needs a second part. Every part of
+a run in a workspace carries its ``workspace_id`` (the scope the first part ran in),
+so a continuation runs, and writes its row, in the same workspace; a deployment-wide
+run's parts name none and stay deployment-wide.
 
 The continuation event is produced only by this code and accepted only from the
 function's own role (``lambda:InvokeFunction`` on its own ARN,
 ``lib/stacks/ingestion-stack.ts``); it is still validated (``Continuation``).
 """
 
-import os
 import time
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
@@ -33,8 +35,10 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from shared.aws import invoke_lambda_async
+from _shared.self_invoke import invoke_self
+from _shared.set_aside_lines import listed
 from shared.timestamps import now_iso
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
 # The event key a continuation part carries its state under.
 CONTINUATION_KEY = "continuation"
@@ -43,6 +47,13 @@ CONTINUATION_KEY = "continuation"
 MIN_APP_RESERVE_SECONDS = 240.0
 # The reserve grows with the slowest app this part has seen.
 SLOWEST_APP_FACTOR = 1.5
+# Time an app's collection leaves its part (7.626.00), so a collection never runs the part into its Lambda timeout:
+# for the page or storefront under way and the run row, plus for each review it may send (its raw archive's put and
+# its share of the sends) PER_REVIEW_RESERVE_SECONDS times the app's max_reviews_per_run.
+COLLECTION_RESERVE_SECONDS = 120.0
+PER_REVIEW_RESERVE_SECONDS = 0.05
+# The reviews one more page may bring (Google Play's page; an iOS RSS page holds 50), counted in a check's reserve.
+PAGE_REVIEWS = 200
 # Bounds of a continuation event (well above any real connector list).
 MAX_CONTINUATION_APPS = 500
 MAX_WARNING_CHARS = 300
@@ -70,6 +81,8 @@ class Continuation(BaseModel):
     items_found: int = Field(ge=0)
     warnings: list[str] = Field(default_factory=list, max_length=100)
     part: int = Field(ge=2)
+    #: The items set aside the earlier parts' warnings could not list (``set_aside_lines``); sent only above zero.
+    set_aside_unlisted: int = Field(default=0, ge=0)
 
 
 @dataclass(frozen=True)
@@ -81,6 +94,7 @@ class Carried:
     part: int = 1
     # (app_id, name) of each app still to do, in order.
     apps: tuple[tuple[str, str], ...] = ()
+    set_aside_unlisted: int = 0
 
     @property
     def is_continuation(self) -> bool:
@@ -104,6 +118,7 @@ def parse_continuation(event: object) -> Carried:
         warnings=tuple(text[:MAX_WARNING_CHARS] for text in state.warnings),
         part=state.part,
         apps=tuple((ref.app_id, ref.name) for ref in state.apps),
+        set_aside_unlisted=state.set_aside_unlisted,
     )
 
 
@@ -138,32 +153,58 @@ def hand_off_failure_updates(
 
 
 def continuation_event(
-    *, execution_id: str | None, apps: Sequence[tuple[str, str]], items_found: int,
-    warnings: Sequence[str], part: int,
+    *, scope: WorkspaceScope | None, execution_id: str | None, apps: Sequence[tuple[str, str]], items_found: int,
+    warnings: Sequence[str], part: int, set_aside_unlisted: int = 0,
 ) -> dict:
-    """The async event that starts *part* of a run with *apps* still to do."""
+    """The async event that starts *part* of a run with *apps* still to do, in the run's workspace (*scope*; a
+    deployment-wide run's parts name none)."""
     event: dict = {
         CONTINUATION_KEY: {
             "apps": [{"app_id": app_id, "name": name} for app_id, name in apps],
             "items_found": items_found,
             "warnings": [text[:MAX_WARNING_CHARS] for text in warnings],
             "part": part,
+            # (the items set aside these warnings could not list; only above zero, so other events are unchanged)
+            **({"set_aside_unlisted": set_aside_unlisted} if set_aside_unlisted else {}),
         }
     }
+    if scope is not None:
+        event[WORKSPACE_FIELD] = scope.ws
     if execution_id:
         event["execution_id"] = execution_id
     return event
 
 
 def start_next_part(event: dict) -> None:
-    """Invoke this function (``AWS_LAMBDA_FUNCTION_NAME``) asynchronously with *event*."""
-    function_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "")
-    if not function_name:
-        raise RuntimeError("AWS_LAMBDA_FUNCTION_NAME is not set")
-    response = invoke_lambda_async(function_name, event)
-    status = response.get("StatusCode")
-    if status != 202:
-        raise RuntimeError(f"async invoke answered {status}")
+    """Invoke this function asynchronously with *event* (``_shared/self_invoke.py``, shared with the tick's fan-out)."""
+    invoke_self(event)
+
+
+class CollectionTime:
+    """One app's collection's time checks (``RunBudget.collection_time``): called as its ``has_time``, before each
+    storefront and between its pages; ``refused`` once one said no (the collection is cut short). The first check always
+    says yes: a collection always starts its first storefront, so no app is left collecting nothing run after run (the
+    part's first app always runs, and a later one only starts with ``must_hand_off``'s reserve left)."""
+
+    def __init__(self, budget: "RunBudget", cap: int, collected: Callable[[], int]) -> None:
+        self._budget = budget
+        self._cap = cap
+        self._collected = collected
+        self._asked = False
+        self.refused = False
+
+    def __call__(self, in_storefront: int = 0) -> bool:
+        """Whether one more storefront or page may come in: time left to send what would then be due, the reviews
+        collected so far, the ones the storefront under way holds (*in_storefront*) and ``PAGE_REVIEWS`` more, at most
+        the app's cap (its reserve counts what is really sent, never ``max_reviews_per_run`` itself)."""
+        if not self._asked:
+            self._asked = True
+            return True
+        due = min(self._collected() + in_storefront + PAGE_REVIEWS, self._cap)
+        if self._budget.has_time_to_collect(due):
+            return True
+        self.refused = True
+        return False
 
 
 class RunBudget:
@@ -180,7 +221,7 @@ class RunBudget:
         self.slowest_app_seconds = 0.0
 
     @classmethod
-    def for_context(cls, context: object) -> RunBudget:
+    def for_context(cls, context: object) -> "RunBudget":
         """A budget on the Lambda context's remaining time (none without a context)."""
         remaining = getattr(context, "get_remaining_time_in_millis", None)
         if not callable(remaining):
@@ -202,8 +243,25 @@ class RunBudget:
             return False
         return self._remaining_ms() / 1000 < self.reserve_seconds()
 
+    def collection_time(self, cap: int, collected: Callable[[], int]) -> "CollectionTime":
+        """The time checks of one app's collection of at most *cap* reviews, *collected* counting the ones it holds
+        (``has_time_to_collect``)."""
+        return CollectionTime(self, cap, collected)
+
+    @property
+    def limited(self) -> bool:
+        """Whether this part has a deadline at all (a Lambda context's remaining time)."""
+        return self._remaining_ms is not None
+
+    def has_time_to_collect(self, reviews: int = 0) -> bool:
+        """True while an app's collection may go on: ``COLLECTION_RESERVE_SECONDS`` left, and
+        ``PER_REVIEW_RESERVE_SECONDS`` for each of the *reviews* it would then send (no budget: always)."""
+        if self._remaining_ms is None:
+            return True
+        return self._remaining_ms() / 1000 >= COLLECTION_RESERVE_SECONDS + PER_REVIEW_RESERVE_SECONDS * reviews
+
     @contextmanager
-    def timing_app(self) -> Generator[None]:
+    def timing_app(self) -> Generator[None, None, None]:
         """Time one app (its collection plus the run's handling of what it yields)."""
         self.apps_started += 1
         started = self._clock()
@@ -213,11 +271,13 @@ class RunBudget:
             self.slowest_app_seconds = max(self.slowest_app_seconds, self._clock() - started)
 
 
-def run_row_updates(updates: dict, carried: Carried, warnings: Sequence[str], cap: int) -> dict:
+def run_row_updates(updates: dict, carried: Carried, warnings: Sequence[str], cap: int,
+                    set_aside_unlisted: int = 0) -> dict:
     """*updates* of this part as the run row needs them: totals include the
     earlier parts, a later part keeps the first part's ``started_at``, a
     completed run carries every part's warnings as ``errors`` and an error keeps
-    the earlier parts' warnings in front of its own."""
+    the earlier parts' warnings in front of its own. A completed run's set-aside lines past *cap* (and the
+    *set_aside_unlisted* ones no part could list) are counted on its last line (``set_aside_lines.listed``)."""
     out = dict(updates)
     status = out.get("status")
     if "items_found" in out:
@@ -225,7 +285,7 @@ def run_row_updates(updates: dict, carried: Carried, warnings: Sequence[str], ca
     if carried.is_continuation:
         out.pop("started_at", None)
     if status == "completed" and warnings and "errors" not in out:
-        out["errors"] = list(warnings)[:cap]
+        out["errors"] = listed(warnings, cap, set_aside_unlisted)
     elif status == "error" and carried.warnings:
         # Newest last: when over the cap, this part's own error type is what is kept.
         out["errors"] = [*carried.warnings, *out.get("errors", [])][-cap:]

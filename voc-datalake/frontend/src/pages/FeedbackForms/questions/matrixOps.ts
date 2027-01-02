@@ -1,5 +1,5 @@
 /**
- * @fileoverview The matrix editor's edits as pure functions (docs/feedback-forms.md "Matrix"): rows and
+ * @fileoverview The matrix editor's edits as pure functions (7.61.00, docs/feedback-forms.md "Matrix"): rows and
  * columns added (a code made from the label, never `__proto__`, `constructor` or `prototype`), a label edit that
  * carries a fresh row's or column's code along until the form is saved, and a new matrix's scale in the form's own
  * language (four columns scored 1 to 4).
@@ -9,7 +9,7 @@
 import i18n from 'i18next'
 import type { FormLanguage, MatrixColumn, MatrixQuestion, MatrixRow } from '../model/formsV2'
 import { LIMITS } from '../model/formsV2'
-import { codeSlug, uniqueSlug } from '../model/codes'
+import { slugOf, uniqueSlug } from '../model/codes'
 import { textOf, withText } from '../model/i18nText'
 import { moved } from '../model/mutations'
 
@@ -25,7 +25,7 @@ export const matrixFreshKey = (questionId: string, list: MatrixList, code: strin
 
 /** A code for a row or column labelled `label`, none of `taken` (nor an object's own machinery). */
 function codeFor(list: MatrixList, label: string, taken: Iterable<string>): string {
-  const base = codeSlug(label)
+  const base = slugOf(label)
   return uniqueSlug(base === '' ? FALLBACK[list] : base, new Set([...taken, ...MACHINERY]))
 }
 

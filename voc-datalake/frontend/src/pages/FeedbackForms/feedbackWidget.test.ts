@@ -1,7 +1,7 @@
 /**
  * The public widget (lambda/api/static/feedback-widget.js), run in jsdom: its no-HTML rule, its colours, its
  * states (unavailable, failed to load, sending, refused, changed), the `dimensions` option, and a version 1 config
- * (one cached from before 7.04.00), which it migrates by the contract's rules and answers with the version 1 body.
+ * (one cached from before 7.55), which it migrates by the contract's rules and answers with the version 1 body.
  *
  * axe once flagged a serious colour-contrast failure on the start button: the label was always white, and the old
  * default primary (#3B82F6) gives 3.68:1. The default is the Kiro accent, and the label picks whichever of white
@@ -11,8 +11,9 @@ import { waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { supportedLanguages } from '../../i18n/languages'
 import {
-  WIDGET_SOURCE, backButton, calls, clickNext, clickStart, en, errorText, form, heading, expectHeading,
-  nextButton, noticeText, pickByKey, renderWidget, resetWidgetPage, screen, submissions, submitted, typeText, widgetRoot,
+  WIDGET_SOURCE, backButton, calls, clickNext, clickStart, en, errorText, form, handle, heading, expectHeading,
+  initAgain, nextButton, noticeText, pickByKey, renderWidget, resetWidgetPage, screen, startWidget, submissions,
+  submitted, typeText, widgetRoot,
 } from '../../test/feedbackWidgetHarness'
 import { WIDGET_START_LABEL, widgetLanguage } from './test/widgetLanguage'
 import { PICK } from '../../test/feedbackWidgetFixtures'
@@ -126,12 +127,47 @@ describe('feedback widget states', () => {
     expect(widgetRoot(container).querySelector('[role="status"]')?.textContent).toBe('Feedback form unavailable.')
   })
 
-  it("says the form couldn't load when the config route can't be reached", async () => {
+  it("says the form couldn't load when the config route can't be reached, after asking again each wait", async () => {
     document.body.dataset.configMode = 'reject'
-    const container = await renderWidget(BASE)
+    const container = await renderWidget(BASE, { retryDelays: [0, 0] })
 
     expect(widgetRoot(container).querySelector('[role="status"]')?.textContent)
       .toBe("Couldn't load this form. Check your connection and reload the page.")
+    expect(calls().filter((call) => call.url.endsWith('/config'))).toHaveLength(3)
+  })
+
+  it.each(['reject-once', 'busy-once'])('draws the form once a read that failed (%s) is asked again (G235)', async (mode) => {
+    document.body.dataset.configMode = mode
+    const container = await renderWidget(BASE, { retryDelays: [0] })
+
+    expect(startButton(container).textContent).toBe(WIDGET_START_LABEL.en)
+    expect(calls().filter((call) => call.url.endsWith('/config'))).toHaveLength(2)
+  })
+
+  // 8.00.00 review (shared-misc-01): a boot waiting to ask again had no cancellation, so its late answer drew a form
+  // the page had destroyed, or a second form beside the one a new init drew. Waits well past the retry's delay.
+  const pastTheRetry = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 150) })
+  const startButtons = (container: HTMLElement) => (container.shadowRoot ?? container).querySelectorAll('.voc-start')
+  const configCalls = () => calls().filter((call) => call.url.endsWith('/config'))
+
+  it('draws nothing once destroyed while its config read waits to be asked again', async () => {
+    document.body.dataset.configMode = 'reject-once'
+    const container = startWidget(BASE, { retryDelays: [40] })
+    handle().destroy()
+    await pastTheRetry()
+
+    expect(configCalls()).toHaveLength(1)
+    expect(startButtons(container)).toHaveLength(0)
+  })
+
+  it('draws one form when init is called again while the first boot waits to ask again', async () => {
+    document.body.dataset.configMode = 'reject-once'
+    const container = startWidget(BASE, { retryDelays: [40] })
+    initAgain()
+    await pastTheRetry()
+
+    expect(startButtons(container)).toHaveLength(1)
+    expect(configCalls()).toHaveLength(2)
   })
 
   it('labels its Back and Next buttons, each at least 48 px tall, and hides Back on the first question', async () => {
@@ -226,7 +262,7 @@ describe('sending the answers', () => {
   })
 })
 
-describe('the question each step shows (a customer pilot, 7.04.00), from a version 1 config', () => {
+describe('the question each step shows (a customer pilot, 7.54.00), from a version 1 config', () => {
   // The pilot's Polish form had no rating, and its Question never appeared: the text step always read the hard-coded
   // English "Tell us more". A version 1 config is migrated in the widget by the contract's rules.
   it('titles the text step with the question when the form has no rating', async () => {

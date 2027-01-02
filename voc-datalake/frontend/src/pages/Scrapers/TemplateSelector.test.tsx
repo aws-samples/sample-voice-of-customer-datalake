@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from 'i18next'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
+import { ADMIN_ONLY } from '@test/adminOnly'
 import { at } from '@test/defined'
 import { createQueryWrapper } from '../Categories/categories-fixtures'
 import TemplateSelector from './TemplateSelector'
@@ -83,8 +83,8 @@ describe('TemplateSelector scraper templates are admin-only', () => {
     const { onSelect } = renderSelector(false)
 
     for (const tile of scraperTemplateTiles()) {
-      expect(tile).toBeDisabled()
-      expect(tile).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+      expect(tile).toHaveAttribute('aria-disabled', 'true')
+      expect(tile).toHaveAccessibleDescription(ADMIN_ONLY)
       await user.click(tile)
     }
     expect(onSelect).not.toHaveBeenCalled()
@@ -122,8 +122,8 @@ describe('TemplateSelector imports are admin-only', () => {
     const calls = renderSelector(false)
 
     for (const tile of importTiles()) {
-      expect(tile).toBeDisabled()
-      expect(tile).toHaveAttribute('title', ADMIN_ONLY_TITLE)
+      expect(tile).toHaveAttribute('aria-disabled', 'true')
+      expect(tile).toHaveAccessibleDescription(ADMIN_ONLY)
       await user.click(tile)
     }
     expect(callCounts(calls)).toStrictEqual({ manual: 0, json: 0, csv: 0, plugin: 0 })
@@ -145,7 +145,8 @@ describe('TemplateSelector imports are admin-only', () => {
       await user.click(tile)
     }
     expect(callCounts(calls)).toStrictEqual({ manual: 1, json: 1, csv: 1, plugin: 1 })
-    expect(calls.onSelectPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 's3_import' }))
+    // No preset: only the Bedrock web search tile starts its new app with values (BedrockWebSearch.test.tsx).
+    expect(calls.onSelectPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 's3_import' }), undefined)
     expect(screen.queryByText(IMPORTS_NOTE)).not.toBeInTheDocument()
   })
 })

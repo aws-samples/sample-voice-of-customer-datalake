@@ -45,23 +45,24 @@ def world(monkeypatch):
 class TestSharedGrounding:
     @pytest.mark.usefixtures('world')
     def test_company_knowledge_only_never_personal(self):
-        text = job_knowledge.shared_grounding('how fast are refunds', {'all': True}).text
+        text = job_knowledge.shared_grounding('how fast are refunds', {'all': True}, workspace=None).text
         assert ('Refunds in one day.' in text, 'Customers want faster refunds' in text) == (True, True)
         assert ('I like refunds summaries short' in text, 'My own refund target' in text) == (False, False)
 
     def test_records_company_ids_and_context(self, world):
-        grounding = job_knowledge.shared_grounding('how fast are refunds', None)
+        grounding = job_knowledge.shared_grounding('how fast are refunds', None, workspace=None)
         company_ids = {m['memory_id'] for m in world.memories() if m.get('scope') == 'company'}
         assert (set(grounding.memory_ids) <= company_ids, grounding.company_context_included) == (True, True)
 
     @pytest.mark.usefixtures('world')
     def test_persona_kinds_drop_strategy(self):
-        text = job_knowledge.shared_grounding('refunds', None, kinds=job_knowledge.PERSONA_MEMORY_KINDS).text
+        text = job_knowledge.shared_grounding('refunds', None, kinds=job_knowledge.PERSONA_MEMORY_KINDS,
+                                              workspace=None).text
         assert ('Customers want faster refunds' in text, 'Refund strategy is secret' in text) == (True, False)
 
     @pytest.mark.usefixtures('world')
     def test_a_malformed_scope_recalls_no_scoped_memory_but_never_fails(self):
-        grounding = job_knowledge.shared_grounding('refunds', 'not-a-scope')
+        grounding = job_knowledge.shared_grounding('refunds', 'not-a-scope', workspace=None)
         assert isinstance(grounding, Grounding)
 
 

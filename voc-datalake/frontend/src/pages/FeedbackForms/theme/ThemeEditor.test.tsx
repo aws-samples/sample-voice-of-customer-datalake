@@ -76,7 +76,7 @@ describe('presets', () => {
 })
 
 describe('Save as brand…', () => {
-  it('asks first, then saves the style as the form brand', async () => {
+  it('asks first, then saves the style as the workspace brand', async () => {
     const editor = renderEditor({ primary_color: '#0552c2' })
     await editor.user.click(screen.getByRole('button', { name: 'Save as brand…' }))
     const dialog = screen.getByRole('dialog')

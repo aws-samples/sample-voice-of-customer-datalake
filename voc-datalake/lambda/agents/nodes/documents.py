@@ -35,7 +35,7 @@ from agents.nodes.base import (
     done,
     job_document_id,
     job_methodology,
-    scope_categories,
+    scope_selection,
     started_job,
 )
 from shared.ai_writing import AUTONOMOUS_REFUSAL_PREFIX, GATED_DOC_TYPES
@@ -85,19 +85,23 @@ def length_budget(ctx: NodeContext, instructions: str) -> int | None:
     return BRIEF_LENGTH_WORDS if _BREVITY_RE.search(instructions) else None
 
 
-def _start_writing(ctx: NodeContext, project_id: str, body: dict) -> Any:
-    """``POST /projects/{id}/document`` as the agent; a way-of-working refusal is a plain node failure.
+def post_writing(ctx: NodeContext, project_id: str, path: str, body: dict) -> Any:
+    """``POST`` ``path`` of the project as the agent; a way-of-working refusal is a plain node failure.
 
-    The route refuses a PR/FAQ / PRD unless the agent's owner (and the project's owner)
-    work AI-driven (docs/ways-of-working.md); that 403 says why in its own words.
+    The route refuses a PR/FAQ / PRD, and (8.00.00) a custom document, unless the agent's owner (and the
+    project's owner) work AI-driven (docs/ways-of-working.md); that 403 says why in its own words.
     """
     try:
-        return ctx.projects('POST', f'/projects/{project_id}/document', body=body,
-                            path_parameters={'project_id': project_id})
+        return ctx.projects('POST', path, body=body, path_parameters={'project_id': project_id})
     except principal.RouteError as exc:
         if exc.status_code == 403 and str(exc).startswith(AUTONOMOUS_REFUSAL_PREFIX):
             raise NodeFailure(str(exc)) from exc
         raise
+
+
+def _start_writing(ctx: NodeContext, project_id: str, body: dict) -> Any:
+    """``POST /projects/{id}/document`` as the agent (``post_writing``)."""
+    return post_writing(ctx, project_id, f'/projects/{project_id}/document', body)
 
 
 def start_document(ctx: NodeContext, doc_type: str, *, revision_of: str | None = None) -> dict:
@@ -105,7 +109,10 @@ def start_document(ctx: NodeContext, doc_type: str, *, revision_of: str | None =
         raise NodeFailure(f'unsupported document type {doc_type}')
     project_id = ctx.require_project()
     persona_ids = list_field(ctx.context, 'persona_ids')
-    references = [d for d in (ctx.document('research'), revision_of) if d]
+    # A PRD builds on the run's PR/FAQ (the methodology's order, shared/methodology.py UPSTREAM): it is selected, so the
+    # PRD reads it and its methodology block does not report it "not selected".
+    upstream_prfaq = ctx.document('prfaq') if doc_type == 'prd' else None
+    references = list(dict.fromkeys(d for d in (ctx.document('research'), upstream_prfaq, revision_of) if d))
     writer_context = context_blocks.join_blocks(
         context_blocks.wrap('reviews', ctx.evidence_text(EVIDENCE_CHARS), EVIDENCE_CHARS),
         context_blocks.memories(ctx.claims, ctx.aggregate_text(800), project_id),
@@ -123,7 +130,8 @@ def start_document(ctx: NodeContext, doc_type: str, *, revision_of: str | None =
         **({'length_budget_words': budget} if budget is not None else {}),
         'data_sources': {'feedback': True, 'personas': bool(persona_ids),
                          'research': bool(references), 'documents': bool(references)},
-        'feedback_categories': scope_categories(ctx.agent),
+        **scope_selection(ctx.agent, sources_key='feedback_sources', categories_key='feedback_categories',
+                          subcategories_key='feedback_subcategories'),
         'days': days if isinstance(days, int) else DEFAULT_DAYS,
         'selected_persona_ids': persona_ids[:20],
         'selected_document_ids': references,

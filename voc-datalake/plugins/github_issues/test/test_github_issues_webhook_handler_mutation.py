@@ -53,7 +53,7 @@ def _sig(body: bytes, key: str = KEY) -> str:
 
 
 @contextmanager
-def isolated(**secrets: str) -> Generator[MagicMock]:
+def isolated(**secrets: str) -> Generator[MagicMock, None, None]:
     """No AWS: the secret is *secrets*, SQS and S3 are mocks; yields the audit emitter."""
     with (
         patch("_shared.base_webhook.get_sqs_client"),
@@ -65,7 +65,7 @@ def isolated(**secrets: str) -> Generator[MagicMock]:
 
 
 @contextmanager
-def built(**secrets: str) -> Generator[tuple[handler.GitHubIssuesWebhook, MagicMock, MagicMock]]:
+def built(**secrets: str) -> Generator[tuple[handler.GitHubIssuesWebhook, MagicMock, MagicMock], None, None]:
     """A constructed webhook (secret *secrets*), its audit emitter and its metric recorder."""
     with isolated(**secrets) as audit, patch.object(handler.metrics, "add_metric") as add_metric:
         yield handler.GitHubIssuesWebhook(), audit, add_metric
@@ -138,6 +138,16 @@ class TestSignatureMatches:
 
     def test_a_correct_signature_matches(self):
         assert handler.signature_matches(KEY, b"body", _sig(b"body")) is True
+
+    def test_without_a_secret_the_hmac_is_still_computed_over_the_body_and_refused(self):
+        """8.00.00: the same work with or without a secret (no timing that tells a routed workspace apart)."""
+        with patch.object(hmac, "new", wraps=hmac.new) as computed, \
+                patch("hmac.compare_digest", return_value=True) as compared:
+            assert handler.signature_matches("", b"body", "sha256=whatever") is False
+        [made] = computed.call_args_list
+        assert made.args[1] == b"body"
+        assert made.args[0] == handler._NO_SECRET_KEY
+        compared.assert_called_once()
 
 
 def _payload(action: str, **extra: object) -> dict:

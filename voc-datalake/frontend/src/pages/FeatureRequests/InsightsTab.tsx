@@ -1,5 +1,5 @@
 /**
- * @fileoverview `/feature-requests?tab=insights`: the feedback boards as their own evidence source —
+ * @fileoverview `/feature-requests/insights`: the feedback boards as their own evidence source —
  * one board's figures, or every board's, over a window (30 / 90 / 365 days, all time). Totals, the
  * most-supported requests (each opens its detail on its board) and requests by category, status and
  * sentiment. An admin can enrich the requests not enriched yet.
@@ -20,14 +20,16 @@ import { useSentimentLabels } from '../../components/DataSourceWizard/sentimentL
 import { formatCount } from '../../utils/numberFormat'
 import { INSIGHT_WINDOWS, isInsightWindow } from '../../api/featureRequestInsights'
 import InsightBars from './InsightBars'
+import { requestLookupPath } from './boardPaths'
 import { insightStatusLabel } from './insightLabels'
 import { useEnrichRequests, useInsights, useInsightsView } from './useInsights'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 import type { InsightBarRow } from './InsightBars'
 import type { InsightsView } from './useInsights'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import type { FeatureRequestInsights, InsightTopRequest } from '../../api/featureRequestInsightsSchema'
 
-const requestLink = (requestId: string) => `/feature-requests?${new URLSearchParams({ request: requestId }).toString()}`
+const requestLink = (requestId: string) => requestLookupPath(requestId)
 
 function WindowSelect({ value, onChange }: Readonly<{ value: InsightsView['days']; onChange: (days: InsightsView['days']) => void }>) {
   const { t } = useTranslation('featureRequests')
@@ -104,9 +106,11 @@ function TopRequests({ top, categoryLabel }: Readonly<{ top: readonly InsightTop
               <Link to={requestLink(row.request_id)} className="link break-words min-w-0">{row.title === '' ? row.request_id : row.title}</Link>
               <span className="flex items-center gap-2 text-xs text-muted">
                 {row.category === null ? null : <span className="badge badge-muted">{categoryLabel(row.category)}</span>}
-                <span className="inline-flex items-center gap-1 font-mono" title={t('insights.totalSupporters')}>
-                  <Users size={12} aria-hidden="true" />{formatCount(row.supporters, i18n.language)}
-                </span>
+                <Tooltip kind="description" content={t('insights.totalSupporters')}>
+                  <span className="inline-flex items-center gap-1 font-mono">
+                    <Users size={12} aria-hidden="true" />{formatCount(row.supporters, i18n.language)}
+                  </span>
+                </Tooltip>
               </span>
             </li>
           ))}

@@ -35,14 +35,16 @@
     "queued": "待機中",
     "sending": "送信中",
     "sent": "送信済み",
-    "failed": "失敗"
+    "failed": "失敗",
+    "cancelled": "キャンセル済み"
   },
   "recipientStatus": {
     "queued": "待機中",
     "sent": "送信済み",
     "failed": "失敗",
     "skipped_unsubscribed": "スキップ（配信停止済み）",
-    "responded": "回答済み"
+    "responded": "回答済み",
+    "cancelled": "キャンセル済み"
   },
   "lists": {
     "intro": "リストは、フィードバックを依頼する人たちをまとめたものです。1 人が複数のリストに入ることもできます。",
@@ -50,7 +52,6 @@
     "createTitle": "新しいリスト",
     "editTitle": "リストを編集",
     "editNamed": "{{name}} を編集",
-    "deleteNamed": "{{name}} を削除",
     "name": "名前",
     "kind": "種類",
     "description": "説明",
@@ -178,6 +179,7 @@
   "errors": {
     "generic": "問題が発生しました。もう一度お試しください。",
     "forbidden": "この操作を行う権限がありません。",
+    "adminOnly": "人、リスト、依頼を閲覧できるのは管理者のみです（ワークスペースではその管理者）。",
     "notFound": "すでに存在しません。",
     "conflict": "このメールアドレスの人はすでに登録されています。",
     "throttled": "リクエストが多すぎます。しばらく待ってからもう一度お試しください。",
@@ -202,6 +204,10 @@
     "allowExternal": "会社のドメイン以外の参加者を許可する",
     "dailyCap": "1 日の送信上限",
     "dailyCapHint": "すべての依頼を合わせた 1 日あたりのメール数（1〜{{max, number}}）。",
+    "dailyCapWorkspaceHint": "このワークスペースのすべての依頼を合わせた 1 日あたりのメール数（1〜{{max, number}}）。デプロイがワークスペースに許可する上限です。",
+    "dailyCapRefused": "ここでの 1 日の送信上限は最大 {{max, number}} です（デプロイがワークスペースに許可する上限）。",
+    "workspaceDailyMax": "ワークスペースの 1 日の最大値",
+    "workspaceDailyMaxHint": "1 つのワークスペースの 1 日の送信上限に設定できる最大値（1〜{{max, number}}）。すべてのワークスペースとデプロイを合わせても、1 日の送信は最大 {{max, number}} 通です。",
     "senderName": "送信者名",
     "senderNameHint": "すべての依頼の送信者として表示されます。空欄の場合はブランド名を使用します。",
     "emailSending": "メール送信:",
@@ -209,7 +215,6 @@
     "emailOff": "未設定（送信元メールアドレスを指定してデプロイしてください）",
     "boardLink": "フィードバックボードのリンク:",
     "boardOff": "未デプロイ",
-    "saved": "保存しました。",
     "loadFailed": "参加者の設定を読み込めませんでした。"
   },
   "unsubscribe": {

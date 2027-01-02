@@ -1,12 +1,13 @@
 // Radar mock (docs/radar.md): GET /radar, GET /radar/all, GET /radar/brands/{brand}[/releases|/compare|/page],
-// PUT /radar/settings, PUT|DELETE /radar/settings/exa-key (the key is kept but never answered),
+// PUT /radar/settings, PUT|DELETE /radar/settings/exa-key (the key is kept but never answered; one per scope: the
+// deployment's, and each workspace's own by its X-Workspace-Id, as shared/radar_exa_routes.py since 7.488.00),
 // POST /radar/scan, GET|PUT /radar/brands, in the
 // lambda/api/radar_handler.py wire shape ({success: false, error} on 400/404). Brands are the
 // brand list (mock-radar-brands.js) then the legacy source-profile brands, merged by key.
 // Stateful for the life of the mock process. Wired into mock-server.js by handleDomainModules.
 // The reviews routes live in mock-radar-reviews.js, the news and releases in mock-radar-news.js.
 
-import { brandListRoute, effectiveBrands } from './mock-radar-brands.js';
+import { brandListRoute, brandsInScope, workspaceOf } from './mock-radar-brands.js';
 import { releases } from './mock-radar-news.js';
 import { radarReview, radarReviews } from './mock-radar-reviews.js';
 
@@ -17,14 +18,15 @@ const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice
 
 const state = {
   settings: { cadence: 'weekly', max_brands: 10, query_cap: 30 },
-  exaKey: null,
+  /** The stored Exa key of each scope ('' the deployment's, else a workspace id). */
+  exaKeys: new Map(),
   lastScan: {
     status: 'completed', mode: 'scheduled', started_at: `${daysAgo(2)}T05:45:00Z`, finished_at: `${daysAgo(2)}T05:46:10Z`,
     brands: 1, queries: 6, added: 2, merged: 1,
   },
 };
 
-const brands = (shared) => effectiveBrands(shared);
+const brands = (shared, req) => brandsInScope(shared, req);
 
 const SENTIMENT = { positive: 14, negative: 9, neutral: 4, mixed: 1 };
 /** A brand with its window totals, as the overview and /radar/all list it. */
@@ -80,10 +82,10 @@ const windowDays = (url) => Number(url.searchParams.get('days') ?? DEFAULT_DAYS)
 
 // GET /radar/all: every brand with its totals, and every brand's releases in the window,
 // brand-tagged, newest first, capped like radar_handler (releases_capped / releases_total).
-function allBrands(url, shared) {
+function allBrands(url, shared, req) {
   const days = windowDays(url);
   const since = daysAgo(days);
-  const tagged = brands(shared).map((brand) => ({
+  const tagged = brands(shared, req).map((brand) => ({
     brand,
     releases: releases(brand).releases.filter((r) => r.release_date >= since)
       .map((release) => ({ ...release, brand: { key: brand.key, label: brand.label } })),
@@ -99,33 +101,36 @@ function allBrands(url, shared) {
   }];
 }
 
-function putSettings(body) {
+function putSettings(body, req) {
   const next = { ...state.settings, ...(body ?? {}) };
   const whole = (value, max) => Number.isInteger(value) && value >= 1 && value <= max;
   if (!CADENCES.includes(next.cadence)) return [400, { success: false, error: 'cadence must be one of daily, weekly, monthly' }];
   if (!whole(next.max_brands, 25)) return [400, { success: false, error: 'max_brands must be a whole number from 1 to 25' }];
   if (!whole(next.query_cap, 100)) return [400, { success: false, error: 'query_cap must be a whole number from 1 to 100' }];
   state.settings = { cadence: next.cadence, max_brands: next.max_brands, query_cap: next.query_cap };
-  return [200, { success: true, settings: settingsView() }];
+  return [200, { success: true, settings: settingsView(req) }];
 }
 
-/** The settings as answered: the Exa key only as `exa_configured`. */
-const settingsView = () => ({ ...state.settings, exa_configured: state.exaKey !== null });
+/** The request's scope for the Exa key: '' the deployment's, else the workspace its header names. */
+const exaScope = (req) => workspaceOf(req) ?? '';
 
-function exaKeyRoute(method, body) {
-  if (method === 'DELETE') {
-    state.exaKey = null;
+/** The settings as answered: the scope's own Exa key only as `exa_configured`. */
+const settingsView = (req) => ({ ...state.settings, exa_configured: state.exaKeys.has(exaScope(req)) });
+
+function exaKeyRoute(req, body) {
+  if (req.method === 'DELETE') {
+    state.exaKeys.delete(exaScope(req));
     return [200, { success: true, exa_configured: false }];
   }
-  if (method !== 'PUT') return [405, { success: false, error: 'Method not allowed' }];
+  if (req.method !== 'PUT') return [405, { success: false, error: 'Method not allowed' }];
   const key = typeof body?.api_key === 'string' ? body.api_key.trim() : '';
   if (!EXA_KEY.test(key)) return [400, { success: false, error: 'api_key must be 8-200 letters, digits, - or _' }];
-  state.exaKey = key;
+  state.exaKeys.set(exaScope(req), key);
   return [200, { success: true, exa_configured: true }];
 }
 
-function startScan(body, shared) {
-  const all = brands(shared);
+function startScan(body, shared, req) {
+  const all = brands(shared, req);
   if (all.length === 0) return [400, { success: false, error: 'No Radar brand yet: add one in Administration → Sources → Radar first' }];
   const brand = body?.brand ?? null;
   if (brand !== null && !all.some((b) => b.key === brand)) return [404, { success: false, error: 'Radar brand not found' }];
@@ -134,10 +139,10 @@ function startScan(body, shared) {
   return [202, { success: true, status: 'started', brand }];
 }
 
-function brandRoute(url, shared) {
+function brandRoute(url, shared, req) {
   const match = url.pathname.match(/^\/radar\/brands\/([^/]+)(?:\/(releases|compare|page|reviews)(?:\/([^/]+))?)?$/u);
   if (!match) return null;
-  const brand = brands(shared).find((b) => b.key === decodeURIComponent(match[1]));
+  const brand = brands(shared, req).find((b) => b.key === decodeURIComponent(match[1]));
   if (!brand) return [404, { success: false, error: 'Radar brand not found' }];
   if (match[3] !== undefined) return match[2] === 'reviews' ? radarReview(brand, decodeURIComponent(match[3])) : null;
   const days = windowDays(url);
@@ -152,16 +157,16 @@ function brandRoute(url, shared) {
 }
 
 function route(req, url, body, shared) {
-  if (url.pathname === '/radar/brands') return brandListRoute(req.method, body, shared);
-  if (url.pathname === '/radar/settings/exa-key') return exaKeyRoute(req.method, body);
+  if (url.pathname === '/radar/brands') return brandListRoute(req.method, body, shared, req);
+  if (url.pathname === '/radar/settings/exa-key') return exaKeyRoute(req, body);
   switch (`${req.method} ${url.pathname}`) {
-    case 'GET /radar/all': return allBrands(url, shared);
-    case 'GET /radar': return [200, { brands: brands(shared).map(withTotals), last_scan: state.lastScan, settings: settingsView() }];
-    case 'PUT /radar/settings': return putSettings(body);
-    case 'POST /radar/scan': return startScan(body, shared);
+    case 'GET /radar/all': return allBrands(url, shared, req);
+    case 'GET /radar': return [200, { brands: brands(shared, req).map(withTotals), last_scan: state.lastScan, settings: settingsView(req) }];
+    case 'PUT /radar/settings': return putSettings(body, req);
+    case 'POST /radar/scan': return startScan(body, shared, req);
     default: break;
   }
-  if (req.method === 'GET') return brandRoute(url, shared) ?? [404, { success: false, error: 'Not found' }];
+  if (req.method === 'GET') return brandRoute(url, shared, req) ?? [404, { success: false, error: 'Not found' }];
   return [405, { success: false, error: 'Method not allowed' }];
 }
 

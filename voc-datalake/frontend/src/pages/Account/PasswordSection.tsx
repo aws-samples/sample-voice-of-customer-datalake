@@ -10,17 +10,18 @@ import { authService } from '../../services/auth'
 import { Section } from './ProfileSections'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import { noCleanup } from '../../hooks/noCleanup'
+import { newPasswordProblem } from '../../services/passwordPolicy'
+import { checkedSubmit } from '../../utils/checkedSubmit'
 
-const MIN_PASSWORD_LENGTH = 8
 const SUCCESS_VISIBLE_MS = 3000
 
 type Translate = (key: string) => string
 
 function validatePasswordChange(current: string, next: string, confirm: string, t: Translate): string | null {
   if (current === '' || next === '' || confirm === '') return t('account.password.allRequired')
-  if (next !== confirm) return t('account.password.mismatch')
-  if (next.length < MIN_PASSWORD_LENGTH) return t('account.password.tooShort')
-  return null
+  const problem = newPasswordProblem(next, confirm)
+  if (problem === null) return null
+  return problem === 'mismatch' ? t('account.password.mismatch') : t('account.password.tooShort')
 }
 
 function getPasswordError(err: unknown, t: Translate): string {
@@ -73,23 +74,17 @@ export default function PasswordSection() {
   const submit = async () => {
     setError('')
     setSuccess(false)
-    const validationError = validatePasswordChange(current, next, confirm, t)
-    if (validationError !== null) {
-      setError(validationError)
-      return
-    }
-    setIsChanging(true)
-    try {
-      await authService.changePassword(current, next)
-      setSuccess(true)
-      setCurrent('')
-      setNext('')
-      setConfirm('')
-    } catch (err) {
-      setError(getPasswordError(err, t))
-    } finally {
-      setIsChanging(false)
-    }
+    await checkedSubmit({
+      problem: validatePasswordChange(current, next, confirm, t), setError, setBusy: setIsChanging,
+      send: async () => {
+        await authService.changePassword(current, next)
+        setSuccess(true)
+        setCurrent('')
+        setNext('')
+        setConfirm('')
+      },
+      failure: (err) => getPasswordError(err, t),
+    })
   }
 
   const incomplete = current === '' || next === '' || confirm === ''

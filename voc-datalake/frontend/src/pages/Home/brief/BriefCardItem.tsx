@@ -7,12 +7,15 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ExternalLink, Eye, Info, MessageSquarePlus, Radar, X } from 'lucide-react'
+import {
+  AlertTriangle, CalendarRange, ChevronDown, ExternalLink, Eye, Info, MessageSquarePlus, Radar, X,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { cardLinks, cardQuotes, cardType, presetsFor, radarBrandKey, radarPath } from './briefCards'
+import { cardLinks, cardQuotes, cardType, presetsFor, radarBrandKey, radarPath, releaseWindowPath } from './briefCards'
 import type { BriefCard, BriefSeverity } from '../../../api/briefingApi'
 import type { CardLink, PresetAction } from './briefCards'
 import EvidenceLinks from './EvidenceLinks'
+import { RowActionsMenu } from '../../../components/RowActionsMenu/RowActionsMenu'
 
 const SEVERITY: Record<BriefSeverity, { badge: string; icon: LucideIcon }> = {
   info: { badge: 'badge badge-info', icon: Info },
@@ -89,31 +92,62 @@ function OpenRadar({ card }: Readonly<{ card: BriefCard }>) {
   const brand = radarBrandKey(card)
   if (brand === undefined) return null
   return (
-    <Link to={radarPath(brand)} className="btn btn-secondary btn-sm">
+    <Link to={radarPath(brand)} className="link inline-flex items-center gap-1 text-sm">
       <Radar size={14} aria-hidden="true" />
       {t('actions.openRadar')}
     </Link>
   )
 }
 
+/** "Open in Categories" on a release watch card: Categories over the release's window (8.00.00); a page, so a text
+ *  link as Open Radar is (two buttons a row). */
+function OpenWindow({ card }: Readonly<{ card: BriefCard }>) {
+  const { t } = useTranslation('briefing')
+  const path = releaseWindowPath(card)
+  if (path === undefined) return null
+  return (
+    <Link to={path} className="link inline-flex items-center gap-1 text-sm">
+      <CalendarRange size={14} aria-hidden="true" />
+      {t('actions.openCategories')}
+    </Link>
+  )
+}
+
+interface CardAction {
+  readonly id: string
+  readonly label: string
+  readonly prompt: string
+}
+
+/**
+ * The card's own actions, then the presets that fit it: the first as a button and, past two, the rest in a More menu
+ * (two buttons a row, docs/kiro-design-system.md rule 10); Open Radar, a page, is a text link.
+ */
 function Actions({ card, onAct }: Readonly<{ card: BriefCard; onAct: CardHandlers['onAct'] }>) {
   const { t } = useTranslation('briefing')
   const words = { title: card.title, body: card.body }
+  const asks: CardAction[] = [
+    ...card.actions.map((action) => ({ id: `own:${action.label}`, label: action.label, prompt: action.prompt })),
+    ...presetsFor(card.kind).map((preset) => ({ id: preset, label: t(`actions.${preset}`), prompt: t(PROMPT_KEYS[preset], words) })),
+  ]
+  const shown = asks.length > 2 ? asks.slice(0, 1) : asks
+  const folded = asks.length > 2 ? asks.slice(1) : []
   return (
-    <div className="flex flex-wrap gap-2">
-      {card.actions.map((action) => (
-        <button key={action.label} type="button" className="btn btn-primary btn-sm" onClick={() => { onAct(card, action.prompt) }}>
-          <MessageSquarePlus size={14} aria-hidden="true" />
-          {action.label}
+    <div className="flex flex-wrap items-center gap-2">
+      {shown.map((ask, index) => (
+        <button key={ask.id} type="button" className={index === 0 ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+          onClick={() => { onAct(card, ask.prompt) }}>
+          {index === 0 ? <MessageSquarePlus size={14} aria-hidden="true" /> : null}
+          {ask.label}
         </button>
       ))}
-      {presetsFor(card.kind).map((preset) => (
-        <button key={preset} type="button" className="btn btn-secondary btn-sm"
-          onClick={() => { onAct(card, t(PROMPT_KEYS[preset], words)) }}>
-          {t(`actions.${preset}`)}
-        </button>
-      ))}
+      {folded.length > 0 ? (
+        <RowActionsMenu label={t('actions.more', { title: card.title })} className="btn btn-secondary btn-sm"
+          face={<>{t('common:actions.moreFace')}<ChevronDown size={14} aria-hidden="true" /></>}
+          entries={folded.map((ask) => ({ kind: 'action' as const, id: ask.id, label: ask.label, onSelect: () => { onAct(card, ask.prompt) } }))} />
+      ) : null}
       <OpenRadar card={card} />
+      <OpenWindow card={card} />
     </div>
   )
 }

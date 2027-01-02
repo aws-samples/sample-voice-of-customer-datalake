@@ -1,10 +1,11 @@
 /**
  * @fileoverview A page that offers the assistant in its own menu asks the floating launcher to step aside.
  *
- * (7.04.00, forms audit §4.2) Below `md` the form builder's ⋯ menu has "Ask the assistant": a 48 px bubble over a
+ * (7.55.01, forms audit §4.2) Below `md` the form builder's ⋯ menu has "Ask the assistant": a 48 px bubble over a
  * one-column editor always covers one of its controls. The page calls `useYieldLauncher(true)` while it offers that
  * entry; AssistantRoot hides the launcher (not the panel) while any page yields, and shows it again as soon as none
- * does (the page unmounts, or the window grows past the breakpoint).
+ * does (the page unmounts, or the window grows past the breakpoint). The same shape as the document page's focus view
+ * flag (components/DocumentCanvas/page/focusView).
  *
  * @module assistant/bubble/launcherYield
  */

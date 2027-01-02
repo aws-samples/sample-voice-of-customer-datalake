@@ -7,10 +7,11 @@
  *
  * @module pages/FeedbackForms/questions/EditorHeader
  */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react'
 import ConfirmModal from '../../../components/ConfirmModal/ConfirmModal'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import type { Question, QuestionType } from '../model/formsV2'
 import { LIMITS } from '../model/formsV2'
 import { convertQuestion, convertibleTypes } from '../model/defaults'
@@ -20,7 +21,7 @@ import { answeredVersion, useDraft } from '../builder/formDraftContext'
 import ActionsMenu from '../ui/ActionsMenu'
 import TypeChip from '../ui/TypeChip'
 import { typeNameKey } from '../ui/typeIcons'
-import { takeFocusRequest } from './focusRequest'
+import { useRequestedFocus } from './focusRequest'
 import { useListActions } from './useListActions'
 
 /** The conversions offered: none of an answered question but back to its stored type (`stored`), else every one. */
@@ -34,9 +35,8 @@ function TypeSelect({ question, stored, index, onConvert }: Readonly<{
 }>) {
   const { t } = useTranslation('feedbackForms')
   const id = useId()
-  const select = useRef<HTMLSelectElement>(null)
+  const select = useRequestedFocus<HTMLSelectElement>(`type:${question.id}`)
   const types = offeredTypes(question, stored)
-  useEffect(() => { if (takeFocusRequest(`type:${question.id}`)) select.current?.focus() }, [question.id])
   if (types.length === 0) {
     return (
       <span className="flex flex-wrap items-center gap-2">
@@ -81,10 +81,12 @@ export default function EditorHeader({ question, index }: Readonly<{ question: Q
     <div className="flex flex-wrap items-center justify-between gap-2">
       <TypeSelect question={question} stored={answeredVersion(draft, question.id)} index={index} onConvert={convert} />
       <div className="flex items-center gap-1">
-        <button title={duplicate} type="button" className="icon-btn" aria-label={duplicate} aria-disabled={total >= LIMITS.questions ? true : undefined}
-          onClick={() => { if (total < LIMITS.questions) actions.duplicate(question.id) }}>
-          <Copy size={16} aria-hidden="true" />
-        </button>
+        <Tooltip kind="label" content={duplicate}>
+          <button type="button" className="icon-btn" aria-label={duplicate} aria-disabled={total >= LIMITS.questions ? true : undefined}
+            onClick={() => { if (total < LIMITS.questions) actions.duplicate(question.id) }}>
+            <Copy size={16} aria-hidden="true" />
+          </button>
+        </Tooltip>
         <ActionsMenu label={t('questionList.cardMenu', { number: index + 1 })} items={[
           { label: t('questionList.moveUp'), icon: ArrowUp, onSelect: () => actions.move(question.id, index - 1), disabledReason: index === 0 ? t('questionList.alreadyFirst') : undefined },
           { label: t('questionList.moveDown'), icon: ArrowDown, onSelect: () => actions.move(question.id, index + 1), disabledReason: index === total - 1 ? t('questionList.alreadyLast') : undefined },

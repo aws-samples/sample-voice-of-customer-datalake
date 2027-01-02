@@ -12,6 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
+import { WAITING_RUN } from '@test/waitingRun'
 import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
@@ -33,9 +34,10 @@ vi.mock('../../api/client', async (importOriginal) => {
     },
   }
 })
-vi.mock('../../store/authStore', () => ({
+vi.mock('../../store/authStore', async () => ({
   useIsAdmin: () => auth.isAdmin,
-  useAuthStore: () => ({ user: { sub: auth.sub, name: 'Ana', email: 'user@example.com', groups: auth.isAdmin ? ['admins'] : ['users'] } }),
+  useAuthStore: (await import('@test/authStoreFake')).fakeAuthStore(() => (
+    { user: { sub: auth.sub, name: 'Ana', email: 'user@example.com', groups: auth.isAdmin ? ['admins'] : ['users'] } })),
 }))
 vi.mock('../../assistant/store/openAssistant', () => ({ openAssistant: vi.fn() }))
 
@@ -44,10 +46,6 @@ const { default: Home } = await import('./Home')
 const PATH = '/settings/my-onboarding'
 const SESSIONS = '/chat/conversations/_list?kind=assistant'
 const NO_SIGNALS = { feedback_present: false, feedback_form_configured: false }
-const WAITING_RUN = {
-  run_id: 'run_1', agent_id: 'ag_1', status: 'needs_human', finished_at: '2026-10-06T09:30:00Z', actions: ['accept'],
-  needs_human: { reason: 'loop_exhausted', node_id: 'review', node_title: 'Persona review', max_rounds: 3, verdicts: [] },
-}
 const waitingAgent = (id: string, runId: string) =>
   ({ agent_id: id, name: `Agent ${id}`, stats: { last_run_status: 'needs_human', last_run_id: runId } })
 const AGENT_RUNS_TODO = { id: 'todo_agent_runs_1', kind: 'todo_agent_runs', layer: 'personal', severity: 'info',
@@ -59,6 +57,8 @@ interface World {
   sessions: unknown[]
   projects: unknown[]
   scrapers: unknown[]
+  /** The web_reviews plugin's review pages (`GET /integrations/web_reviews/apps`). */
+  reviewPages: unknown[]
   agents: unknown[]
   briefCards: unknown[]
   /** What `GET /feedback/access` answers: the caller's scope. */
@@ -71,7 +71,7 @@ const FULL_ACCESS = { all: true, categories: [], sources_all: true, sources: [],
 function emptyWorld(): World {
   return {
     preference: { state: 'active', visible: true, signals: NO_SIGNALS },
-    categories: [], sessions: [], projects: [], scrapers: [], agents: [], briefCards: [], access: FULL_ACCESS,
+    categories: [], sessions: [], projects: [], scrapers: [], reviewPages: [], agents: [], briefCards: [], access: FULL_ACCESS,
   }
 }
 
@@ -81,7 +81,7 @@ function doneWorld(): World {
     categories: [{ id: 'c1', name: 'delivery', product: 'Shop', subcategories: [] }],
     sessions: [{ id: 'thread_1', title: 'Top complaints', kind: 'assistant', updatedAt: '2026-10-06T10:00:00Z' }],
     projects: [{ project_id: 'p1', name: 'Mine', owner: { sub: 'me-sub', username: 'me', email: '' } }],
-    scrapers: [], agents: [], briefCards: [], access: FULL_ACCESS,
+    scrapers: [], reviewPages: [], agents: [], briefCards: [], access: FULL_ACCESS,
   }
 }
 
@@ -121,6 +121,7 @@ function serve(): void {
     [`GET ${SESSIONS}`]: () => ({ conversations: server.world.sessions }),
     'GET /projects': () => ({ projects: server.world.projects }),
     'GET /scrapers': () => ({ scrapers: server.world.scrapers }),
+    'GET /integrations/web_reviews/apps': () => ({ apps: server.world.reviewPages }),
     'GET /settings/my-briefing': () => ({ enabled: false, hour: 8, time_zone: 'UTC', language: 'en', email: false }),
     'GET /settings/my-briefing/brief': () => ({ status: 'ready', cards: server.world.briefCards, card_state: {} }),
     'GET /agents': () => ({ items: server.world.agents }),
@@ -147,6 +148,9 @@ function renderHome(entry: string | Partial<Location> = FROM_SIDEBAR) {
 
 const calls = (method: string, path: string) =>
   fetchApi.mock.calls.filter(([endpoint, options]) => endpoint === path && (options?.method ?? 'GET') === method)
+/** How often Home read the scraper list and the review-page apps. */
+const sourceListReads = () =>
+  [calls('GET', '/scrapers'), calls('GET', '/integrations/web_reviews/apps')].map((c) => c.length)
 
 const putBodies = (): unknown[] =>
   calls('PUT', PATH).map(([, options]): unknown => (typeof options?.body === 'string' ? JSON.parse(options.body) : null))
@@ -290,7 +294,7 @@ describe('onboarding buddy', () => {
       categories: hrefOf('Set up categories'), source: hrefOf('Add a source'), form: hrefOf('Create a form'),
       feedback: hrefOf('Browse feedback'), assistant: hrefOf('Open the assistant'), project: hrefOf('Create a project'),
     }).toStrictEqual({
-      categories: '/admin?tab=taxonomy&section=categories', source: '/scrapers', form: '/feedback-forms',
+      categories: '/admin/taxonomy/categories', source: '/scrapers', form: '/feedback-forms',
       feedback: '/categories', assistant: '/chat', project: '/projects',
     })
   })
@@ -309,7 +313,15 @@ describe('onboarding buddy', () => {
     renderHome()
     await findBuddy()
     await waitFor(() => expect(stepStatuses()['source']).toBe('done'))
-    expect(calls('GET', '/scrapers')).toHaveLength(0)
+    expect(sourceListReads()).toStrictEqual([0, 0])
+  })
+
+  it('counts a review page as a connected source when no scraper exists (7.40.00)', async () => {
+    server.world = { ...emptyWorld(), reviewPages: [{ id: 'be12e985', name: 'Amazon Connect TrustRadius' }] }
+    serve()
+    renderHome()
+    await findBuddy()
+    await waitFor(() => expect(stepStatuses()['source']).toBe('done'))
   })
 
   it('gives a non-admin only the steps they can take: no categories, source or import step', async () => {
@@ -317,7 +329,7 @@ describe('onboarding buddy', () => {
     renderHome()
     await findBuddy()
     await waitFor(() => expect(Object.keys(stepStatuses())).toStrictEqual(['assistant', 'project']))
-    expect(calls('GET', '/scrapers')).toHaveLength(0)
+    expect(sourceListReads()).toStrictEqual([0, 0])
   })
 
   it('treats a restricted caller as unable to set up, and says what the tiles count (owner rule 2026-10-21)', async () => {
@@ -362,7 +374,9 @@ describe('onboarding buddy', () => {
       const buddy = await findBuddy()
       expect(await within(buddy).findByRole('heading', { name: "You're ready" })).toBeInTheDocument()
       expect(within(buddy).getByRole('progressbar').getAttribute('aria-valuetext')).toBe('5 of 5 done')
-      const buttons = within(buddy).getAllByRole('button').map((b) => b.textContent.trim())
+      // (the role playbook below the checklist has its own buttons: RolePlaybook.test.tsx)
+      const buttons = within(buddy).getAllByRole('button').filter((b) => b.closest('[data-testid="role-playbook"]') === null)
+        .map((b) => b.textContent.trim())
       expect(buttons).toStrictEqual(['Your setup checklist', 'Hide for now', "Don't show again"])
     })
 
@@ -516,7 +530,7 @@ describe('brief settings live on Account (docs/account-vs-admin.md)', () => {
 
   it("links the header's Settings to Account's Morning brief section", async () => {
     renderHome()
-    expect(await screen.findByRole('link', { name: 'Brief settings' })).toHaveAttribute('href', '/account?tab=briefing')
+    expect(await screen.findByRole('link', { name: 'Brief settings' })).toHaveAttribute('href', '/account/briefing')
   })
 
   it('closes the subscribe card with its X, stored server-side as subscribe_prompt=dismissed', async () => {
@@ -560,7 +574,7 @@ describe('agent decisions', () => {
     renderHome()
     const card = await screen.findByRole('heading', { name: 'Agent ag_1 needs your decision' })
     expect(await screen.findByText('The personas did not agree on the Persona review after 3 rounds.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe('/agents/ag_1?tab=runs')
+    expect(screen.getByRole('link', { name: label }).getAttribute('href')).toBe('/agents/ag_1/runs')
     expect(card).toBeInTheDocument()
   })
 

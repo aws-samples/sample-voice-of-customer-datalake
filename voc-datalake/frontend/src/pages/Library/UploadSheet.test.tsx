@@ -167,7 +167,7 @@ describe('uploading', () => {
     [new ApiError(409, 'full', 'library_full'), 'This library holds 1,000 items, its most. Delete some first.'],
     [new ApiError(400, 'no', 'unsupported_type'), 'This file type is not supported.'],
     [new ApiError(400, 'big', 'too_large'), 'This file is too large: files can be at most 25 MB, images at most 3.75 MB.'],
-    [new ApiError(403, 'no'), 'Only an admin or the person who uploaded this item can change or delete it.'],
+    [new ApiError(403, 'no'), 'Adding or changing library items needs the editor or admin role in this workspace.'],
   ])('says the server\'s refusal %o', async (error, message) => {
     route({ 'POST /projects/library': () => { throw error } })
     const { user, choose } = renderSheet()

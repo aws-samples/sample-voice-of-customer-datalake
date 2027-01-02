@@ -8,12 +8,14 @@ from agents import principal, store
 from agents.failure_reason import RERUN, WORKFLOW_FAILURE, plain_failure, plain_route_failure
 from agents.graph import WorkflowError, WorkflowGraph
 from agents.nodes.base import NodeContext, NodeFailure, failed
+from shared.agent_runs_scope import run_scope
 from shared.agents_store import BUILTIN_REVISION
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger, metrics, tracer
 from shared.mcp_delegate import DelegationUnavailable
 from shared.model_profile import model_profile_scope, profile_from_payload
 from shared.workflow_schema import DEFAULT_WORKFLOW_ID, default_template
+from shared.ws_repo import event_scope
 
 
 def resolve_workflow(agent: dict, revision: int | None) -> tuple[WorkflowGraph, int]:
@@ -42,7 +44,8 @@ def load_graph(agent: dict, run: dict) -> WorkflowGraph:
 
 
 def load_agent_and_run(event: dict, missing: Callable[[str], Exception]) -> tuple[dict, dict]:
-    """The event's agent and run; raises ``missing('agent or run not found')`` when either is absent."""
+    """The event's agent and run, read in the scope the caller bound (``store.bind_scope``); raises
+    ``missing('agent or run not found')`` when either is absent."""
     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
     agent = store.get_agent(agent_id)
     run = store.get_run(agent_id, run_id)
@@ -52,7 +55,14 @@ def load_agent_and_run(event: dict, missing: Callable[[str], Exception]) -> tupl
 
 
 def build_context(event: dict) -> NodeContext:
-    """Agent + running run + node + the conductor's envelope for this step."""
+    """Agent + running run + node + the conductor's envelope for this step.
+
+    The run's workspace is its state's ``run_scope`` (shared/ws_repo.py ``event_scope``, since 7.29.00): the
+    deployment's, or the workspace it names (shared/agent_runs_scope.py ``run_scope``; W1: a workspace's product agents
+    run in it); a malformed one is refused (``ValueError``) before anything is read. The runtime store keys every row in it
+    (``store.bind_scope``), and it reaches the context and the claims (``voc:workspace``)."""
+    workspace = run_scope(event_scope(event))
+    store.bind_scope(workspace)
     agent, run = load_agent_and_run(event, NodeFailure)
     run_id = str(event.get('run_id') or '')
     if run.get('status') != store.RUN_RUNNING:
@@ -65,7 +75,9 @@ def build_context(event: dict) -> NodeContext:
         if mate and mate.get('node_id') == node.id:
             envelope = str(mate.get('text') or '')
     return NodeContext(agent=agent, run=run, node=node, envelope=envelope,
-                       claims=principal.agent_claims(agent, model_profile=profile_from_payload(run)))
+                       claims=principal.agent_claims(agent, model_profile=profile_from_payload(run),
+                                                     workspace=workspace),
+                       workspace=workspace)
 
 
 def step_lambda_handler(execute: Callable[[dict], dict], finished_message: str) -> Callable[[dict, Any], dict]:

@@ -17,6 +17,7 @@ import {
   resetSessionExpiryForTests,
   SESSION_EXPIRED_PATH,
 } from './sessionExpiry'
+import { refusedWorkspaceIds, rememberRefused } from '../workspace/refusedWorkspaces'
 
 describe('sessionExpiry', () => {
   const originalLocation = window.location
@@ -49,6 +50,20 @@ describe('sessionExpiry', () => {
       expect(replace).toHaveBeenCalledWith(SESSION_EXPIRED_PATH)
     })
 
+    it("forgets the tab's refused workspaces, so whoever signs in next asks the server afresh", () => {
+      rememberRefused('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+      endExpiredSession()
+
+      expect(refusedWorkspaceIds()).toStrictEqual([])
+    })
+
+    it("forgets every workspace's saved assistant, draft and filter records for whoever signs in next", () => {
+      window.sessionStorage.setItem('voc-assistant-ui:w/juniper', '{"state":{"open":true}}')
+      endExpiredSession()
+
+      expect(window.sessionStorage.getItem('voc-assistant-ui:w/juniper')).toBeNull()
+    })
+
     it('navigates once however many callers discover the dead session', () => {
       // Concurrent requests 401 together, and all three callers share this
       // seam, so this is the normal case rather than an edge one.
@@ -63,19 +78,11 @@ describe('sessionExpiry', () => {
 
   describe('isSessionExpiredRedirect', () => {
     it('recognizes the path endExpiredSession navigates to', () => {
-      const search = SESSION_EXPIRED_PATH.slice(SESSION_EXPIRED_PATH.indexOf('?'))
-
-      expect(isSessionExpiredRedirect(search)).toBe(true)
+      expect([SESSION_EXPIRED_PATH, isSessionExpiredRedirect(SESSION_EXPIRED_PATH)]).toStrictEqual(['/login/expired', true])
     })
 
-    it('is false for a plain visit to the login page', () => {
-      expect(isSessionExpiredRedirect('')).toBe(false)
-      expect(isSessionExpiredRedirect('?next=/dashboard')).toBe(false)
-    })
-
-    it('is false for a flag that is present but not set', () => {
-      expect(isSessionExpiredRedirect('?expired=0')).toBe(false)
-      expect(isSessionExpiredRedirect('?expired')).toBe(false)
+    it('is false for a plain visit to the login page, and for a query flag (no `?expired=1` of before is read)', () => {
+      expect(['/login', '/login/', '/login/other'].map(isSessionExpiredRedirect)).toStrictEqual([false, false, false])
     })
   })
 })

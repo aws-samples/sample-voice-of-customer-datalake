@@ -9,6 +9,7 @@ import { CircleCheck, TrendingDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ReviewLink from '../ReviewLink/ReviewLink'
 import TopCategoryShift from './TopCategoryShift'
+import { releaseWindow } from '../../pages/Categories/urlDateRange'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
 import { signedAverage } from '../SentimentWords/sentimentWords'
 import { formatCount } from '../../utils/numberFormat'
@@ -66,7 +67,8 @@ function ReleaseRow({ entry }: Readonly<{ entry: ReleaseWatchEntry }>) {
         <SideStats label={t('releaseWatch.before')} side={entry.before} />
         <SideStats label={t('releaseWatch.after')} side={entry.after} />
       </div>
-      <TopCategoryShift before={entry.before} after={entry.after} />
+      <TopCategoryShift before={entry.before} after={entry.after}
+        range={releaseWindow(entry.date, entry.before.days, entry.after.days)} />
       {complaints.length > 0 && (
         <p className="text-sm">
           <span className="text-muted">{t('releaseWatch.complaints')}: </span>

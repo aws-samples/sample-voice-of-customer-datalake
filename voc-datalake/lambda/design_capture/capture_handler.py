@@ -21,7 +21,7 @@ from logo_job import run_logo_render
 
 from shared.aws import get_dynamodb_resource, get_s3_client
 from shared.design_logo_render import DESIGN_LOGO_RENDER_ACTION
-from shared.design_references import DESIGN_CAPTURE_ACTION
+from shared.design_references import DESIGN_CAPTURE_ACTION, workspace_status_check
 from shared.invocation_cost import instrumented_handler
 
 BROWSER_MODULE: Final = 'agentcore_browser'
@@ -47,6 +47,8 @@ def lambda_handler(event: dict, context: Any) -> dict:
     table = get_dynamodb_resource().Table(os.environ['AGGREGATES_TABLE'])
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     s3 = get_s3_client() if bucket else None
+    active = workspace_status_check()
     if action == DESIGN_LOGO_RENDER_ACTION:
-        return run_logo_render(event, table, browser_kit(), s3, bucket)
-    return run_capture(event, CaptureDeps(table=table, kit=browser_kit(), s3=s3, bucket=bucket))
+        return run_logo_render(event, table, browser_kit(), s3, bucket, workspace_active=active)
+    return run_capture(event, CaptureDeps(table=table, kit=browser_kit(), s3=s3, bucket=bucket,
+                                          workspace_active=active))

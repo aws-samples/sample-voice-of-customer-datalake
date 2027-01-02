@@ -17,6 +17,8 @@ from types import ModuleType
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import time_machine
+
 from shared import timestamps
 
 
@@ -31,7 +33,7 @@ def days_ago_utc(offset: int) -> str:
 
 
 @contextmanager
-def frozen_clock(module: ModuleType | str, fake: Any = None) -> Generator[Any]:
+def frozen_clock(module: ModuleType | str, fake: Any = None) -> Generator[Any, None, None]:
     """Patch ``module.datetime`` (when the module still imports it) and ``shared.timestamps.datetime`` with ONE
     fake (a ``MagicMock`` by default), so ``now_iso()`` and the module's own reads see the same frozen time."""
     clock = MagicMock() if fake is None else fake
@@ -41,3 +43,13 @@ def frozen_clock(module: ModuleType | str, fake: Any = None) -> Generator[Any]:
             stack.enter_context(patch.object(target, 'datetime', clock))
         stack.enter_context(patch.object(timestamps, 'datetime', clock))
         yield clock
+
+
+@contextmanager
+def held_now() -> Generator[datetime, None, None]:
+    """(7.613.00, the flaky-test item) The clock held still at the call's instant (whole seconds) for the block, the
+    instant yielded: a test that checks a stamp is "now" asserts it equals this, never that it lands within some
+    seconds of a wall-clock read before the call (a starved worker took 9.4 s of a 5 s window at load 212)."""
+    instant = datetime.now(UTC).replace(microsecond=0)
+    with time_machine.travel(instant, tick=False):
+        yield instant

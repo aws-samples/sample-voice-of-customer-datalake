@@ -81,18 +81,14 @@ export const apiSecretsSuppressions: NagAck[] = [
   },
 ];
 
-// CloudFront URL-signing key (issue #229)
-export const cdnSigningKeySuppressions: NagAck[] = [
+// A secret retired in 8.00.00 (G151): its values live in SSM SecureStrings, and no role reads it but the upgrade copy
+export const retiredSecretSuppressions: NagAck[] = [
   {
     id: 'AwsSolutions-SMG4',
-    reason:
-      'Automatic rotation would be actively harmful here. This secret holds the RSA private key '
-      + 'that signs /avatars/* and /prototypes/* URLs; rotating it invalidates every signed URL '
-      + 'already delivered to a browser, and the matching CloudFront PublicKey and KeyGroup would '
-      + 'have to be replaced in the same instant to stay consistent. Rotation is therefore a '
-      + 'deliberate, coordinated operation: delete the secret value and redeploy, which makes the '
-      + 'bootstrap custom resource mint a fresh keypair. Exposure is bounded instead by the '
-      + 'short signed-URL TTL (CDN_SIGNED_URL_TTL_SECONDS, 1h by default).',
+    reason: 'Retired in 8.00.00: its values live in SSM SecureStrings (the CDN signing key pair and the design-tool '
+      + 'tokens, copied once by the upgrade step; on a deployment on workspaces, every workspace\'s plugin '
+      + 'credentials), no role reads it but that copy, and it stays one release only so the deployed stacks that '
+      + 'import its ARN can update; rotating it would change nothing anything uses',
   },
 ];
 
@@ -117,20 +113,22 @@ export function s3ObjectSuppressions(objectArns: readonly string[]): NagAck[] {
  * The reviewed key prefixes of the raw data bucket, one data family each. Owners as of 5.34.00, for the
  * reviewer: avatars/ (projects API, persona generator and importer), company-context/ (settings API),
  * company-context/design/logo_preview_ and icons_ (design capture, logo previews and copied icons only),
- * library/ (the projects API's Documents Library), memory-imports/ (memory API and extractor),
- * projects/{@literal *}/product_docs/ (projects API; extracted/ for the
- * document generator), prototypes/ (projects API, document generator, agent nodes and persona panel),
+ * library/ (the projects API's Documents Library, 7.62.00), memory-imports/ (memory API and extractor),
+ * projects/{@literal *}/product_docs/ (projects API), and for the document generator, read only, its extracted/ and,
+ * since 7.104.00, raw/ subfolders (the extract sends an uploaded image itself; never source/), prototypes/
+ * (projects API, document generator, agent nodes and persona panel),
  * raw/github_issues/ (the GitHub webhook), raw/feedback_form/ (the feedback-form API), raw/feature_requests/ (the
  * engagement API's board copies) and raw/email_intake/ (the opt-in email inbox), those three write-once puts only
  * (lambda/shared/raw_copy.py); scratch/document_jobs/ and scratch/research_jobs/ (the document and research
- * workflows' scratch space).
+ * workflows' scratch space); scratch/voice/ (a voice session's evidence and transcript parts, with
+ * the voice personas: the projects API, 7.69.00).
  */
 export type RawDataPrefix =
   | 'avatars/*' | 'company-context/*' | 'company-context/design/logo_preview_*' | 'company-context/design/icons_*'
   | 'library/*' | 'memory-imports/*' | 'projects/*/product_docs/*' | 'projects/*/product_docs/extracted/*'
-  | 'prototypes/*'
+  | 'projects/*/product_docs/raw/*' | 'prototypes/*'
   | 'raw/github_issues/*' | 'raw/feedback_form/*' | 'raw/feature_requests/*' | 'raw/email_intake/*'
-  | 'scratch/document_jobs/*' | 'scratch/research_jobs/*';
+  | 'scratch/document_jobs/*' | 'scratch/research_jobs/*' | 'scratch/voice/*';
 
 /** Object access scoped to the named prefixes of `rawDataBucket`; a grant on any other prefix is still reported. */
 export function rawDataPrefixSuppressions(rawDataBucket: s3.IBucket, prefixes: readonly RawDataPrefix[]): NagAck[] {
@@ -172,7 +170,7 @@ export const bedrockAgreementSuppressions: NagAck[] = [
 export const marketplaceSuppressions: NagAck[] = [
   {
     id: 'AwsSolutions-IAM5',
-    reason: 'AWS Marketplace subscription APIs (ViewSubscriptions, Subscribe) do not support resource-level permissions - required for Bedrock model EULA acceptance. API-stack grants (lib/stacks/api-marketplace.ts) narrow Subscribe to the image model listing with an aws-marketplace:ProductId condition (ViewSubscriptions has no condition key); the Bedrock model-access provider subscribes to the allowlisted model listings it enables',
+    reason: 'AWS Marketplace subscription APIs (ViewSubscriptions, Subscribe) do not support resource-level permissions - required for Bedrock model EULA acceptance. every grant narrows Subscribe with an aws-marketplace:ProductId condition to the listings of the models it subscribes (lib/utils/marketplace-product-ids.ts: the image model for the API stack, the agreed models for the model-access provider, Fable for its retention resource; ViewSubscriptions has no condition key)',
     findings: ['Resource::*'],
   },
 ];

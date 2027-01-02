@@ -2,17 +2,21 @@
  * Assistant tool registry — the toolset for one run.
  *
  * Packs come from the page (`packsForPage`, which also drops admin-only packs
- * for non-admins). Tools keep the catalogue's canonical order, so the same page
+ * for a caller without the admin they need). Tools keep the catalogue's canonical order, so the same page
  * and caller always produce the same Bedrock tool list (prompt-cache friendly).
  * Rules:
- *   - admin-only tools (client writes and the few admin-only reads) are dropped
- *     for non-admins — always, including when named in `alsoInclude`;
+ *   - admin-only tools (an admin-only pack's, the admin-only client writes and reads) are dropped for a caller
+ *     without the admin each needs (contract.ts `holdsAdminFor`: the scope's, the user directory's the
+ *     deployment's) — always, including when named in `alsoInclude`;
  *   - `web_search` only when `options.webSearch` (or when the thread tail
  *     references it, so a resumed run keeps the spec of a call it answers);
  *   - `alsoInclude` tools are added even when their pack is not loaded, e.g.
  *     an approval resumed after the user navigated to another page.
  */
-import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, packsForPage, type ToolPack } from '../contract.js';
+import {
+  ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, PAGE_READ_TOOLS, adminRightsOf, holdsAdminFor, packsForPage,
+  type ToolPack,
+} from '../contract.js';
 import type { AssistantToolDefinition, AssistantToolset, ToolsetOptions } from '../types.js';
 import { getDefaultCatalogue } from './catalogue.js';
 import { buildToolGuidance } from './guidance.js';
@@ -27,11 +31,15 @@ function isAdminOnly(tool: AssistantToolDefinition): boolean {
 
 /** Build a toolset from an explicit catalogue (tests inject one built with fake deps). */
 export function selectToolset(catalogue: readonly AssistantToolDefinition[], options: ToolsetOptions): AssistantToolset {
-  const packs = packsForPage(options.page.kind, options.isAdmin);
+  const rights = adminRightsOf(options);
+  const packs = packsForPage(options.page.kind, rights.scope, rights.deployment);
+  // The thread tail's tools, and the page's own read tools beyond its packs (PAGE_READ_TOOLS: typed as server tool
+  // names, and taken only as server tools here).
+  const pageReads: readonly string[] = PAGE_READ_TOOLS[options.page.kind] ?? [];
   const extra = new Set(options.alsoInclude);
   const tools = catalogue.filter((tool) => {
-    if (!options.isAdmin && isAdminOnly(tool)) return false;
-    if (extra.has(tool.name)) return true;
+    if (isAdminOnly(tool) && !holdsAdminFor(tool.name, rights)) return false;
+    if (extra.has(tool.name) || (tool.kind === 'server' && pageReads.includes(tool.name))) return true;
     if (tool.name === 'web_search' && !options.webSearch) return false;
     return packs.includes(tool.pack);
   });

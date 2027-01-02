@@ -11,7 +11,10 @@
  *
  * Prechecks read `GET /participants/lists` as the caller: `add_participants`
  * refuses an unknown list_id, `create_participant_list` a name already used
- * (case-insensitive) — both before any card.
+ * (case-insensitive) — both before any card. That read is an administrator's
+ * (the privacy fix, 12-02), so a non-administrator's assistant is refused both
+ * writes with the API's 403, though the routes take them: decided with the
+ * writes' rule (7.235.00's Open).
  */
 import type { AssistantRunContext, ClientToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';

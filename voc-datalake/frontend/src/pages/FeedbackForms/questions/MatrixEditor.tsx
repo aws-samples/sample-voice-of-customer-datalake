@@ -1,5 +1,5 @@
 /**
- * @fileoverview The matrix editor (docs/feedback-forms.md "Matrix"): the rows (what is rated, 1 to 20) and
+ * @fileoverview The matrix editor (7.61.00, docs/feedback-forms.md "Matrix"): the rows (what is rated, 1 to 20) and
  * the columns (the scale, 2 to 10, each with an optional score Results average per row), then how it shows (Shuffle
  * rows; Auto, Grid or Stacked) and, for an optional matrix, how many rows an answer must cover. A new row's or
  * column's code follows its label until the form is saved (`freshCodes`); a code edited by hand stops following it,

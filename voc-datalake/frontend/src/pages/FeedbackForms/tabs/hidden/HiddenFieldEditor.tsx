@@ -9,7 +9,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleX, Info, Lock } from 'lucide-react'
+import { CircleX, Lock } from 'lucide-react'
+import { InfoTip } from '../../../../components/Tooltip/InfoTip'
 import type { HiddenField } from '../../model/formsV2'
 import { hiddenIdProblem } from './hiddenIds'
 import type { HiddenIdProblem } from './hiddenIds'
@@ -27,7 +28,7 @@ function IdField({ id, value, locked, problem, inputRef, onChange }: Readonly<{
     <div className="min-w-0 sm:w-56">
       <span className="mb-1 flex items-center gap-1">
         <label htmlFor={id} className="text-[12px] font-medium text-text">{t('hidden.columns.id')}</label>
-        {locked && <><Lock size={12} className="text-muted" aria-hidden="true" /><span className="inline-flex text-muted" title={t('hidden.locked')}><Info size={14} aria-hidden="true" /><span className="sr-only">{t('hidden.locked')}</span></span></>}
+        {locked && <><Lock size={12} className="text-muted" aria-hidden="true" /><InfoTip text={t('hidden.locked')} /></>}
       </span>
       <input id={id} ref={inputRef} className="input font-mono" value={value} readOnly={locked}
         aria-invalid={problem !== null} aria-describedby={problem === null ? undefined : `${id}-problem`}

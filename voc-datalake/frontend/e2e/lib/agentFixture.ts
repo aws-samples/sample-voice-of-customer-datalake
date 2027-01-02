@@ -2,10 +2,11 @@
  * A throwaway, e2e-named agent for the specs that need an agent page with a Save
  * bar (assistant-bubble, unsaved-guard). Created through the API as e2e-admin,
  * recorded in the ledger the moment its id is known, and archived by the spec
- * that created it (`DELETE /agents/{id}` archives; agents have no hard delete).
+ * that created it (`DELETE /agents/{id}` archives it; `?permanent=true` deletes
+ * a workspace's archived agent for good, which this fixture does not ask for).
  *
  * It points at the built-in workflow (`wf_default`) so creating it does not
- * also create a workflow copy: workflows have no delete route.
+ * also create a workflow copy that would then need archiving too.
  */
 import { apiCall } from './api'
 import { BUILTIN_WORKFLOW_ID, RUN_PREFIX } from './env'

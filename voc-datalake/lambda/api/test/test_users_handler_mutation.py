@@ -106,6 +106,7 @@ _EVERY_ROUTE = [
     pytest.param('GET', '/users/alice/category-access', None, id='get-category-access'),
     pytest.param('PUT', '/users/alice/category-access', {'categories': ['*']}, id='put-category-access'),
     pytest.param('PUT', '/users/alice/flags', {'memory_reviewer': True}, id='flags'),
+    pytest.param('PUT', '/users/alice/platform-admin', {'platform_admin': True}, id='platform-admin'),
 ]
 
 
@@ -131,7 +132,7 @@ class TestEveryEntryPointIsInstrumented:
     @pytest.mark.parametrize('route', [
         'list_users', 'create_user', 'update_user', 'update_user_group', 'reset_user_password',
         'enable_user', 'disable_user', 'delete_user', 'get_user_category_access',
-        'put_user_category_access', 'put_user_flags'])
+        'put_user_category_access', 'put_user_flags', 'put_user_platform_admin'])
     def test_every_route_is_the_tracer_wrapper(self, route):
         assert_tracer_wrapped(users_handler, route)
 
@@ -225,14 +226,16 @@ class TestListUsers:
 
         assert status == 200
         no_flags = {'fallback_owner': False, 'memory_reviewer': False}
-        default_mode = {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False}
+        default_mode = {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False, 'saved': False}
         assert body == {'success': True, 'users': [
             {'username': 'full', 'sub': 'v-sub', 'email': 'v-email', 'name': 'v-name',
              'given_name': 'v-given_name', 'family_name': 'v-family_name', 'status': 'CONFIRMED',
-             'enabled': True, 'groups': ['admins', 'users'], 'created_at': '2025-01-01T00:00:00+00:00',
+             'enabled': True, 'groups': ['admins', 'users'], 'platform_admin': False,
+             'created_at': '2025-01-01T00:00:00+00:00',
              'last_modified': '2025-01-02T00:00:00+00:00', 'flags': no_flags, 'ai_mode': default_mode},
             {'username': 'bare', 'sub': '', 'email': '', 'name': '', 'given_name': '', 'family_name': '',
-             'status': 'FORCE_CHANGE_PASSWORD', 'enabled': False, 'groups': [], 'created_at': None,
+             'status': 'FORCE_CHANGE_PASSWORD', 'enabled': False, 'groups': [], 'platform_admin': False,
+             'created_at': None,
              'last_modified': None, 'flags': no_flags, 'ai_mode': default_mode},
         ]}
 
@@ -300,7 +303,8 @@ class TestListUsers:
                                          flags={'return_value': {}}, ai_modes={'side_effect': error})
 
         assert status == 200
-        assert body['users'][0]['ai_mode'] == {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False}
+        assert body['users'][0]['ai_mode'] == {'mode': 'ai_driven', 'ai_writing_prfaq': False, 'ai_writing_prd': False,
+                                                'saved': False}
         log.warning.assert_called_once_with('Ways of working unavailable; listing users with the default')
 
     @pytest.mark.usefixtures('no_table')
@@ -362,38 +366,6 @@ class TestCreateUser:
             UserPoolId=POOL, Username='uuid-1', GroupName='admins')
         assert decoded['user']['groups'] == ['admins']
 
-    @pytest.mark.parametrize(('names', 'inviter'), [
-        pytest.param({'name': ' Luca Perrozzi '}, 'Luca Perrozzi', id='name-claim'),
-        pytest.param({'given_name': 'Luca', 'family_name': 'Perrozzi'}, 'Luca Perrozzi', id='given-and-family'),
-        pytest.param({'name': 'Display', 'given_name': 'Luca'}, 'Display', id='name-wins'),
-        pytest.param({'given_name': 'x' * 200}, 'x' * 80, id='capped'),
-        pytest.param({'name': 'admin@example.com', 'given_name': 'Luca', 'family_name': 'P'}, 'Luca P',
-                     id='address-name-skipped'),
-    ])
-    def test_names_the_inviting_admin_in_the_invitation(self, created, names, inviter, api_gateway_event,
-                                                        lambda_context):
-        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', **names}
-        status, _ = _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'},
-                          claims=claims)
-
-        assert status == 200
-        kwargs = created.admin_create_user.call_args.kwargs
-        # Only the name: the admin's email address never reaches the invitee.
-        assert kwargs['ClientMetadata'] == {'invited_by': inviter}
-
-    def test_sends_no_metadata_when_the_only_name_is_an_address(self, created, api_gateway_event, lambda_context):
-        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins',
-                  'name': 'admin@example.com'}
-        _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'}, claims=claims)
-
-        assert 'ClientMetadata' not in created.admin_create_user.call_args.kwargs
-
-    def test_sends_no_metadata_when_the_admin_has_no_name(self, created, api_gateway_event, lambda_context):
-        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', 'name': '  '}
-        _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'}, claims=claims)
-
-        assert 'ClientMetadata' not in created.admin_create_user.call_args.kwargs
-
     @pytest.mark.parametrize(('body', 'message'), [
         ({'name': 'No Email'}, 'Email is required'),
         ({'email': '   '}, 'Email is required'),
@@ -404,6 +376,33 @@ class TestCreateUser:
 
         assert (status, decoded['error']) == (400, message)
         assert cognito.admin_create_user.call_count == 0
+
+    @pytest.mark.parametrize(('names', 'inviter'), [
+        pytest.param({'name': ' Dana Example '}, 'Dana Example', id='name-claim'),
+        pytest.param({'given_name': 'Dana', 'family_name': 'Example'}, 'Dana Example', id='given-and-family'),
+        pytest.param({'name': 'Display', 'given_name': 'Dana'}, 'Display', id='name-wins'),
+        pytest.param({'given_name': 'x' * 200}, 'x' * 80, id='capped'),
+        pytest.param({'name': 'admin@example.com', 'given_name': 'Dana', 'family_name': 'E'}, 'Dana E',
+                     id='address-name-skipped'),
+    ])
+    def test_names_the_inviting_admin_in_the_invitation(self, created, names, inviter, api_gateway_event,
+                                                        lambda_context):
+        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', **names}
+        status, _ = _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'},
+                          claims=claims)
+
+        assert status == 200
+        kwargs = created.admin_create_user.call_args.kwargs
+        # Only the name: the admin's email address never reaches the invitee; no workspace on this route.
+        assert kwargs['ClientMetadata'] == {'invited_by': inviter}
+
+    @pytest.mark.parametrize('name', ['admin@example.com', '  '])
+    def test_sends_no_metadata_without_a_name_that_is_not_an_address(self, created, name, api_gateway_event,
+                                                                     lambda_context):
+        claims = {'sub': 'admin-sub', 'email': 'admin@example.com', 'cognito:groups': 'admins', 'name': name}
+        _call(api_gateway_event, lambda_context, 'POST', '/users', {'email': 'a@example.com'}, claims=claims)
+
+        assert 'ClientMetadata' not in created.admin_create_user.call_args.kwargs
 
     def test_existing_email_is_409(self, cognito, api_gateway_event, lambda_context):
         cognito.admin_create_user.side_effect = _UsernameExists()
@@ -421,7 +420,8 @@ class TestTypedErrorsRaisedInsideKeepTheirStatus:
         ('PUT', '/users/alice/group', {'group': 'admins'}, 'admin_list_groups_for_user'),
         ('DELETE', '/users/alice', None, 'admin_delete_user'),
     ])
-    @pytest.mark.usefixtures('no_table')
+    # (8.00.00, G157: the delete holds the administrators' lease in voc-aggregates, kept in memory by held_leases)
+    @pytest.mark.usefixtures('aggregates')
     def test_a_conflict_stays_409(
             self, cognito, method, path, body, operation, api_gateway_event, lambda_context):
         cognito.list_groups.return_value = {'Groups': []}
@@ -446,7 +446,8 @@ class TestEachFaultIsLoggedUnderItsOwnName:
         ('PUT', '/users/alice/disable', None, 'admin_disable_user', 'Error disabling user', 'Failed to disable user'),
         ('DELETE', '/users/alice', None, 'admin_delete_user', 'Error deleting user', 'Failed to delete user'),
     ])
-    @pytest.mark.usefixtures('no_table')
+    # (8.00.00, G157: the disable and the delete hold the administrators' lease in voc-aggregates, in memory here)
+    @pytest.mark.usefixtures('aggregates')
     def test_fault(self, cognito, log, method, path, body, operation, logged, public,
                    api_gateway_event, lambda_context):
         cognito.list_groups.return_value = {'Groups': []}
@@ -539,10 +540,11 @@ class TestUpdateUserGroup:
 
         assert status == 200
         cognito.admin_list_groups_for_user.assert_called_once_with(Username='alice', UserPoolId=POOL)
+        # The other role group goes; admins, already held, is neither removed nor added again (6.08.00), and the
+        # unmanaged beta group is left alone.
         assert cognito.admin_remove_user_from_group.call_args_list == [
-            call(UserPoolId=POOL, Username='alice', GroupName='users'),
-            call(UserPoolId=POOL, Username='alice', GroupName='admins')]
-        cognito.admin_add_user_to_group.assert_called_once_with(UserPoolId=POOL, Username='alice', GroupName='admins')
+            call(UserPoolId=POOL, Username='alice', GroupName='users')]
+        cognito.admin_add_user_to_group.assert_not_called()
         assert decoded == {'success': True, 'message': 'User group updated to admins',
                            'username': 'alice', 'group': 'admins'}
 
@@ -553,7 +555,7 @@ class TestUpdateUserGroup:
 
         assert (status, decoded['error']) == (404, 'User not found')
 
-    @pytest.mark.usefixtures('no_table')
+    @pytest.mark.usefixtures('aggregates')
     def test_a_user_in_no_group_is_only_added(self, cognito, api_gateway_event, lambda_context):
         cognito.admin_list_groups_for_user.return_value = {}
 
@@ -579,13 +581,17 @@ class TestUpdateUserGroup:
         clear.assert_not_called()
 
     @pytest.mark.usefixtures('no_table')
-    def test_without_a_table_a_demotion_touches_no_flags(self, cognito, api_gateway_event, lambda_context):
+    def test_without_a_table_a_demotion_is_refused_before_any_change(self, cognito, api_gateway_event, lambda_context):
+        # (8.00.00, G157: a demotion holds the administrators' lease in voc-aggregates, so without the table there is
+        # no demotion at all: nothing in Cognito, no flag)
         cognito.admin_list_groups_for_user.return_value = {'Groups': []}
         with patch.object(users_handler.user_flags, 'clear_fallback_owner_if') as clear:
-            status, _ = _call(api_gateway_event, lambda_context, 'PUT', '/users/alice/group', {'group': 'users'})
+            status, body = _call(api_gateway_event, lambda_context, 'PUT', '/users/alice/group', {'group': 'users'})
 
-        assert status == 200
+        assert (status, body['error']) == (500, 'Aggregates table not configured')
         clear.assert_not_called()
+        cognito.admin_add_user_to_group.assert_not_called()
+        cognito.admin_remove_user_from_group.assert_not_called()
 
     @pytest.mark.usefixtures('aggregates')
     def test_a_failed_flag_drop_is_logged_and_the_demotion_stands(
@@ -629,7 +635,7 @@ class TestCategoryAccess:
         assert decoded == {'success': True, 'username': 'alice', 'all': True, 'categories': ['*'],
                            'sources': None, 'owned_categories': [], 'updated_at': None}
         cognito.admin_get_user.assert_called_once_with(UserPoolId=POOL, Username='alice')
-        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-alice'), ConsistentRead=True)
+        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-alice', workspace=None), ConsistentRead=True)
 
     @pytest.mark.parametrize(('categories', 'all_'), [(['billing'], False), (['*'], True)])
     @pytest.mark.usefixtures('cognito')
@@ -637,7 +643,7 @@ class TestCategoryAccess:
             self, categories, all_, api_gateway_event, lambda_context):
         owner = [{'sub': 'sub-alice'}]
         table = aggregates_with(
-            {**access_key('sub-alice'), 'categories': categories, 'updated_at': '2026-01-02T00:00:00+00:00'},
+            {**access_key('sub-alice', workspace=None), 'categories': categories, 'updated_at': '2026-01-02T00:00:00+00:00'},
             {**CONFIG_ROW, 'categories': [{'name': 'zed', 'owners': owner}, {'name': 'app', 'owners': owner},
                                           {'name': 'other'}]})
         with patch.object(users_handler, 'aggregates_table', table):
@@ -671,7 +677,7 @@ class TestCategoryAccess:
             status, decoded = _call(api_gateway_event, lambda_context, 'PUT', '/users/alice/category-access',
                                     {'categories': ['billing']})
 
-        row = {**access_key('sub-alice'), 'categories': ['billing'], 'updated_by': CALLER_SUB,
+        row = {**access_key('sub-alice', workspace=None), 'categories': ['billing'], 'updated_by': CALLER_SUB,
                'updated_at': '2026-03-04T00:00:00+00:00'}
         assert status == 200
         # every read of the clock in the request (the cache-version bump stamps too) is a UTC one
@@ -757,7 +763,7 @@ class TestUserSubject:
 
         _call(api_gateway_event, lambda_context, 'GET', '/users/alice/category-access')
 
-        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-2'), ConsistentRead=True)
+        assert aggregates.get_item.call_args_list[0] == call(Key=access_key('sub-2', workspace=None), ConsistentRead=True)
 
 
 class TestFlags:

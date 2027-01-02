@@ -69,6 +69,7 @@ function loop(steps: Step[], overrides: Partial<LoopInput> = {}, tools: Assistan
     systemPrompt: 'SYSTEM',
     systemSuffix: '',
     modelId: SONNET55,
+    verdicts: undefined,
     ctx: fakeContext(),
     emitter,
     now: () => NOW,
@@ -101,6 +102,13 @@ describe('runAgentLoop — result and next turn', () => {
     expect(next.map((m) => [m.role, m.content?.map((block) => block.text ?? block.toolUse?.toolUseId ?? block.toolResult?.toolUseId)]))
       .toStrictEqual([['user', ['How are customers feeling?']], ['assistant', ['c1', 'c2']], ['user', ['c1', 'c2']]]);
     expect(vi.mocked(console.log)).toHaveBeenCalledWith(`Tool round 1/${MAX_TOOL_ROUNDS}: search_feedback, get_metrics`);
+  });
+
+  it('(8.00.00) checkpoints the tool results from the second round on, so a later round reads them cached', async () => {
+    const run = loop([{ toolUses: [toolUse('c1')] }, { toolUses: [toolUse('c2')] }, { text: 'Fine.' }]);
+    await run.result();
+
+    expect(run.calls.map((call) => call.cacheTail)).toStrictEqual([false, true, true]);
   });
 
   const raw = (stopReason: 'end_turn' | 'tool_use', withTool: boolean): ConverseStreamOutput[] => {

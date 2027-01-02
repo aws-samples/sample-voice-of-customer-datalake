@@ -6,13 +6,14 @@
  * so users can configure all data sources from the Scrapers page.
  */
 
+import { SCRAPER_CONFIGS_PLUGIN } from '../../plugins/capabilities'
 import { useQuery } from '@tanstack/react-query'
-import { FileJson, ClipboardPaste, Upload, FlaskConical, FileText, Code2, Plus, type LucideIcon } from 'lucide-react'
+import { FileJson, ClipboardPaste, Upload, FlaskConical, FileText, Code2, Plus, Search, type LucideIcon } from 'lucide-react'
 import { manifestIcon } from '../../components/SourceIcon/sourceIcons'
 import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scrapersApi } from '../../api/scrapersApi'
-import { ADMIN_ONLY_TITLE } from '../../constants/admin'
+import { useAdminOnlyReason } from '../../hooks/useAdminOnlyReason'
 import { getPluginManifests, getSyntheticPlugins } from '../../plugins'
 import { useConfigStore } from '../../store/configStore'
 import type { ScraperTemplate } from '../../api/types'
@@ -20,6 +21,7 @@ import type { PluginManifest } from '../../plugins/types'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import SourceDialogHeader, { ToneTile } from './SourceDialogHeader'
 import { buildSourceMenu, type SourceEntry, type SourceGroup, type SourceGroupId } from './sourceMenu'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 
 interface TemplateSelectorProps {
   /** Creating a web scraper (`POST /scrapers`) is admin-only (it writes the shared
@@ -30,7 +32,8 @@ interface TemplateSelectorProps {
    *  disabled the same way. App sources and synthetic data are unaffected. */
   readonly isAdmin: boolean
   readonly onSelect: (template: ScraperTemplate) => void
-  readonly onSelectPlugin: (plugin: PluginManifest) => void
+  /** `preset`: the values the plugin's new app starts with (the Bedrock web search tile's `method`). */
+  readonly onSelectPlugin: (plugin: PluginManifest, preset?: Readonly<Record<string, string>>) => void
   readonly onSelectGenerator: (plugin: PluginManifest) => void
   readonly onManualImport: () => void
   readonly onJsonUpload: () => void
@@ -114,26 +117,28 @@ function SourceTile({ icon, title, description, onClick, disabledReason }: Reado
   title: string
   description?: string
   onClick: () => void
-  /** When set, the tile is disabled and this is its `title` (why). */
+  /** When set, the tile is off but focusable (`aria-disabled`) and this says why, in its tooltip and description. */
   disabledReason?: string
 }>) {
+  const off = disabledReason != null
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabledReason != null}
-      title={disabledReason}
-      className="group flex items-start gap-3 p-3 sm:p-4 rounded-lg border border-border bg-card text-left transition-colors hover:border-border-strong hover:bg-bg-hover focus-ring disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-card disabled:hover:border-border"
-    >
-      <ToneTile icon={icon} />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium text-text-strong">{title}</span>
+    <Tooltip kind="description" content={disabledReason}>
+      <button
+        type="button"
+        onClick={off ? undefined : onClick}
+        aria-disabled={off ? true : undefined}
+        className="group flex items-start gap-3 p-3 sm:p-4 rounded-lg border border-border bg-card text-left transition-colors hover:border-border-strong hover:bg-bg-hover focus-ring aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-card aria-disabled:hover:border-border"
+      >
+        <ToneTile icon={icon} />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-medium text-text-strong">{title}</span>
+          </span>
+          {description != null && description !== '' ? <span className="block text-xs text-muted mt-1">{description}</span> : null}
         </span>
-        {description != null && description !== '' ? <span className="block text-xs text-muted mt-1">{description}</span> : null}
-      </span>
-      <Plus size={16} className="text-muted opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 mt-0.5" aria-hidden="true" />
-    </button>
+        <Plus size={16} className="text-muted opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 mt-0.5" aria-hidden="true" />
+      </button>
+    </Tooltip>
   )
 }
 
@@ -149,14 +154,14 @@ function TileSection({ title, note, children }: Readonly<{ title: string; note?:
 
 /**
  * Get auto-discovered plugins that should appear in the template selector.
- * Excludes the webscraper plugin (it has its own templates), synthetic generators
+ * Excludes the scraper list's plugin (its manifest's `capabilities.scraperConfigs`: it has its own templates), synthetic generators
  * (shown in their own section), and only includes plugins with an ingestor.
  * Enabled only: a disabled plugin (`pluginStatus` false) has no deployed
  * ingestor, so offering it as a source to configure leads nowhere.
  */
 function getDiscoverablePlugins(): PluginManifest[] {
   return getPluginManifests().filter(
-    (p) => p.enabled && p.id !== 'webscraper' && p.category !== 'synthetic' && p.hasIngestor,
+    (p) => p.enabled && p.id !== SCRAPER_CONFIGS_PLUGIN && p.category !== 'synthetic' && p.hasIngestor,
   )
 }
 
@@ -172,7 +177,7 @@ function mergeTemplates(apiTemplates: ScraperTemplate[]): ScraperTemplate[] {
 /** The icon an entry shows: its plugin's own, or the kind of thing it reads. */
 function entryIcon(entry: SourceEntry): LucideIcon {
   const { action } = entry
-  if (action.kind === 'plugin') return manifestIcon(action.plugin.icon, action.plugin.category)
+  if (action.kind === 'plugin') return action.preset === undefined ? manifestIcon(action.plugin.icon, action.plugin.category) : Search
   if (action.kind === 'template') return templateIcon(action.template)
   if (action.kind === 'generator') return FlaskConical
   return IMPORT_ICONS[action.kind]
@@ -193,13 +198,14 @@ function groupNote(group: SourceGroup, isAdmin: boolean, t: (key: string) => str
 
 function EntryTile({ entry, isAdmin, onChoose }: Readonly<{ entry: SourceEntry; isAdmin: boolean; onChoose: (entry: SourceEntry) => void }>) {
   const { t } = useTranslation('scrapers')
+  const adminOnly = useAdminOnlyReason(isAdmin)
   return (
     <SourceTile
       icon={entryIcon(entry)}
       title={entry.keys === undefined ? entry.fallbackTitle : t(entry.keys.title)}
       description={entry.keys === undefined ? entry.fallbackDescription : t(entry.keys.description)}
       onClick={() => onChoose(entry)}
-      disabledReason={entry.adminOnly && !isAdmin ? ADMIN_ONLY_TITLE : undefined}
+      disabledReason={entry.adminOnly ? adminOnly : undefined}
     />
   )
 }
@@ -239,7 +245,7 @@ export default function TemplateSelector({
   const importHandlers = { manual: onManualImport, json: onJsonUpload, csv: onCsvUpload }
   const choose = (entry: SourceEntry) => {
     const { action } = entry
-    if (action.kind === 'plugin') onSelectPlugin(action.plugin)
+    if (action.kind === 'plugin') onSelectPlugin(action.plugin, action.preset)
     else if (action.kind === 'template') onSelect(action.template)
     else if (action.kind === 'generator') onSelectGenerator(action.plugin)
     else importHandlers[action.kind]()

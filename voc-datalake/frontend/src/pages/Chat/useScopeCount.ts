@@ -3,7 +3,7 @@
  * the current time window.
  *
  * Read from `GET /metrics/sentiment`, the one existing count route that takes every filter the
- * panel offers (source, categories, the item filters: channel / tag / dims / rating / urgent) and
+ * panel offers (source, categories, usefulness, the item filters: channel / tag / dims / rating / urgent) and
  * answers per sentiment. Several categories are ONE call (`category=a,b` is any of them, 5.66), and
  * a sentiment filter picks its bucket. `is_partial` makes the number a lower bound.
  *
@@ -48,6 +48,8 @@ function itemFiltersOf(filters: ScopeFilters): ItemFilterParams {
     ...(filters.dims === undefined ? {} : { dims: filters.dims }),
     ...ratingParamsOf(ratingFilterOf(filters)),
     ...(filters.urgent === '1' ? { urgent: URGENT_ONLY } : {}),
+    // Usefulness bands, any of them (`unrated` = no stored band), as the route takes them.
+    ...(filters.usefulness === undefined ? {} : { usefulness: filters.usefulness }),
   }
 }
 

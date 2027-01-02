@@ -21,11 +21,13 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import JobStatusBadge from './JobStatusBadge'
+import { isStaleJob } from './jobStaleness'
 import { formatDateTime, formatTime } from '../../utils/dateUtils'
 import { humanizeId } from '../../utils/displayLabels'
 import type { ProjectJob } from '../../api/projectTypes'
 import DuplicateNamesNotice from './DuplicateNamesNotice'
 import { parseJobGrounding, hasUsableCounts } from '../../api/jobGroundingSchema'
+import { Tooltip } from '../../components/Tooltip/Tooltip'
 
 type JobStatus = 'running' | 'pending' | 'completed' | 'failed'
 
@@ -42,8 +44,6 @@ interface JobsSectionProps {
   readonly onDismiss?: (jobId: string) => void
 }
 
-const STALE_THRESHOLD_MS = 10 * 60 * 1000
-
 /** The label key per job type; a type this bundle does not know reads as research. */
 const JOB_TYPE_KEYS: Partial<Record<string, string>> = {
   research: 'jobs.types.research',
@@ -52,14 +52,10 @@ const JOB_TYPE_KEYS: Partial<Record<string, string>> = {
   generate_personas: 'jobs.types.generatePersonas',
   generate_product_report: 'jobs.types.generateProductReport',
   build_prototype: 'jobs.types.buildPrototype',
+  draft_prototype: 'jobs.types.draftPrototype',
   import_persona: 'jobs.types.importPersona',
   merge_documents: 'jobs.types.mergeDocuments',
-}
-
-function checkIsStale(status: string, updatedAt: string | undefined, now: number): boolean {
-  if (status !== 'running' && status !== 'pending') return false
-  if ((updatedAt == null || updatedAt === '')) return false
-  return new Date(updatedAt).getTime() < now - STALE_THRESHOLD_MS
+  extract_product_description: 'jobs.types.extractProductDescription',
 }
 
 interface JobItemProps {
@@ -237,15 +233,18 @@ function JobItemActions({
       <span className="text-xs text-muted">
         {formatJobTime(job.created_at, i18n.language)}
       </span>
-      {showDismiss ? <button
-        type="button"
-        onClick={() => onDismiss(job.job_id)}
-        className="p-1 hover:bg-bg-hover rounded-sm text-muted hover:text-text"
-        title={t('jobs.dismiss')}
-        aria-label={t('jobs.dismiss')}
-      >
-        <X size={14} />
-      </button> : null}
+      {showDismiss ? (
+        <Tooltip kind="label" content={t('jobs.dismiss')}>
+          <button
+            type="button"
+            onClick={() => onDismiss(job.job_id)}
+            className="p-1 hover:bg-bg-hover rounded-sm text-muted hover:text-text"
+            aria-label={t('jobs.dismiss')}
+          >
+            <X size={14} />
+          </button>
+        </Tooltip>
+      ) : null}
     </div>
   )
 }
@@ -383,7 +382,7 @@ export default function JobsSection({
           <JobItem
             key={job.job_id}
             job={job}
-            isStale={checkIsStale(job.status, job.updated_at, now)}
+            isStale={isStaleJob(job, now)}
             onDismiss={onDismiss}
           />
         ))}

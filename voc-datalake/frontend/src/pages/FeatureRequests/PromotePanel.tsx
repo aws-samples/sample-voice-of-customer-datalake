@@ -3,7 +3,9 @@
  * one, then add every supporter and contact to the request's participant list linked to it.
  *
  * Projects are read and created through the app's own projects API: promoting needs an app
- * session, which is why board-pool users (never admins) never see this panel.
+ * session, which is why board-pool users (never admins) never see this panel. Inside a workspace (8.00.00) both are
+ * the workspace's: its projects are listed and made there, and the server writes the "Requests: …" list and its
+ * people in the board's workspace, linked to that workspace's project.
  *
  * @module pages/FeatureRequests/PromotePanel
  */

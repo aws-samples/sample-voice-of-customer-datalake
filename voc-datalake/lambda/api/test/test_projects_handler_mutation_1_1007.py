@@ -29,12 +29,14 @@ from typing import Any
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from boto3.dynamodb.conditions import Key
 from handler_events_fixtures import keyed_get_item, project_meta_table
 from module_reload_fixtures import reload_cycle
 
 import projects_handler
 from shared import methodology
+from shared import project_gate as _gate_module
 from shared.category_access import SCOPE_CONFIG_KEY, CategoryScope
 from shared.exceptions import AuthorizationError, ConfigurationError, ServiceError
 from shared.project_access import ROLE_ADMIN, Caller, ProjectAccess
@@ -93,6 +95,7 @@ def world(api_gateway_event, lambda_context, monkeypatch) -> Iterator[World]:
         # The "no matching feedback" 400 prechecks read the feedback table; here feedback exists.
         patch.object(projects_handler, 'ensure_persona_feedback', return_value=None),
         patch.object(projects_handler, 'ensure_research_feedback', return_value=None),
+        patch.object(projects_handler, 'ensure_document_feedback', return_value=None),
     ):
         yield World(api_gateway_event, lambda_context, create_job, invoke, boto_client, scope, aggregates)
 
@@ -106,37 +109,55 @@ BODY = {'name': 'N', 'role': 'editor'}
 ACTOR = {'sub': 'test-user-id', 'kind': 'admin'}
 ADMIN_ACCESS = ProjectAccess(role=ROLE_ADMIN)
 
+#: The request's scope as the routes pass it on: the deployment's until the flip (3h-S12; 7.103.00, 3h-S3a).
+WS = {'workspace': None}
+WSM = {'workspace': None, 'membership': None}
+
 # (method, path, body, query, delegate, expected args, expected kwargs)
+#: The request's saver a document write is handed (8.00.00, Q4).
+SAVER = object()
+
 THIN_ROUTES = [
-    ('GET', '/projects', None, None, 'list_projects', (ADMIN,), {}),
-    ('POST', '/projects', BODY, None, 'create_project', (BODY, ADMIN), {}),
-    ('POST', '/projects', None, None, 'create_project', ({}, ADMIN), {}),
-    ('GET', '/projects/p1', None, None, 'get_project', ('p1', ADMIN), {}),
+    ('GET', '/projects', None, None, 'list_projects', (ADMIN,), WSM),
+    # (7.99.00: the create names its scope, the deployment's until the switch)
+    ('POST', '/projects', BODY, None, 'create_project', (BODY, ADMIN), WSM),
+    ('POST', '/projects', None, None, 'create_project', ({}, ADMIN), WSM),
+    ('GET', '/projects/p1', None, None, 'get_project', ('p1', ADMIN), WSM),
     ('POST', '/projects/p1/chat-context', {'selected_document_ids': ['d1']}, None,
-     'get_project_chat_context', ('p1', ['d1'], ADMIN), {}),
+     'get_project_chat_context', ('p1', ['d1'], ADMIN), WSM),
     ('POST', '/projects/p1/chat-context', {'other': 1}, None,
-     'get_project_chat_context', ('p1', [], ADMIN), {}),
-    ('PUT', '/projects/p1', BODY, None, 'update_project', ('p1', BODY), {}),
-    ('DELETE', '/projects/p1', None, None, 'delete_project', ('p1',), {'actor': ACTOR}),
-    ('PUT', '/projects/p1/visibility', BODY, None, 'set_project_visibility', ('p1', BODY), {}),
-    ('GET', '/projects/p1/members', None, None, 'get_project_members', ('p1', ADMIN), {}),
+     'get_project_chat_context', ('p1', [], ADMIN), WSM),
+    ('PUT', '/projects/p1', BODY, None, 'update_project', ('p1', BODY), WS),
+    # (8.00.00, G100: and the request's resolved membership, ``source``, for the re-sweep of refused objects)
+    ('DELETE', '/projects/p1', None, None, 'delete_project', ('p1',), {**WS, 'actor': ACTOR, 'source': None}),
+    ('PUT', '/projects/p1/visibility', BODY, None, 'set_project_visibility', ('p1', BODY), WS),
+    ('GET', '/projects/p1/members', None, None, 'get_project_members', ('p1', ADMIN), WSM),
     ('GET', '/projects/p1/members/candidates', None, {'q': 'ad'}, 'search_member_candidates',
-     ('p1', 'ad'), {}),
-    ('GET', '/projects/p1/members/candidates', None, None, 'search_member_candidates', ('p1', ''), {}),
-    ('POST', '/projects/p1/members', BODY, None, 'add_project_member', ('p1', BODY, ADMIN), {}),
-    ('PUT', '/projects/p1/members/m1', BODY, None, 'update_project_member', ('p1', 'm1', BODY), {}),
+     ('p1', 'ad'), WS),
+    ('GET', '/projects/p1/members/candidates', None, None, 'search_member_candidates', ('p1', ''), WS),
+    ('POST', '/projects/p1/members', BODY, None, 'add_project_member', ('p1', BODY, ADMIN), WS),
+    ('PUT', '/projects/p1/members/m1', BODY, None, 'update_project_member', ('p1', 'm1', BODY), WS),
     ('DELETE', '/projects/p1/members/m1', None, None, 'remove_project_member',
-     ('p1', 'm1', ADMIN, ADMIN_ACCESS), {}),
-    ('POST', '/projects/p1/owner', BODY, None, 'transfer_project_owner', ('p1', BODY, ADMIN), {}),
-    ('PUT', '/projects/p1/personas/x1', BODY, None, 'update_persona', ('p1', 'x1', BODY), {}),
-    ('DELETE', '/projects/p1/personas/x1', None, None, 'delete_persona', ('p1', 'x1'), {'actor': ACTOR}),
-    ('POST', '/projects/p1/personas/x1/notes', BODY, None, 'add_persona_note', ('p1', 'x1', BODY), {}),
-    ('POST', '/projects/p1/documents', BODY, None, 'create_document', ('p1', BODY), {'creator_sub': 'test-user-id'}),
-    ('PUT', '/projects/p1/documents/d1', BODY, None, 'update_document', ('p1', 'd1', BODY), {}),
-    ('GET', '/projects/p1/documents/d1/versions', None, None, 'get_document_versions', ('p1', 'd1'), {}),
+     ('p1', 'm1', ADMIN, ADMIN_ACCESS), WS),
+    ('POST', '/projects/p1/owner', BODY, None, 'transfer_project_owner', ('p1', BODY, ADMIN), WSM),
+    ('PUT', '/projects/p1/personas/x1', BODY, None, 'update_persona', ('p1', 'x1', BODY), WS),
+    ('DELETE', '/projects/p1/personas/x1', None, None, 'delete_persona', ('p1', 'x1'), {**WS, 'actor': ACTOR}),
+    ('POST', '/projects/p1/personas/x1/notes', BODY, None, 'add_persona_note', ('p1', 'x1', BODY), WS),
+    # (7.64.00: a focus group's save takes the caller's category scope; every other type none. 8.00.00, Q4: every
+    # document write takes the request's saver, ``SAVER`` here: TestDocumentWritesTakeTheRequestsSaver)
+    ('POST', '/projects/p1/documents', BODY, None, 'create_document', ('p1', BODY),
+     {'creator_sub': 'test-user-id', 'category_scope': None, **WS, 'saver': SAVER}),
+    ('PUT', '/projects/p1/documents/d1', BODY, None, 'update_document', ('p1', 'd1', BODY),
+     {'proposal': None, **WS, 'saver': SAVER}),
+    # A save naming its pass (revise_job_id) is checked against the job: test_document_review_routes.py.
+    # A client's own edit_kind is passed on unread: it never makes the save a proposal's.
+    ('PUT', '/projects/p1/documents/d1', {'content': 'x', 'edit_kind': 'revise'}, None, 'update_document',
+     ('p1', 'd1', {'content': 'x', 'edit_kind': 'revise'}), {'proposal': None, **WS, 'saver': SAVER}),
+    ('GET', '/projects/p1/documents/d1/versions', None, None, 'get_document_versions', ('p1', 'd1'), WS),
+    # A prototype's restore (Back to vN) records who asked.
     ('POST', '/projects/p1/documents/d1/versions/v1/restore', BODY, None, 'restore_document',
-     ('p1', 'd1', 'v1', BODY), {}),
-    ('DELETE', '/projects/p1/documents/d1', None, None, 'delete_document', ('p1', 'd1'), {'actor': ACTOR}),
+     ('p1', 'd1', 'v1', BODY), {'actor': ACTOR, **WS, 'saver': SAVER}),
+    ('DELETE', '/projects/p1/documents/d1', None, None, 'delete_document', ('p1', 'd1'), {**WS, 'actor': ACTOR}),
 ]
 
 
@@ -147,10 +168,26 @@ class TestEveryThinRouteForwardsExactlyItsArguments:
         self, world, method, path, body, query, delegate, args, kwargs,
     ):
         answer = {'success': True, 'from': delegate}
-        with patch.object(projects_handler, delegate, return_value=answer) as mock:
+        with patch.object(projects_handler, delegate, return_value=answer) as mock, \
+                patch.object(projects_handler, 'document_saver', return_value=SAVER):
             status, response, _ = world.call(method, path, body=body, query=query)
         assert (status, response) == (200, answer)
         mock.assert_called_once_with(*args, **kwargs)
+
+
+class TestDocumentWritesTakeTheRequestsSaver:
+    """8.00.00 (Q4): a document write's saver reads the caller's own category scope, lazily, in the request's
+    workspace, and is autonomous exactly for an agent, plan step or MCP token (shared/ai_writing.py)."""
+
+    @pytest.mark.parametrize(('kind', 'autonomous'), [('interactive', False), ('autonomous', True)])
+    def test_the_saver_is_the_callers(self, world, kind, autonomous):
+        with patch.object(projects_handler, 'update_document', return_value={'success': True}), \
+                patch.object(projects_handler.ai_writing, 'writing_kind', return_value=kind), \
+                patch.object(projects_handler, '_require_autonomous_edit_allowed'), \
+                patch.object(projects_handler, 'document_saver', return_value=SAVER) as saver:
+            world.call('PUT', '/projects/p1/documents/d1', body=BODY)
+        saver.assert_called_once_with(projects_handler._caller_category_scope, workspace=None,
+                                      autonomous=autonomous)
 
 
 class TestEveryRouteIsTraced:
@@ -176,7 +213,7 @@ class TestEveryRouteIsTraced:
 
 def _started(world: World, job_type: str, config_key: str, config: dict, **kwargs) -> None:
     world.create_job.assert_called_once_with('p1', job_type, config_key, config,
-                                             initiated_by='test-user-id', **kwargs)
+                                             initiated_by='test-user-id', workspace=None, **kwargs)
 
 
 class TestThePersonaJobs:
@@ -204,7 +241,7 @@ class TestThePersonaJobs:
         filters = {
             'sources': ['web'], 'date_basis': 'imported', 'persona_count': 3,
             'custom_instructions': '', 'response_language': None, 'generate_avatars': True,
-            'keep_existing_personas': False, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'requested_by': ACTOR,
+            'keep_existing_personas': True, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'requested_by': ACTOR,
             **NO_FEATURE_REQUESTS,
         }
         assert (status, body) == (200, {'success': True, 'job_id': 'job-1', 'status': 'running',
@@ -215,7 +252,7 @@ class TestThePersonaJobs:
             projects_handler.PERSONA_GENERATOR_FUNCTION,
             {'project_id': 'p1', 'job_id': 'job-1', 'filters': filters},
         )
-        world.scope_for_event.assert_called_once_with(event, world.aggregates)
+        world.scope_for_event.assert_called_once_with(event, world.aggregates, context=None)
 
     def test_a_generation_forwards_what_the_caller_set(self, world):
         world.call('POST', '/projects/p1/personas/generate', body={
@@ -240,6 +277,13 @@ class TestThePersonaJobs:
         world.call('POST', '/projects/p1/personas/generate', body={'keep_existing_personas': True})
         assert world.create_job.call_args.args[3]['keep_existing_personas'] is True
 
+    @pytest.mark.parametrize(('body', 'kept'), [({}, True), ({'keep_existing_personas': None}, True),
+                                                ({'keep_existing_personas': False}, False)])
+    def test_only_an_explicit_false_replaces_the_existing_personas(self, world, body, kept):
+        """8.00.00 (G186, D5): an API or script caller that names no mode adds, never silently replaces."""
+        world.call('POST', '/projects/p1/personas/generate', body=body)
+        assert world.create_job.call_args.args[3]['keep_existing_personas'] is kept
+
     def test_a_non_boolean_keep_flag_is_refused_by_name(self, world):
         status, body, _ = world.call('POST', '/projects/p1/personas/generate',
                                      body={'keep_existing_personas': 'yes'})
@@ -262,7 +306,7 @@ RESEARCH_DEFAULTS = {
     'question': 'What are the main customer pain points?', 'title': '', 'sources': [],
     'categories': [], 'sentiments': [], 'days': 30, 'date_basis': 'imported',
     'selected_persona_ids': [], 'selected_document_ids': [], 'response_language': None,
-    'use_web_search': True, **NO_FEATURE_REQUESTS, 'filters': {}, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
+    'use_web_search': True, **NO_FEATURE_REQUESTS, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
 }
 RESEARCH_BODY = {
     'question': 'Why churn?', 'title': 'Churn', 'sources': ['web'], 'categories': ['app'],
@@ -291,8 +335,29 @@ class TestTheResearchJob:
         monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
         world.call('POST', '/projects/p1/research', body=RESEARCH_BODY)
         assert world.create_job.call_args.args[3] == {
-            **RESEARCH_BODY, **NO_FEATURE_REQUESTS, 'filters': RESEARCH_BODY, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
+            **RESEARCH_BODY, **NO_FEATURE_REQUESTS, SCOPE_CONFIG_KEY: SCOPE_CONFIG,
         }
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('sources', 'web', 'sources must be a list of strings, got str'),
+        ('categories', {'app': True}, 'categories must be a list of strings, got dict'),
+        ('sentiments', ['negative', 3], 'sentiments must be a list of strings'),
+        ('categories', ['app'] * 101, 'categories must hold at most 100 entries'),  # 7.619.00's cap
+    ])
+    def test_a_selection_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job(
+            self, world, monkeypatch, field, sent, message):
+        # 7.618.00: checked at the route: a 400 before any job row or execution.
+        monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
+        status, body, _ = world.call('POST', '/projects/p1/research', body={field: sent})
+        assert (status, body['error']) == (400, message)
+        world.create_job.assert_not_called()
+        world.sfn.start_execution.assert_not_called()
+
+    def test_a_null_selection_is_stored_as_all(self, world, monkeypatch):
+        monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
+        world.call('POST', '/projects/p1/research', body={'sources': None, 'categories': None, 'sentiments': None})
+        stored = world.create_job.call_args.args[3]
+        assert (stored['sources'], stored['categories'], stored['sentiments']) == ([], [], [])
 
     def test_a_truthy_non_boolean_web_search_stays_off(self, world, monkeypatch):
         monkeypatch.setenv('RESEARCH_STATE_MACHINE_ARN', 'arn:research')
@@ -317,16 +382,13 @@ class TestTheResearchJob:
         world.call('POST', '/projects/p1/research', body={'use_web_search': sent})
         assert world.create_job.call_args.args[3]['use_web_search'] is False
 
-    def test_without_a_state_machine_research_runs_inline(self, world):
-        with patch.object(projects_handler, 'run_research',
-                          return_value={'success': True, 'inline': 1}) as run:
-            status, body, _ = world.call('POST', '/projects/p1/research', body={'question': 'Q'})
-        assert status == 200
-        # The run's own answer, plus the methodology block every research start answers.
-        assert {k: v for k, v in body.items() if k != 'methodology'} == {'success': True, 'inline': 1}
-        assert body['methodology']['step'] == 'research'
-        run.assert_called_once_with('p1', {'question': 'Q'}, category_scope=SCOPE_CONFIG)
+    def test_without_a_state_machine_research_is_a_500_and_starts_nothing(self, world):
+        """8.00.00 (G181): the synchronous fallback is gone; the route refuses before any job row."""
+        status, body, _ = world.call('POST', '/projects/p1/research', body={'question': 'Q'})
+        assert (status, body) == (500, {'success': False, 'error': 'Research workflow not configured'})
+        world.create_job.assert_not_called()
         world.boto_client.assert_not_called()
+        assert not hasattr(projects_handler, 'run_research')
 
 
 class TestTheDocumentJob:
@@ -339,7 +401,7 @@ class TestTheDocumentJob:
         status, body, _ = world.call('POST', '/projects/p1/document',
                                      body={'doc_type': doc_type, 'title': 'Spec (v3)', 'x': 1})
         assessment = methodology.assess(doc_type, [])
-        config = {'doc_type': doc_type, 'title': 'Spec', 'x': 1, **NO_DOCUMENT_FEATURE_REQUESTS,
+        config = {'doc_type': doc_type, 'title': 'Spec', 'x': 1, 'days': 30, **NO_DOCUMENT_FEATURE_REQUESTS,
                   SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'methodology': assessment}
         assert (status, body) == (200, {'success': True, 'job_id': 'job-1', 'status': 'pending',
                                         'message': message, 'methodology': assessment})
@@ -351,9 +413,27 @@ class TestTheDocumentJob:
         )
         world.invoke.assert_not_called()
 
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('feedback_sources', 'web', 'feedback_sources must be a list of strings, got str'),
+        ('feedback_categories', ['app'] * 101, 'feedback_categories must hold at most 100 entries'),
+        ('feedback_categories', ['app', 7], 'feedback_categories must be a list of strings'),
+    ])
+    def test_a_feedback_list_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job(
+            self, world, field, sent, message):
+        # 7.620.00: with no source named, each category is a partition read of its own, so the list is checked before
+        # any job.
+        status, body, _ = world.call('POST', '/projects/p1/document', body={'doc_type': 'prd', field: sent})
+        assert status == 400, body
+        assert body['error'] == message
+        world.create_job.assert_not_called()
+
+    def test_a_null_feedback_list_is_stored_as_all(self, world):
+        world.call('POST', '/projects/p1/document', body={'doc_type': 'prd', 'feedback_categories': None})
+        assert world.create_job.call_args.args[3]['feedback_categories'] == []
+
     def test_without_a_state_machine_the_generator_is_invoked(self, world):
         world.call('POST', '/projects/p1/document', body={'x': 1})
-        config = {'x': 1, 'doc_type': 'prd', 'title': 'Untitled', **NO_DOCUMENT_FEATURE_REQUESTS,
+        config = {'x': 1, 'doc_type': 'prd', 'title': 'Untitled', 'days': 30, **NO_DOCUMENT_FEATURE_REQUESTS,
                   SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'methodology': methodology.assess('prd', [])}
         world.invoke.assert_called_once_with(
             projects_handler.DOCUMENT_GENERATOR_FUNCTION,
@@ -372,7 +452,7 @@ class TestTheMergeJob:
     def test_a_custom_merge_keeps_the_title_and_carries_the_scope(self, world):
         status, body, _ = world.call('POST', '/projects/p1/documents/merge',
                                      body={'document_ids': ['d1'], 'title': 'Notes (v2)'})
-        config = {'document_ids': ['d1'], 'title': 'Notes (v2)', SCOPE_CONFIG_KEY: SCOPE_CONFIG}
+        config = {'document_ids': ['d1'], 'title': 'Notes (v2)', 'days': 30, SCOPE_CONFIG_KEY: SCOPE_CONFIG}
         assert (status, body) == (200, {'success': True, 'job_id': 'job-1', 'status': 'pending',
                                         'message': 'Document merge started.'})
         _started(world, 'merge_documents', 'merge_config', config, status='pending')
@@ -385,8 +465,38 @@ class TestTheMergeJob:
     def test_a_managed_merge_defaults_and_canonicalizes_its_title(self, world, output_type):
         world.call('POST', '/projects/p1/documents/merge', body={'output_type': output_type})
         assert world.create_job.call_args.args[3] == {
-            'output_type': output_type, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'title': 'Merged Document',
+            'output_type': output_type, 'days': 30, SCOPE_CONFIG_KEY: SCOPE_CONFIG, 'title': 'Merged Document',
         }
+
+    @pytest.mark.parametrize(('field', 'sent', 'message'), [
+        ('feedback_sources', 'web', 'feedback_sources must be a list of strings, got str'),
+        ('feedback_categories', ['app'] * 101, 'feedback_categories must hold at most 100 entries'),
+    ])
+    def test_a_feedback_list_that_is_no_list_of_strings_within_the_caps_is_a_400_before_any_job(
+            self, world, field, sent, message):
+        # 7.620.00: a merge reads the feedback as a document's generation does, so its lists are checked the same.
+        status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', field: sent})
+        assert status == 400, body
+        assert body['error'] == message
+        world.create_job.assert_not_called()
+
+    @pytest.mark.parametrize(('days', 'stored'), [(None, 30), ('45', 45), (0, 0), (99999, 9999)],
+                             ids=['null', 'digits', 'all-time', 'over-the-cap'])
+    def test_a_merges_window_is_bounded_and_stored(self, world, days, stored):
+        # 7.621.00: the merger reads the window the job holds, bounded as a document's generation bounds it.
+        world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', 'days': days})
+        assert world.create_job.call_args.args[3]['days'] == stored
+
+    @pytest.mark.parametrize('days', [True, -1, 'thirty', [30], 30.5],
+                             ids=['a-bool', 'a-negative', 'a-word', 'a-list', 'a-fraction'])
+    def test_a_window_that_is_no_whole_number_is_a_400_before_any_job(self, world, days):
+        # 7.621.00: as a document's generation answers it; the merger used to read a word as a crash, a bool as a
+        # day and a negative as all time.
+        status, body, _ = world.call('POST', '/projects/p1/documents/merge', body={'output_type': 'prd', 'days': days})
+        assert status == 400, body
+        assert body['error'] == 'days must be a whole number from 0 to 999999 (0 = all time)'
+        world.create_job.assert_not_called()
+        world.invoke.assert_not_called()
 
     @pytest.mark.parametrize(('raw', 'name'), [('research', 'str'), (3, 'int')])
     def test_an_unknown_output_type_names_the_allowlist_and_the_type(self, world, raw, name):
@@ -415,6 +525,9 @@ class TestAJobForAMissingProject:
 # Duplicate: the target's validation and its own gate.
 # ---------------------------------------------------------------------------
 
+#: The gate's real admin existence read, before admin_live's autouse stub replaces it (7.198.00).
+_REAL_ADMIN_LIVE_CHECK = _gate_module._require_live_for_admin
+
 class TestTheDuplicateTarget:
     @pytest.mark.parametrize('target', [None, '', 7, ' p2', 'p2 ', 'p' * 129])
     def test_an_unusable_target_is_refused(self, world, target):
@@ -433,9 +546,12 @@ class TestTheDuplicateTarget:
             status, _, _ = world.call('POST', '/projects/p1/documents/d1/duplicate',
                                       body={'target_project_id': target})
         assert status == 200
-        dup.assert_called_once_with('p1', 'd1', target)
+        dup.assert_called_once_with('p1', 'd1', target, workspace=None)
 
-    def test_a_missing_target_is_404_for_an_admin(self, world):
+    def test_a_missing_target_is_404_for_an_admin(self, world, monkeypatch):
+        """The gate's own read of the target (an admin's since 7.198.00; this suite stubs it, admin_live.py), not a
+        second existence read, refuses a target that does not exist."""
+        monkeypatch.setattr(_gate_module, '_require_live_for_admin', _REAL_ADMIN_LIVE_CHECK)
         with patch.object(projects_handler, 'duplicate_document') as duplicate:
             status, body, _ = world.call('POST', '/projects/p1/documents/d1/duplicate',
                                          body={'target_project_id': 'nope'})
@@ -464,7 +580,7 @@ class TestTheDuplicateTarget:
 # ---------------------------------------------------------------------------
 
 JOB_FIELDS = ('status', 'current_step', 'job_type', 'created_at', 'updated_at', 'completed_at',
-              'error', 'result', 'initiated_by')
+              'error', 'error_code', 'result', 'initiated_by')
 
 
 @pytest.fixture
@@ -539,13 +655,13 @@ class TestTheJobsList:
             {'Items': [_job(n) for n in range(999)], 'LastEvaluatedKey': cursor},
             {'Items': [_job(999)], 'LastEvaluatedKey': cursor},
         ]
-        assert len(projects_handler._project_job_rows('p1')) == 50
+        assert len(projects_handler._project_job_rows('p1', workspace=None)) == 50
         assert jobs_table.query.call_count == 2
 
     def test_newest_first_undated_last_and_at_most_fifty(self, jobs_table):
         rows = [_job(n, f'2026-01-01T00:{n:02d}') for n in range(51)] + [_job(99)]
         jobs_table.query.side_effect = [{'Items': list(reversed(rows))}]
-        listed = projects_handler._project_job_rows('p1')
+        listed = projects_handler._project_job_rows('p1', workspace=None)
         assert [row['sk'] for row in listed] == [f'JOB#j{n:04d}' for n in range(50, 0, -1)]
 
 
@@ -583,7 +699,7 @@ class TestTheMiddleware:
             patch.object(projects_handler, 'get_projects_table', return_value=None),
             pytest.raises(ConfigurationError) as raised,
         ):
-            projects_handler._gate_meta('p1')
+            projects_handler._gate_meta('p1', None)
         assert raised.value.message == 'Projects table not configured'
 
     def test_the_caller_guard_names_its_refusal(self):
@@ -599,16 +715,18 @@ class TestTheMiddleware:
         with patch.object(projects_handler, 'app', app):
             assert projects_handler._request_access() is ADMIN_ACCESS
 
-    def test_a_doubled_slash_is_gated_on_the_path_segment(self, world):
-        """`//projects/p1` matches no route, yet the gate still decides p1 from the path."""
+    def test_a_doubled_slash_is_the_unknown_routes_404_before_anything_is_read(self, world):
+        """`//projects/p1` matches no route: every caller gets the one 404 of an unknown path (8.00.00,
+        ``UNKNOWN_ROUTE``), the same for a viewer and a stranger, and the gate reads no project to say so."""
         table = MagicMock()
         table.get_item.side_effect = keyed_get_item({('PROJECT#p1', 'META'): _private_meta('p1')})
         with patch.object(projects_handler, 'get_projects_table', return_value=table):
             viewer = world.call('GET', '//projects/p1', claims=VIEWER_CLAIMS)[:2]
             stranger = world.call('GET', '//projects/p1', claims=STRANGER_CLAIMS)[:2]
-        assert viewer[0] == 404
+        unknown = (404, {'success': False, 'error': projects_handler.UNKNOWN_ROUTE})
+        assert viewer == stranger == unknown
         assert viewer[1] != NOT_FOUND
-        assert stranger == (404, NOT_FOUND)
+        table.get_item.assert_not_called()
 
     def test_the_access_guard_names_its_refusal(self):
         app = MagicMock()
@@ -628,7 +746,7 @@ def _batch_table(*responses: dict) -> MagicMock:
 class TestTheBatchedAccessRead:
     def test_the_request_is_consistent_and_projected(self):
         table = _batch_table({'Responses': {'t': [{'pk': 'PROJECT#a'}]}})
-        projects_handler._gate_meta_batch_chunk(table, ['a', 'b'])
+        projects_handler._gate_meta_batch_chunk(table, ['a', 'b'], None)
         request = table.meta.client.batch_get_item.call_args.kwargs['RequestItems']['t']
         assert request['Keys'] == [{'pk': 'PROJECT#a', 'sk': 'META'}, {'pk': 'PROJECT#b', 'sk': 'META'}]
         assert request['ConsistentRead'] is True
@@ -641,10 +759,10 @@ class TestTheBatchedAccessRead:
         table = _batch_table({'Responses': {'t': [
             {'pk': 'PROJECT#a', 'v': 1}, {'pk': 'OTHER#b'}, {'pk': 7}, 'junk', {},
         ]}})
-        assert projects_handler._gate_meta_batch_chunk(table, ['a']) == {'a': {'pk': 'PROJECT#a', 'v': 1}}
+        assert projects_handler._gate_meta_batch_chunk(table, ['a'], None) == {'a': {'pk': 'PROJECT#a', 'v': 1}}
 
     def test_a_response_without_responses_is_empty(self):
-        assert projects_handler._gate_meta_batch_chunk(_batch_table({}), ['a']) == {}
+        assert projects_handler._gate_meta_batch_chunk(_batch_table({}), ['a'], None) == {}
 
     def test_unprocessed_keys_are_re_asked_after_a_growing_back_off(self):
         left = {'t': {'Keys': [{'pk': 'PROJECT#b', 'sk': 'META'}]}}
@@ -654,7 +772,7 @@ class TestTheBatchedAccessRead:
             {'Responses': {'t': [{'pk': 'PROJECT#b'}]}, 'UnprocessedKeys': {'t': {'Keys': []}}},
         )
         with patch.object(projects_handler.time, 'sleep') as sleep:
-            metas = projects_handler._gate_meta_batch_chunk(table, ['a', 'b'])
+            metas = projects_handler._gate_meta_batch_chunk(table, ['a', 'b'], None)
         assert metas == {'a': {'pk': 'PROJECT#a'}, 'b': {'pk': 'PROJECT#b'}}
         assert sleep.call_args_list == [call(0.1), call(0.2)]
         assert table.meta.client.batch_get_item.call_args_list[1] == call(RequestItems=left)
@@ -668,7 +786,7 @@ class TestTheBatchedAccessRead:
             patch.object(projects_handler, 'logger', logger),
             pytest.raises(ServiceError) as raised,
         ):
-            projects_handler._gate_meta_batch_chunk(table, ['a'])
+            projects_handler._gate_meta_batch_chunk(table, ['a'], None)
         assert raised.value.message == 'Failed to check project access'
         # Doubling from the second attempt: 0.05 * 2**n, so the fourth wait is 0.8 s.
         assert [c.args[0] for c in sleep.call_args_list] == pytest.approx([0.1, 0.2, 0.4, 0.8])
@@ -682,7 +800,7 @@ class TestTheViewableProjects:
         ids = [f'p{n:03d}' for n in range(101)]
         chunks: list[list[str]] = []
 
-        def chunk(_table, project_ids):
+        def chunk(_table, project_ids, _workspace):
             chunks.append(project_ids)
             return {pid: {'pk': f'PROJECT#{pid}', 'visibility': 'public'} for pid in project_ids}
 
@@ -691,7 +809,7 @@ class TestTheViewableProjects:
             patch.object(projects_handler, '_gate_meta_batch_chunk', side_effect=chunk),
         ):
             viewable = projects_handler._viewable_project_ids(
-                [*reversed(ids), 'p000', ''], Caller(subject='s'))
+                [*reversed(ids), 'p000', ''], Caller(subject='s'), projects_handler.DEPLOYMENT)
         assert chunks == [ids[:100], ids[100:]]
         assert viewable == set(ids)
 
@@ -702,21 +820,22 @@ class TestTheViewableProjects:
             patch.object(projects_handler, 'get_projects_table', return_value=MagicMock()),
             patch.object(projects_handler, '_gate_meta_batch_chunk', return_value=metas),
         ):
-            assert projects_handler._viewable_project_ids(['pub'], Caller(subject='s')) == {'pub'}
+            assert projects_handler._viewable_project_ids(['pub'], Caller(subject='s'),
+                                                          projects_handler.DEPLOYMENT) == {'pub'}
 
     def test_an_unconfigured_projects_table_is_named(self):
         with (
             patch.object(projects_handler, 'get_projects_table', return_value=None),
             pytest.raises(ConfigurationError) as raised,
         ):
-            projects_handler._viewable_project_ids(['a'], Caller(subject='s'))
+            projects_handler._viewable_project_ids(['a'], Caller(subject='s'), projects_handler.DEPLOYMENT)
         assert raised.value.message == 'Projects table not configured'
 
 
 class TestTheRowsHiddenFromTheCaller:
     def _hidden(self, caller: Caller, rows: dict, viewable: set[str]) -> tuple[set[str], MagicMock]:
         app = MagicMock()
-        app.context = {'project_caller': caller}
+        app.context = {'project_caller': caller, 'project_scope': projects_handler.DEPLOYMENT}
         with (
             patch.object(projects_handler, 'app', app),
             patch.object(projects_handler, '_viewable_project_ids', return_value=viewable) as read,

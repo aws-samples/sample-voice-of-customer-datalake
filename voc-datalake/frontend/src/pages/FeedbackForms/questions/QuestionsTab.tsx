@@ -9,7 +9,7 @@
  * From lg the builder is as tall as the window (FormBuilderPage) and each pane scrolls on its own, so the page does
  * not scroll twice. The preview follows the selected card, the Welcome card and the endings included. Its Style
  * button opens the Style panel (preview/StylePanel): from xl in place of the editor while the preview stays, below
- * xl as a dialog with its own phone; the palette it edits is the one the preview shows.
+ * xl as a side sheet with its own phone; the palette it edits is the one the preview shows.
  *
  * Room for the editor (F28): from lg the person can hide or show the in-pane preview (Hide preview in its toolbar,
  * Show preview over the editor; remembered in this browser), and while the preview window is open (its
@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff } from 'lucide-react'
 import { useRegisterKeepClear } from '../../../components/StickyActionBar/actionBarRegistry'
+import { Tooltip } from '../../../components/Tooltip/Tooltip'
 import { selectedCard } from '../builder/builderPaths'
 import { useBuilderUi } from '../builder/builderUi'
 import { useDraft } from '../builder/formDraftContext'
@@ -128,12 +129,16 @@ function NarrowNav({ card, onSelect }: Readonly<{ card: CardRef; onSelect: (card
       {index !== -1 && (
         <span className="flex items-center gap-1">
           <span className="text-[12px] tabular-nums text-muted">{t('questionList.position', { n: index + 1, total: form.questions.length })}</span>
-          <button title={t('questionList.previous')} type="button" className="icon-btn" aria-label={t('questionList.previous')} aria-disabled={index === 0 ? true : undefined} onClick={() => step(-1)}>
-            <ChevronLeft size={16} aria-hidden="true" />
-          </button>
-          <button title={t('questionList.next')} type="button" className="icon-btn" aria-label={t('questionList.next')} aria-disabled={index === form.questions.length - 1 ? true : undefined} onClick={() => step(1)}>
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
+          <Tooltip kind="label" content={t('questionList.previous')}>
+            <button type="button" className="icon-btn" aria-label={t('questionList.previous')} aria-disabled={index === 0 ? true : undefined} onClick={() => step(-1)}>
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+          </Tooltip>
+          <Tooltip kind="label" content={t('questionList.next')}>
+            <button type="button" className="icon-btn" aria-label={t('questionList.next')} aria-disabled={index === form.questions.length - 1 ? true : undefined} onClick={() => step(1)}>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </Tooltip>
         </span>
       )}
     </div>

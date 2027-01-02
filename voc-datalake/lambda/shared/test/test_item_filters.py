@@ -6,11 +6,21 @@ from shared.item_filters import ItemFilters, parse_item_filters
 ITEM = {'source_channel': 'email', 'dimensions': {'product': 'App', 'module': 'checkout'}, 'tags': ['VIP', 'beta']}
 
 
-def test_no_params_is_inactive_and_admits_everything():
+def test_no_params_is_inactive_and_admits_every_customer_item():
     filters = parse_item_filters(None)
     assert not filters.active
     items = [{}, ITEM]
-    assert filters.filter(items) is items
+    assert filters.filter(items) == items
+
+
+@pytest.mark.parametrize('tags', [['voc_app'], ['VOC_APP'], [' voc_app ', 'beta']])
+def test_the_app_feedback_is_left_out_whatever_the_filters_ask(tags):
+    # (7.66.00: the VoC app's own micro-feedback is no customer feedback; not even tag=voc_app reads it through these)
+    app = {**ITEM, 'tags': tags}
+    assert [parse_item_filters(None).filter([ITEM, app]), parse_item_filters({'channel': 'email'}).admits(app)] == [
+        [ITEM], False]
+    assert [parse_item_filters({'tag': 'voc_app'}).admits(app), parse_item_filters({'tag': 'Voc_App'}).filter([app])] == [
+        False, []]
 
 
 @pytest.mark.parametrize(('params', 'admitted'), [
@@ -74,7 +84,7 @@ class TestFeedbackContextFilters:
 
         table = MagicMock()
         table.query.return_value = {'Items': [ITEM, {**ITEM, 'tags': []}]}
-        items = query_feedback_by_date(table, days=1, item_filters=ItemFilters(tag='vip'))
+        items = query_feedback_by_date(table, days=1, item_filters=ItemFilters(tag='vip'), workspace=None)
         assert items == [ITEM]
 
 

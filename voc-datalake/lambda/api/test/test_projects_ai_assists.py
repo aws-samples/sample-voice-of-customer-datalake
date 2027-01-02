@@ -10,9 +10,14 @@ All three are synchronous single-call Bedrock helpers; converse() is mocked at
 the shared.converse boundary (the functions import it at call time).
 """
 import json
+from contextlib import ExitStack
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 PROJECT_DATA = {
     'project': {'project_id': 'proj-1', 'name': 'Test', 'filters': {'days': 30}},
@@ -49,7 +54,7 @@ class _Assists:
                 p.start()
             try:
                 import projects
-                result = getattr(projects, func_name)('proj-1', body, category_scope=None)
+                result = getattr(projects, func_name)('proj-1', body, category_scope=None, workspace=None)
             finally:
                 for p in patches:
                     p.stop()
@@ -99,7 +104,7 @@ class TestSuggestResearchQuestions(_Assists):
         with patch('projects.projects_table', None):
             import projects
             with pytest.raises(ConfigurationError):
-                projects.suggest_research_questions('proj-1', {}, category_scope=None)
+                projects.suggest_research_questions('proj-1', {}, category_scope=None, workspace=None)
 
 
 class TestSuggestDocumentBrief(_Assists):
@@ -128,7 +133,7 @@ class TestSuggestDocumentBrief(_Assists):
         with patch('projects.projects_table', None):
             import projects
             with pytest.raises(ConfigurationError):
-                projects.suggest_document_brief('proj-1', {}, category_scope=None)
+                projects.suggest_document_brief('proj-1', {}, category_scope=None, workspace=None)
 
     def test_typed_title_and_description_reach_the_prompt_as_the_authors_intent(self):
         raw = json.dumps({'title': 'Offline mode', 'feature_idea': 'Expanded.'})
@@ -229,7 +234,75 @@ class TestAutofillPrfaqQuestions(_Assists):
         with patch('projects.projects_table', None):
             import projects
             with pytest.raises(ConfigurationError):
-                projects.autofill_prfaq_questions('proj-1', {}, category_scope=None)
+                projects.autofill_prfaq_questions('proj-1', {}, category_scope=None, workspace=None)
+
+
+ASSISTS = ('autofill_prfaq_questions', 'suggest_document_brief', 'suggest_research_questions')
+
+
+class TestAnAssistsSelectionIsChecked:
+    """7.619.00: the wizard's or the project's saved filters, checked before any feedback is read."""
+
+    @staticmethod
+    def _read(stack: ExitStack, func_name: str, saved: object) -> MagicMock:
+        """The assist's context stubbed, the project's saved filters ``saved``; the stub of the read handed its
+        selection (the autofill reads feedback itself, the other two through _assist_prompt_inputs)."""
+        for common in _common_patches():
+            stack.enter_context(common)
+        project = {**PROJECT_DATA, 'project': {**PROJECT_DATA['project'], 'filters': saved}}
+        stack.enter_context(patch('projects.get_project', return_value=project))
+        stack.enter_context(patch('shared.converse.converse', return_value='{}'))
+        if func_name == 'autofill_prfaq_questions':
+            return stack.enter_context(patch('projects.get_scoped_feedback_context', return_value=[]))
+        return stack.enter_context(patch('projects._assist_prompt_inputs', return_value=('', '', '', 0)))
+
+    @staticmethod
+    def _selection(func_name: str, read: MagicMock) -> object:
+        return read.call_args.args[0 if func_name == 'autofill_prfaq_questions' else 1]
+
+    @pytest.mark.parametrize('func_name', ASSISTS)
+    def test_a_saved_list_that_is_no_list_of_strings_is_refused_before_the_read(self, func_name):
+        # A project saved before its filters were checked may hold any value.
+        import projects
+        from shared.exceptions import ValidationError
+        with ExitStack() as stack:
+            read = self._read(stack, func_name, {'sources': 'web'})
+            with pytest.raises(ValidationError) as refusal:
+                getattr(projects, func_name)('proj-1', {}, category_scope=None, workspace=None)
+        assert refusal.value.message == "This project's saved filters: sources must be a list of strings, got str"
+        read.assert_not_called()
+
+    @pytest.mark.parametrize('func_name', ASSISTS)
+    def test_the_wizards_null_list_reads_all(self, func_name):
+        import projects
+        with ExitStack() as stack:
+            read = self._read(stack, func_name, {'days': 30})
+            getattr(projects, func_name)('proj-1', {'filters': {'sources': None, 'days': 7}}, category_scope=None,
+                                         workspace=None)
+        assert self._selection(func_name, read) == {'sources': [], 'days': 7}
+
+    @pytest.mark.parametrize('func_name', ASSISTS)
+    @pytest.mark.parametrize('sent', [{}, None])
+    def test_empty_wizard_filters_read_the_projects_saved_ones(self, func_name, sent):
+        # {} and null are none sent; only they (7.620.00).
+        import projects
+        with ExitStack() as stack:
+            read = self._read(stack, func_name, {'categories': ['billing'], 'days': 30})
+            getattr(projects, func_name)('proj-1', {'filters': sent}, category_scope=None, workspace=None)
+        assert self._selection(func_name, read) == {'categories': ['billing'], 'days': 30}
+
+    @pytest.mark.parametrize('func_name', ASSISTS)
+    @pytest.mark.parametrize('sent', [[], '', 0, False])
+    def test_a_falsy_wizard_selection_that_is_no_object_is_refused_before_the_read(self, func_name, sent):
+        # 7.620.00: refused as the route refuses it, never read as none sent.
+        import projects
+        from shared.exceptions import ValidationError
+        with ExitStack() as stack:
+            read = self._read(stack, func_name, {'categories': ['billing'], 'days': 30})
+            with pytest.raises(ValidationError) as refusal:
+                getattr(projects, func_name)('proj-1', {'filters': sent}, category_scope=None, workspace=None)
+        assert refusal.value.message == 'filters must be an object'
+        read.assert_not_called()
 
 
 class TestStrictJsonTokenHeadroom(_Assists):

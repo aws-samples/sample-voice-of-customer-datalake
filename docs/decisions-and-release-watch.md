@@ -48,7 +48,7 @@ It is a user action and never automatic. The decision records the job as `seeded
 
 ### UI
 
-Project → **Decisions** tab (`?tab=decisions`): the list (verdict badge in a status tone,
+Project → **Decisions** tab (`/projects/{id}/decisions`): the list (verdict badge in a status tone,
 measures, dates, evidence links), New decision, Edit, Draft PR/FAQ, Revisit (a new decision
 prefilled from this one's title and evidence), Delete (after a confirm dialog; the generic document
 delete above, so a PR/FAQ it seeded is kept) and, for a launched decision, its release watch. A save
@@ -61,7 +61,7 @@ the background, so the card never waits on (or loses to) a slower whole-project 
 `frontend/src/pages/ProjectDetail/decisions/decisionDraft.ts` builds:
 
 ```
-/projects/{id}?tab=decisions&newDecision=1&title=...&verdict=pursue|park|reject&rationale=...&feedback=fb_1,fb_2
+/projects/{id}/decisions?newDecision=1&title=...&verdict=pursue|park|reject&rationale=...&feedback=fb_1,fb_2
 ```
 
 The tab opens the editor prefilled (for an editor of the project) and drops the parameters from
@@ -121,17 +121,25 @@ Each release row shows both sides' volume, negative items and sentiment, then th
 before and after (`top_categories`, at most three each, by their configured labels, each opening
 Categories filtered by it). An after-category reads **New in the top list** when it was not in the
 top three before, and **Up from N** when its count rose; raw counts are compared, like the growing
-complaints (the after side may cover fewer days — the row says how many). Categories cannot take
-the release window in its URL, so the link filters by category only, over the header's time range.
+complaints (the after side may cover fewer days — the row says how many). Since 8.00.00 the link opens
+Categories over the release window itself (`/categories?category=…&from=…&to=…`: the first day before
+the release to the last day after it, on the import date); Categories adopts the range as its custom
+range (the API's `until`, `lambda/shared/window_end.py`, ends the window on `to`).
 
 ### Morning brief card
 
-`release_watch_cards(ctx)` is a card provider (`shared/brief_cards.py`): one `release_watch` card
+`release_watch_cards(ctx)` in `shared/release_watch.py` is a card provider (contract: `shared/brief_cards.py`;
+registered in `lambda/briefing/providers.py`): one `release_watch` card
 (layer `org`, `alert` on a regression, otherwise `info`) per release from the last 14 days that has
 feedback after it, id `card_id('release_watch', day, release_key)`. It reads the last 28 days of
 feedback in the reader group's scope (bounded: 3,000 items, 10 seconds). Dated launches come from
-`ctx.extra['launches']` (`[{id, label, day}]`). Facts are numbers only; the brief worker writes the
-words.
+`ctx.extra['launches']` (`[{id, label, day}]`), which the brief worker fills since 8.00.00 from the
+scope's decisions launched in the last 14 days (`lambda/briefing/launches.py`): the decision records
+(`DOC#` rows with `decision.launched_at`) of the scope's live projects, read from its project registry,
+at most 200 projects, and only of public projects (the brief's org layer is shared by every reader
+of its scope group, so a private project's decisions never reach it). The card's facts carry the
+window (`window_from`, `window_to`), and Home's card opens Categories over it. Facts are numbers
+only; the brief worker writes the words.
 
 ## Cost
 

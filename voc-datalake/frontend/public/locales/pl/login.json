@@ -9,7 +9,7 @@
     "loginFailed": "Logowanie nie powiodło się",
     "passwordResetSuccess": "Hasło zostało zresetowane. Zaloguj się ponownie.",
     "passwordsDoNotMatch": "Hasła nie są zgodne",
-    "passwordTooShort": "Hasło musi mieć co najmniej 8 znaków",
+    "passwordTooShort": "Hasło musi mieć co najmniej 15 znaków",
     "sessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
     "verificationCodeSent": "Kod weryfikacyjny został wysłany na Twój adres e-mail"
   },
@@ -72,6 +72,27 @@
       "no_passkey": "Na tym urządzeniu nie skonfigurowano passkey dla tego konta. Zaloguj się hasłem, a następnie dodaj passkey.",
       "unsupported": "Ta przeglądarka nie obsługuje passkey. Zaloguj się hasłem.",
       "unknown": "Nie udało się wykonać kroku z passkey. Spróbuj ponownie lub zaloguj się hasłem."
+    }
+  },
+  "totp": {
+    "setup": {
+      "title": "Skonfiguruj aplikację uwierzytelniającą",
+      "description": "Ta witryna przy każdym logowaniu prosi o kod z aplikacji uwierzytelniającej. Dodaj {{issuer}} do aplikacji w telefonie, a następnie wpisz 6-cyfrowy kod, który pokazuje.",
+      "scan": "Zeskanuj ten kod QR aplikacją uwierzytelniającą albo wpisz do niej klucz poniżej.",
+      "keyLabel": "Klucz konfiguracji",
+      "qrTitle": "Kod QR, który dodaje to konto do aplikacji uwierzytelniającej"
+    },
+    "code": {
+      "title": "Wpisz kod logowania",
+      "description": "Otwórz aplikację uwierzytelniającą i wpisz 6-cyfrowy kod, który pokazuje dla {{issuer}}."
+    },
+    "codeLabel": "Kod 6-cyfrowy",
+    "codePlaceholder": "123456",
+    "submit": "Zweryfikuj",
+    "verifying": "Weryfikowanie...",
+    "errors": {
+      "codeFormat": "Wpisz 6 cyfr, które pokazuje aplikacja uwierzytelniająca.",
+      "codeRejected": "Ten kod nie zadziałał. Sprawdź, czy zegar w telefonie jest ustawiony poprawnie, poczekaj na nowy kod i spróbuj ponownie albo wróć i zaloguj się jeszcze raz."
     }
   }
 }

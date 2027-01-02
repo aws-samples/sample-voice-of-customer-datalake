@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
-  normalizeScrapers, normalizeScraperRunStatus,
+  normalizeScrapers, normalizeScraperLogs, normalizeScraperRunStatus,
 } from './scrapersSchema'
 import { at } from '@test/defined'
 
@@ -150,5 +150,41 @@ describe('normalizeScraperRunStatus (issue #169)', () => {
 
     expect(status.pages_scraped).toBe(3)
     expect(status.items_found).toBe(42)
+  })
+})
+
+describe('normalizeScraperLogs (Settings → Logs → Scraper runs)', () => {
+  const ROW = {
+    run_id: 'run_1', status: 'completed', started_at: '2026-12-20T08:00:00Z', completed_at: '2026-12-20T08:01:00Z',
+    pages_scraped: 2, items_found: 14, errors: [],
+  }
+
+  it("keeps a run's robots.txt skips: the listed pages and the whole count", () => {
+    const listed = ['https://example.com/reviews/private', 'https://example.com/account/reviews']
+    const logs = normalizeScraperLogs({ logs: [{ ...ROW, skipped_by_robots: listed, skipped_by_robots_count: 3 }], count: 1 })
+
+    expect(logs).toStrictEqual({ logs: [{ ...ROW, skipped_by_robots: listed, skipped_by_robots_count: 3 }] })
+  })
+
+  it('reads a run that skipped none (the server sends no field) as no skips', () => {
+    expect(normalizeScraperLogs({ logs: [ROW] }).logs[0])
+      .toMatchObject({ skipped_by_robots: [], skipped_by_robots_count: 0 })
+  })
+
+  it('degrades malformed skips and counts, and drops a row without a run id', () => {
+    const logs = normalizeScraperLogs({ logs: [
+      { ...ROW, skipped_by_robots: ['https://example.com/a', 7, null], skipped_by_robots_count: 'many', pages_scraped: '2' },
+      { ...ROW, run_id: '' },
+      'not a row',
+    ] })
+
+    expect(logs.logs).toHaveLength(1)
+    expect(logs.logs[0]).toMatchObject({ skipped_by_robots: ['https://example.com/a'], skipped_by_robots_count: 0, pages_scraped: 2 })
+  })
+
+  it('reads a non-object response or a missing list as no run', () => {
+    for (const garbage of [null, undefined, 'Internal Server Error', 42, { logs: 'nope' }]) {
+      expect(normalizeScraperLogs(garbage)).toStrictEqual({ logs: [] })
+    }
   })
 })

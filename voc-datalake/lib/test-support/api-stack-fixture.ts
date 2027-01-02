@@ -31,10 +31,10 @@ export function sharedSecretArn(env: ApiStackEnv): string {
   return `arn:aws:secretsmanager:${env.region}:${env.account}:secret:voc`;
 }
 
-/** The CDN signing key secret — a different secret, so a grant on one never covers the other. */
-function cdnSigningSecretArn(env: ApiStackEnv): string {
-  return `arn:aws:secretsmanager:${env.region}:${env.account}:secret:cdn-signing`;
-}
+/** The CDN signing key pair's SSM SecureString (8.00.00, VocCoreStack's name for an unprefixed deployment). */
+const CDN_SIGNING_PARAMETER_NAME = '/voc/cdn/signing-key';
+/** The deployment's design-tool tokens' SSM SecureString (8.00.00). */
+const DESIGN_INTEGRATIONS_PARAMETER_NAME = '/voc/design/integrations';
 
 /** A table keyed `pk`/`sk` (both strings) — the shape every VoC table shares. */
 export function pkSkTable(scope: cdk.Stack, id: string): dynamodb.Table {
@@ -90,15 +90,19 @@ export function apiStackDependencyProps(
     conversationsTable: table('Conversations'),
     memoryTable: table('Memory'),
     agentsTable: table('Agents'),
+    // Read only with the engineering agents (VocCoreStack makes them only then).
+    engineeringTable: pkSkTable(deps, 'Engineering'),
+    engineeringWorkspaceBucket: fixtureBucket(deps, 'EngineeringWorkspace'),
     radarTable: table('Radar'),
     participantsTable: table('Participants'),
     featureRequestsTable: table('FeatureRequests'),
-    designIntegrationsSecretArn: `arn:aws:secretsmanager:${env.region}:${env.account}:secret:design-integrations`,
+    workspacesTable: table('Workspaces'),
+    designIntegrationsParameterName: DESIGN_INTEGRATIONS_PARAMETER_NAME,
     kmsKey: new kms.Key(deps, 'Key'),
     rawDataBucket: fixtureBucket(deps, 'RawData'),
     avatarsCdnUrl: 'https://cdn.example.invalid/avatars',
     prototypesCdnUrl: 'https://cdn.example.invalid/prototypes',
-    cdnSigningSecretArn: cdnSigningSecretArn(env),
+    cdnSigningParameterName: CDN_SIGNING_PARAMETER_NAME,
     cdnSigningKeyPairId: 'KEXAMPLE0000',
     websiteBucket,
     frontendDistribution: new cloudfront.Distribution(deps, 'Dist', {
@@ -116,7 +120,6 @@ export function apiStackDependencyProps(
     companyLogoReadPolicy: new iam.ManagedPolicy(deps, 'CompanyLogoReadPolicy', {
       statements: [new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: ['png', 'jpg', 'webp'].map((ext) => `arn:aws:s3:::fixture-raw/company-context/design/logo_????????????.${ext}`) })],
     }),
-    identityPool: new cognito.CfnIdentityPool(deps, 'IdentityPool', { allowUnauthenticatedIdentities: false }),
     processingQueueUrl: `https://sqs.${env.region}.amazonaws.com/${env.account}/processing`,
     processingQueueArn: `arn:aws:sqs:${env.region}:${env.account}:processing`,
     secretsArn: sharedSecretArn(env),
@@ -129,5 +132,7 @@ export function apiStackDependencyProps(
     }),
     memoryExtractQueueUrl: `https://sqs.${env.region}.amazonaws.com/${env.account}/memory-extract`,
     memoryExtractQueueArn: `arn:aws:sqs:${env.region}:${env.account}:memory-extract`,
+    // VocProcessingStack's voice relay (the voice personas, 7.69.00); read only with them on.
+    voiceRuntimeArn: `arn:aws:bedrock-agentcore:${env.region}:${env.account}:runtime/voc_persona_voice-Fixture000`,
   };
 }

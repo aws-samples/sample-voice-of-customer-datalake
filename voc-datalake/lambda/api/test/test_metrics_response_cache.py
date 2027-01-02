@@ -48,8 +48,8 @@ class _World:
         self.version_reads_fail = False
         rows = {
             (CATEGORIES_CONFIG['pk'], CATEGORIES_CONFIG['sk']): CATEGORIES_CONFIG,
-            tuple(access_key(RESTRICTED_SUB).values()): {**access_key(RESTRICTED_SUB), 'categories': ['delivery']},
-            tuple(access_key('sub-other').values()): {**access_key('sub-other'), 'categories': ['billing']},
+            tuple(access_key(RESTRICTED_SUB, workspace=None).values()): {**access_key(RESTRICTED_SUB, workspace=None), 'categories': ['delivery']},
+            tuple(access_key('sub-other', workspace=None).values()): {**access_key('sub-other', workspace=None), 'categories': ['billing']},
         }
         self.aggregates = MagicMock()
         self.aggregates.name = 'test-aggregates'

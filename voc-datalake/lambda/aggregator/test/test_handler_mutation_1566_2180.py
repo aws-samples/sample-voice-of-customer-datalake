@@ -70,7 +70,6 @@ class TestEachPathLogsWhatItDid:
     ])
     def test_the_non_transactional_issuer_names_its_direction(self, item, sign, line):
         with patch.object(handler, 'apply_counter_keys', return_value=(0, {})), \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=0), \
                 patch.object(handler, 'logger') as logger:
             handler.apply_feedback(item, sign, DAY)
 
@@ -100,11 +99,12 @@ class TestEachPathLogsWhatItDid:
             'its aggregates have expired and must not be partially recreated')
 
     @pytest.mark.parametrize(('live', 'skipped'), [
-        ({DAY: False, NEXT_DAY: True}, f'Not decrementing 9 counter(s) on the aged-out {DAY}'),
-        ({DAY: True, NEXT_DAY: False}, f'Not incrementing 9 counter(s) on the aged-out {NEXT_DAY}'),
+        ({DAY: False, NEXT_DAY: True}, f'Not decrementing 10 counter(s) on the aged-out {DAY}'),
+        ({DAY: True, NEXT_DAY: False}, f'Not incrementing 10 counter(s) on the aged-out {NEXT_DAY}'),
     ])
     def test_the_dead_side_of_a_cross_day_edit_names_its_count_and_day(self, live, skipped):
-        # A date edit moves every one of the item's six counters to the other day.
+        # A date edit moves every one of the item's counters to the other day (ten since 8.00.00's G226: its
+        # source's category and sentiment pair too).
         with patch.object(handler, '_day_has_aggregates', side_effect=live.get), \
                 patch.object(handler, 'apply_counter_keys', return_value=(0, {})), \
                 patch.object(handler, 'logger') as logger:
@@ -125,7 +125,6 @@ class TestARebucketReportsEveryWriteThatLanded:
         old, new = {**BILLING, 'sentiment_score': 1}, {**DELIVERY, 'sentiment_score': 2}
         with patch.object(handler, '_day_has_aggregates', return_value=True), \
                 patch.object(handler, 'apply_counter_keys', side_effect=[(2, {}), (3, {})]) as counters, \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=0), \
                 patch.object(handler, '_rebucket_average', return_value=5) as average, \
                 patch.object(handler, 'logger') as logger:
             assert handler.process_modified_feedback(old, new) == 10
@@ -133,7 +132,7 @@ class TestARebucketReportsEveryWriteThatLanded:
         assert [entry.args[1] for entry in counters.call_args_list] == [-1, 1]
         average.assert_called_once_with(DAY, 1, True, DAY, 2, True)
         assert _info_messages(logger)[-1] == (
-            'Rebucketed aggregates: 2 decrement(s), 2 increment(s), 10 landed')
+            'Rebucketed aggregates: 3 decrement(s), 3 increment(s), 10 landed')
 
     def test_a_dead_old_day_contributes_no_decrements(self):
         live = {DAY: False, NEXT_DAY: True}
@@ -150,25 +149,10 @@ class TestARebucketReportsEveryWriteThatLanded:
     def test_an_unmoved_average_contributes_nothing(self):
         with patch.object(handler, '_day_has_aggregates', return_value=True), \
                 patch.object(handler, 'apply_counter_keys', side_effect=[(2, {}), (3, {})]), \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=0), \
                 patch.object(handler, '_rebucket_average') as average:
             assert handler.process_modified_feedback(BILLING, DELIVERY) == 5
 
         average.assert_not_called()
-
-    def test_a_compatibility_write_is_logged_and_not_counted(self):
-        with patch.object(handler, '_day_has_aggregates', return_value=True), \
-                patch.object(handler, 'apply_counter_keys', side_effect=[(1, {}), (1, {})]), \
-                patch.object(handler, '_reverse_a_pre_deploy_persona_row', return_value=2), \
-                patch.object(handler, 'logger') as logger:
-            assert handler.process_modified_feedback(BILLING, DELIVERY) == 2
-
-        assert _info_messages(logger) == [
-            ('Also brought down 2 pre-deploy persona row(s) for this edit; '
-             'not counted as aggregates the edit itself moved'),
-            'Rebucketed aggregates: 2 decrement(s), 2 increment(s), 2 landed',
-        ]
-
 
 class TestTheEntryPointsAreTraced:
     @pytest.mark.parametrize('name', [
@@ -270,7 +254,7 @@ class TestTheRecordIsReadFromTheEvent:
 
 
 @contextmanager
-def _observed() -> Generator[tuple[MagicMock, MagicMock]]:
+def _observed() -> Generator[tuple[MagicMock, MagicMock], None, None]:
     with patch.object(handler, 'logger') as logger, patch.object(handler, 'metrics') as metrics:
         yield logger, metrics
 

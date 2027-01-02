@@ -81,20 +81,10 @@ average row's is refreshed only by scored ones. A write declined by that rule is
 counted as DECLINED_METRIC — REFUSED_METRIC cannot cover it, since a write never
 issued gives DynamoDB nothing to refuse. See `_rebucket_average`.
 
-A reversal may also have to reverse a row THIS DEPLOY WOULD NOT HAVE WRITTEN. The
-persona axis moved from `persona_name` to `persona_type`, and a decrement reads the
-OLD IMAGE of an item whose insert may predate that move — so the row named by
-today's derivation was never created for it, while the row that WAS created is left
-inflated. The floor-and-existence condition means this cannot go negative or
-resurrect anything, but it would leave a persistent over-count in one dimension for
-every delete or edit of pre-deploy feedback. The ABSENT ROW is the evidence — a
-refusal is two facts and only "there was no such row" is the trigger, never "the row
-is sitting at its floor" — so the reversal path (and the decrement half of a
-rebucket) follows an archetype decrement that found NO row with one conditional
-write to the row the old derivation names. It is confined to the reversal direction,
-needs no stored state and nothing configured, and is deletable once the pre-deploy
-rows have aged out — see `LEGACY_PERSONA_FIELD` and
-`_reverse_a_pre_deploy_persona_row`.
+THE PERSONA AXIS HAS NO OLD-AXIS PATH (8.00.00). Rows the old `persona_name` derivation wrote before 6.x are no
+longer brought down by a reversal: with the aggregates kept for good they would never age out, so the one
+repair is `scripts/retention/rebuild_aggregates.py`, which zeroes every persona row outside the archetypes on
+every date of its window, every date by default (CHANGELOG 8.00.00, Upgrade notes).
 
 A reversal also refuses to GUESS a date. `_image_date` falls back to today when an
 image carries no `date` field, which is defensible for an INSERT (today is at
@@ -108,9 +98,10 @@ direction the TTL argument takes.
 
 Known residuals
 ---------------
-* NO BACKFILL. Aggregate rows written before this change carry the drift from
-  every past deletion; nothing here repairs stored values, it only stops new
-  drift. Repairing them means the rebuild-from-scan procedure recorded below.
+* DRIFT ALREADY WRITTEN STAYS UNTIL A REBUILD. Aggregate rows written before
+  this change carry the drift from every past deletion; nothing here repairs
+  stored values, it only stops new drift. The repair is the operator's rebuild,
+  `scripts/retention/rebuild_aggregates.py` (below).
 * REDELIVERY IS CLOSED ON THE ARRIVAL PATH ONLY, and the asymmetry is a
   consequence of the conditions above rather than an unfinished job. Streams
   deliver at-least-once and the event source carries `retryAttempts: 3` with
@@ -127,7 +118,7 @@ Known residuals
   the claim when they fail, so a redelivered REMOVE or MODIFY moves nothing (audit
   G1). Why that claim is not a transaction participant: every
   decrement is a CONDITIONAL write whose refusal the code above it reads —
-  `_reverse_a_pre_deploy_persona_row` triggers on `ROW_ABSENT`, `_rebucket_average`
+  `_decrement_together` reads `ROW_ABSENT`, `_rebucket_average`
   pairs on a refused reversal — and `TransactWriteItems` reports no per-item
   outcome, cancelling the whole transaction on one refused item instead. Moving
   them in would turn "this decrement had nothing to correct, so carry on" into
@@ -168,19 +159,21 @@ Known residuals
   `parallelizationFactor` and `batchSize` in
   `lib/stacks/processing-stack-consolidated.ts`, not putting the conditional
   reversals into a transaction.
-* NO RECONCILIATION JOB. Nothing recomputes a stored aggregate from the feedback
-  table, so drift already written stays written — the point above only stops new
-  drift arriving. A rebuild has to write ABSOLUTE values rather than replay
-  deltas: `if_not_exists(#field, :zero) + :inc` against a row that aged out of its
-  90-day TTL recreates that row under a fresh TTL, so a replayed delta is exactly
-  the negative-count resurrection the decrement condition exists to prevent. The
-  procedure is written up in `docs/processing-pipeline.md` ("Rebuilding aggregates
-  for a window") rather than shipped as a job, because it is a rare operator action
-  on a table the API already reads and a scheduled job would be a new Lambda, a new
-  role and a new schedule for it.
+* THE DAILY AGGREGATES RECONCILIATION (8.00.00, jobs/aggregates_check/handler.py) finds drift; it repairs none.
+  Each night it recounts yesterday's counters of every scope from the stored items, with this module's own
+  `counter_dimensions` (shared/aggregate_rebuild.py imports them), and writes a result row and `AggregatesMismatch`,
+  never a counter: drift already written stays written until it is rebuilt. A rebuild has to write ABSOLUTE values
+  rather than replay deltas: `if_not_exists(#field, :zero) + :inc` against a row the TTL of before removed recreates
+  it, so a replayed delta is exactly the negative-count resurrection the decrement condition exists to prevent. The
+  rebuild is `scripts/retention/rebuild_aggregates.py` for an operator and, for one scope and date range,
+  `voc-aggregates-rebuild`, which an admin starts from Administration (docs/processing-pipeline.md "Rebuilding
+  aggregates for a window").
 * `update_average` FLOORS `count`, NOT `sum` — see its docstring for why adding a
-  bound on `sum` would refuse legitimate reversals rather than fix anything.
-* AN EDIT THAT MOVES AN ITEM ONTO A LIVE DAY WHOSE AVERAGE ROW HAS EXPIRED still
+  bound on `sum` would refuse legitimate reversals rather than fix anything, and
+  why the `sum` drift a reversal quoting a changed score leaves is detected by the
+  daily aggregates reconciliation and repaired by `rebuild_aggregates.py`, by design.
+* AN EDIT THAT MOVES AN ITEM ONTO A LIVE DAY WHOSE AVERAGE ROW EXPIRED (under the
+  TTL of before: such a date's rows stay gone until a rebuild) still
   creates that row holding the one arriving score. The pairing rule learns a row is
   gone only from a reversal aimed at it, and a cross-day increment lands where no
   reversal went. It is undecidable from the two images: a live day with no average
@@ -190,39 +183,6 @@ Known residuals
   `test_a_cross_day_arrival_onto_an_expired_average_still_fragments_it` pinning
   today's behaviour. The same-day case IS closed, because there the refused reversal
   is the evidence.
-* THE PRE-DEPLOY PERSONA FALLBACK IS INERT ON A BUSY DAY. It triggers on the
-  archetype decrement finding NO row, which is only observable on a day no
-  post-deploy item has written that bucket. On a day the new axis has already
-  populated it, a pre-deploy item's REMOVE decrements the archetype row it never
-  contributed to, and the legacy row it did contribute to stays inflated until its
-  90-day TTL. Exactly one counter still moves per deletion, which is the property
-  that matters and the one a wall-clock trigger broke.
-  ⚠️ NOT because the images cannot decide it. `processed_at` IS on the old image
-  (the processor writes it, the stream is NEW_AND_OLD_IMAGES), so a module constant
-  naming the axis-move instant plus EXCLUSIVE routing — legacy row or archetype
-  row, never both — would be correct on a busy day, with no env var and no CDK
-  change. It is not taken because it is not correct either, only differently
-  wrong: it misreads an item written just before the deploy whose INSERT was
-  aggregated just after it, and for that item it would skip the archetype
-  decrement that IS holding its count, leaving that row inflated permanently
-  rather than for 90 days. A date in the code buying a permanent error in place of
-  an ageing one is the trade this declines — see
-  `_reverse_a_pre_deploy_persona_row`.
-* A REDELIVERED REMOVE DRAINS THE LEGACY PERSONA ROW AGAIN. The compatibility runs
-  per reversal EVENT while the debt is per ITEM, and a refused decrement creates
-  nothing, so the evidence is unchanged on the second delivery. The LEGITIMATE
-  multi-reversal cases are bounded by the trigger itself (the first reversal's
-  increment creates the archetype row, so later decrements land and never reach the
-  fallback — measured in TestOneItemOwesOneLegacyDecrement); redelivery is not, and is
-  accepted as an instance of the at-least-once residual above rather than closed for
-  one row. Cost, exactly: the first drain per item moves toward the truth and any
-  further one makes that row UNDERSTATE, bounded below by the floor.
-* THE ABSENT ROW IS NOT PROOF OF VINTAGE, only of "no live row here". A
-  post-deploy INSERT whose stream record never landed — a batch failure, a window
-  where this function was erroring — leaves no archetype row either, so deleting
-  that item aims one `-1` at the bucket its free-text name spells. Bounded by the
-  same condition (at most one count, in a row that is ageing out), self-limiting
-  once the legacy rows are gone, and strictly smaller than the over-count above.
 """
 import copy
 import os
@@ -230,9 +190,10 @@ import secrets
 import sys
 import time
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
 from enum import Enum
@@ -245,51 +206,42 @@ from aws_lambda_powertools.utilities.data_classes.dynamo_db_stream_event import 
 from boto3.dynamodb.types import DYNAMODB_CONTEXT
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.aws import get_dynamodb_resource, is_conditional_check_failure
+from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch import batch_lambda_handler
+from shared.counter_dimensions import counter_dimensions, get_metric_type, image_score
 from shared.data_version import BatchBump, bump_data_version
-from shared.dimension_config import DIMENSION_KEY_RE, DIMENSION_VALUE_RE, MAX_DIMENSIONS, MAX_TAGS
-from shared.dynamo_values import finite_number_in
 from shared.earliest_date import earliest_date_from_item, lower_watermark_request, parse_iso_date
+from shared.feedback_rekey import is_rekey_write
 
 # The persona axis, declared in the data layer because BOTH sides of it spend the
 # same values AND the same derivation — see the note above `counter_dimensions`.
-from shared.feedback import (
-    PERSONA_ARCHETYPES,
-    PERSONA_PREFIX,
-    # Not read by this module's code — `persona_bucket` is what spends it — but
-    # re-exported here deliberately: the LEGACY_PERSONA_UNKNOWN comment's argument is
-    # that the two empty-bucket spellings must differ, and a reader checking that
-    # should find both names in one namespace.
-    PERSONA_UNKNOWN,  # noqa: F401 — re-exported beside LEGACY_PERSONA_UNKNOWN (see the comment above)
-    persona_bucket,
-)
 from shared.idempotency import dedupe_claim_item
+from shared.ingest_tables import table_view, update_with_key
 
 # Shared module imports
 from shared.logging import logger, metrics, tracer
 from shared.metric_keys import (
-    CATEGORY_PREFIX,
-    CHANNEL_PREFIX,
     DAILY_TOTAL_PK,
-    DIMENSION_PREFIX,
-    DIMENSION_SENTIMENT_METRIC_TYPE,
-    DIMENSION_SENTIMENT_PREFIX,
-    PROFILE_METRIC_TYPES,
     SENTIMENT_AVG_PK,
-    SENTIMENT_PREFIX,
-    SOURCE_PREFIX,
-    SUBCATEGORY_PREFIX,
-    TAG_PREFIX,
-    USEFULNESS_METRIC_TYPE,
-    USEFULNESS_PREFIX,
+    WORKSPACE_COUNTER_ATTRIBUTE,
+    counter_listing_partition,
+    metric_partition,
+    metric_type_partition,
 )
-from shared.source_profile import profile_counter_pks
+from shared.migration_writes import is_migration_write
+from shared.source_counters_from import mark_request as source_counters_mark_request
+from shared.stale_counter_days import StaleDayRecorder, record_days
 from shared.stream_claims import claim as claim_reversal
 from shared.stream_claims import release as release_reversal
 from shared.stream_claims import reversal_key
 from shared.timestamps import now_iso
-from shared.usefulness import USEFULNESS_UNRATED, stored_band
+from shared.ws_repo import (
+    WorkspaceScope,
+    WorkspaceStatusCheck,
+    is_workspace_key,
+    scope_from_key,
+    ws_table,
+)
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
@@ -300,6 +252,16 @@ dynamodb = get_dynamodb_resource()
 # Configuration
 AGGREGATES_TABLE = os.environ['AGGREGATES_TABLE']
 aggregates_table = dynamodb.Table(AGGREGATES_TABLE)
+# voc-workspaces, read only for a workspace record's META status (shared/ws_repo.py WorkspaceStatusCheck: one strongly
+# consistent GetItem per workspace per 300 s, 30 s when not active, per container). A failed read raises, so the record
+# fails and the stream retries it. A deployment-wide record reads nothing new.
+WORKSPACES_TABLE = os.environ['WORKSPACES_TABLE']
+workspaces_table = dynamodb.Table(WORKSPACES_TABLE)
+workspace_active = WorkspaceStatusCheck(workspaces_table)
+# (8.00.00, G114) The days of the records skipped for a workspace that is not active, so the rebuild after a cancelled
+# delete recounts them (shared/stale_counter_days.py: one UpdateItem per new day per container; a failed one fails the
+# record, retried).
+note_stale_days = StaleDayRecorder(workspaces_table)
 
 # The dedupe table for stream records (issue #264). Empty when the function has not
 # been given it, which is not fatal: the aggregates are still written, exactly as
@@ -323,8 +285,8 @@ if not IDEMPOTENCY_TABLE:
 # confirming this fix is live wants to see AggregatesReversed climb.
 #
 # REFUSED_METRIC is the one that matters when something is wrong: a steady trickle
-# is ordinary (deletions of aged-out days), a spike means either a redelivery
-# storm or that rows are expiring while their feedback is still being edited.
+# is ordinary (deletions of days whose rows expired under the TTL of before), a spike
+# means rows of those days are still being edited or a rebuild is due.
 #
 # DECLINED_METRIC is its counterpart for a write this module chose NOT to attempt.
 # REFUSED_METRIC can only ever count DynamoDB's refusals — `_log_refusal` runs in an
@@ -362,104 +324,98 @@ REFUSED_METRIC = "AggregateWriteRefused"
 DECLINED_METRIC = "AggregateWriteDeclined"
 REPLAYED_METRIC = "AggregateRecordReplayed"
 CONFLICTED_METRIC = "AggregateTransactionConflicted"
+# WORKSPACE_SKIPPED_METRIC counts a stream record whose `pk` starts `WS#` but names no
+# workspace (docs/multi-workspace.md): it is left out of every counter, never counted
+# deployment-wide. A WELL-FORMED workspace record (`WS#{ws}#…`) is aggregated into that
+# workspace's own counters — see "Two paths" below.
+WORKSPACE_SKIPPED_METRIC = "AggregatorWorkspaceRecordsSkipped"
+# INACTIVE_WORKSPACE_METRIC counts a record of a workspace that is not active (`deleting`, or no `META`): its
+# counters are not moved, because the hard delete removes them (and the delete's own REMOVE records arrive here too).
+INACTIVE_WORKSPACE_METRIC = "AggregatorInactiveWorkspaceRecordsSkipped"
+# The migration into default's own inserts and modifies (shared/migration_writes.py): skipped, counted here, never
+# counted into a counter (default's counters are rebuilt from its items, not counted from the copy).
+MIGRATION_WRITE_METRIC = "AggregatorMigrationWritesSkipped"
+#: The feedback re-key's own writes (shared/feedback_rekey.py), skipped like the migration's.
+REKEY_WRITE_METRIC = "AggregatorRekeyWritesSkipped"
+
+# --- Two paths: the deployment's counters and each workspace's ----------------
+# 🔑 A STREAM RECORD'S WORKSPACE COMES FROM ITS KEY (docs/multi-workspace.md, "Request
+# flow": DynamoDB Stream records carry the workspace in the key prefix). A record whose
+# `pk` is `WS#{ws}#…` is applied in that workspace; every other record deployment-wide,
+# exactly as before. Everything below is written for ONE scope and reads it from
+# `_record_scope` at the request boundary only: `_counter_request` / `_average_request` /
+# `_day_has_aggregates` / the watermark name the rows (`metric_partition`: `METRIC#x`
+# becomes `WS#{ws}#METRIC#x`, `metric_type` `WS#{ws}#<type>`), and `_send_update`,
+# `_get_aggregate` and `_check_transaction` send them through `ws_table`, which refuses a
+# key outside the workspace before DynamoDB. Every key inside this module (the outcomes
+# `apply_counter_keys` returns, the coalesced runs' demand) stays in the deployment's
+# spelling, so the two paths share one description of every counter.
+#
+# The scope is a ContextVar set around one record (`record_handler`) or one coalesced run
+# (`_RunCoalescingProcessor`, whose runs never mix scopes: they group by it), never a
+# parameter threaded through forty functions whose one-record and coalesced paths must stay
+# outcome-for-outcome equal. The claims (`aggregator#stream#{eventID}`, the reversal claim)
+# keep their keys: an `eventID` is unique per record, so two workspaces never share one.
+_record_scope: ContextVar[WorkspaceScope | None] = ContextVar('aggregator_record_scope', default=None)
+
+
+@contextmanager
+def in_scope(scope: WorkspaceScope | None) -> Generator[None]:
+    """Apply what runs inside to `scope`'s counters (None: the deployment's)."""
+    token = _record_scope.set(scope)
+    try:
+        yield
+    finally:
+        _record_scope.reset(token)
+
+
+def _scope() -> WorkspaceScope | None:
+    return _record_scope.get()
+
+
+def _aggregates_view() -> Any:
+    """voc-aggregates in the record's scope (shared/ingest_tables.py `table_view`: the table itself deployment-wide,
+    `ws_table` in a workspace, which refuses a key outside it before DynamoDB)."""
+    return table_view(_scope(), aggregates_table)
+
+
+def _send_update(request: Mapping[str, Any]) -> None:
+    """One `update_item` of an aggregates row, in the record's scope (the same request deployment-wide)."""
+    update_with_key(_aggregates_view(), request)
+
+
+def _get_aggregate(key: Mapping[str, str]) -> Mapping[str, Any]:
+    """One `get_item` of an aggregates row (its key already the scope's), in the record's scope."""
+    return _aggregates_view().get_item(key)
+
+
+def _check_transaction(items: 'list[TransactWriteItemTypeDef]') -> None:
+    """In a workspace, every aggregates `Update` of a transaction passes `ws_table`'s update checks first
+    (`OutOfScopeError` otherwise, before anything is sent); the claims are the idempotency table's."""
+    scope = _scope()
+    if scope is None:
+        return
+    view = ws_table(scope, aggregates_table)
+    for item in items:
+        update = item.get('Update')
+        if update is not None and update.get('TableName') == AGGREGATES_TABLE:
+            view.check_update(update['Key'], **{name: value for name, value in update.items()
+                                                if name not in ('Key', 'TableName')})
 
 # The metric partitions are declared once in `shared.metric_keys`, which every reader
 # (`/metrics/*`, the agent heartbeat, the briefing) imports too, for the reason
 # PERSONA_FIELD is named: a second unmarked copy of one of these strings is what makes an
 # argument elsewhere true or false.
 #
+# APP_FEEDBACK_SENTINEL_FIELD (shared.metric_keys) is the field of the daily total's row a VoC app micro-feedback item
+# adds to (7.66.00, `counter_dimensions`): its day's sentinel, as every item writes one, but never the `count` a
+# reader sums.
 # DAILY_TOTAL_PK is the sentinel `_day_has_aggregates` reads, and that read is only
 # a sound test of "is this day still here?" because this is the ONE counter every
 # item writes unconditionally — see that docstring. Spelling it twice would leave a
 # reader of the sentinel having to know that the copy in `counter_dimensions` is
 # what licenses the argument.
 #
-# Per-dimension-value and per-tag daily counters: `/metrics/dimensions` reads the
-# sentiment rows of one dimension through the `metric_type` index
-# (`dim_sentiment#<key>`, see `get_metric_type`). The per-`source_channel` counter is the
-# `channel` filter's breakdown in `/feedback/entities`; tag and channel rows are on the
-# `metric_type` index too.
-SUBCATEGORY_MAX_CHARS = 64
-CHANNEL_MAX_CHARS = 64
-
-# --- Reversing an item whose INSERT ran before the persona axis moved ---------
-# 🔑 THE ONE PLACE THE OLD PERSONA AXIS IS STILL READ, and only in the direction
-# that cannot be got wrong by reading it.
-#
-# `counter_dimensions` is a single description spent by BOTH directions, which is
-# what stops the increment and the decrement from drifting — but the decrement
-# reads the OLD IMAGE of an item whose insert may have run under the previous
-# deploy. That insert created `METRIC#persona#<persona_name, or Unknown>`; this
-# deploy's decrement names `METRIC#persona#<persona_type>`, a row that item never
-# contributed to. So the row today's derivation names was never created for it, while
-# the row that WAS created is left inflated.
-#
-# What this is NOT: it cannot drive a counter negative or resurrect an expired row.
-# Every decrement is guarded by `attribute_exists(pk) AND #field >= :floor`, so one
-# aimed at an absent or already-zero row is refused, swallowed and counted as
-# REFUSED_METRIC. No second clamp is needed anywhere, on either write.
-#
-# THE TRIGGER IS THE ARCHETYPE DECREMENT REPORTING `ROW_ABSENT` — the one outcome
-# meaning NO counter moved for that bucket. No clock, no environment variable, no
-# CDK change, no cutover date: nothing to configure, and nothing to un-configure
-# later, since the fallback stops firing on its own as pre-deploy rows disappear.
-# ⚠️ WHAT IT IS EVIDENCE OF is "no live row under this bucket", which is NOT the
-# same fact as "this item's insert predates the axis move". They come apart when a
-# post-deploy INSERT produced no row at all — a stream record lost to a batch
-# failure, or a window where this function was erroring — and then the fallback
-# aims one `-1` at the bucket that item's free-text name spells. Bounded by the
-# same condition and self-limiting as the legacy rows expire; recorded with the
-# other residuals in the module docstring rather than guarded against, because the
-# guard would be the stored state this design is declining to add.
-# WHEN IT IS SAFE TO DELETE IS STILL NOT A DATE, though: `update_counter` writes a
-# fresh `#ttl` on every write, decrements included, so each compatibility write
-# RENEWS the legacy row it touches for another 90 days. The signal that this is
-# deletable is `AggregateWriteDeclined` and the log line below going quiet, not the
-# calendar.
-#
-# THE RESIDUAL, unsoftened. An absent archetype row is available as evidence ONLY on
-# a day no post-deploy item has written that bucket. On a day the new axis has
-# populated it, a pre-deploy item's REMOVE decrements the archetype row — one it never
-# contributed to — and the legacy row it did contribute to is never brought down,
-# ageing out on its 90-day TTL. Accepted deliberately: exactly one counter moves per
-# deletion either way, the property a wall-clock stamp broke. Deciding the busy day
-# correctly is POSSIBLE — `processed_at` is on the old image — and declined anyway,
-# because a constant naming the deploy instant is only differently wrong: it
-# misreads an item written just before the deploy and aggregated just after it, and
-# skips the archetype decrement that is really holding that item's count, leaving
-# that row inflated permanently instead of for 90 days. A missed `-1` is the
-# direction this module already errs in — see `process_deleted_feedback` on a
-# dateless image — and an ageing error beats a permanent one.
-#
-# A permanent dual-READ on the INCREMENT path was rejected: this repo refused that
-# shape once already, for the MCP legacy-token decision, where preserving a legacy
-# path would have meant carrying a permanent extra field to serve a path with a
-# sunset date.
-LEGACY_PERSONA_FIELD = 'persona_name'
-# The bespoke empty bucket the old derivation used — deliberately capitalised the
-# way it was written, because this constant's whole job is to name rows that ALREADY
-# EXIST. It is not a value anything writes fresh: `counter_dimensions` spells the
-# empty bucket PERSONA_UNKNOWN, the enum's way.
-#
-# 🔑 THE CASE IS A CORRECTNESS PROPERTY, not only fidelity to how the old rows were
-# spelled. `PERSONA_UNKNOWN` is `unknown`; unify the two and every reversal of an
-# anonymous pre-deploy image — the majority shape — would decrement the LIVE
-# `unknown` archetype row instead of the legacy bucket, which is the largest bucket
-# on the current axis. The two are also not symmetric in kind: `unknown` is a value
-# the enrichment contract declares, while `Unknown` was a label the old derivation
-# invented, so the new one must never be substituted for the old. Unifying them was
-# RUN, not predicted: the collision guard below then swallows the reversal entirely,
-# because `unknown` IS an archetype, so the majority shape stops being reversed at
-# all. Setting this to PERSONA_UNKNOWN fails
-# test_an_anonymous_pre_deploy_image_is_still_reversed_though_its_shape_looks_current
-# and test_an_edit_whose_only_landing_write_was_the_pre_deploy_compatibility_counts_as_nothing.
-#
-# The GENERAL form of that collision is closed by code rather than by this
-# capitalisation. `_reverse_a_pre_deploy_persona_row` declines when the legacy value
-# is a member of PERSONA_ARCHETYPES, and `persona_bucket` is what makes that set the
-# whole space of rows this deploy writes — so a populated `persona_name` equal to any
-# live bucket is refused too, which the capitalisation alone never covered.
-LEGACY_PERSONA_UNKNOWN = 'Unknown'
 
 # Client error codes worth failing OPEN for without shouting: a blip, a throttle, a
 # retryable server-side fault. Anything outside this set is a misconfiguration
@@ -485,8 +441,8 @@ _TRANSIENT_READ_ERRORS = frozenset({
 # a plain request, the reason code inside a cancelled transaction. Neither is
 # derivable from the other, so both are named, and this one is a constant because
 # matching it wrongly is silent — an unmatched reason simply never retries, which
-# looks exactly like a system under no contention.
-TRANSACTION_CONFLICT_REASON = 'TransactionConflict'
+# looks exactly like a system under no contention. Its one home is `shared/aws.py`
+# (`TRANSACTION_CONFLICT`, 7.104.00), beside `CONDITION_FAILED`.
 
 # The reason code DynamoDB uses for an item that caused no failure. Every cancelled
 # transaction's reasons list has one entry per item, so most entries are this — which
@@ -519,7 +475,7 @@ NO_CANCELLATION_REASON = 'None'
 # A `ValidationError` is deliberately NOT here: it will fail identically on the next
 # attempt, so re-sending it only spends the invocation and delays the record.
 _RETRYABLE_CANCELLATION_REASONS = frozenset({
-    TRANSACTION_CONFLICT_REASON,
+    TRANSACTION_CONFLICT,
     'ThrottlingError',
     'ProvisionedThroughputExceeded',
 })
@@ -553,39 +509,24 @@ class CounterWrite(Enum):
     """How one `update_counter` call ended.
 
     🔑 THREE OUTCOMES, NOT TWO, because "the write was refused" is two different
-    facts and the difference is load-bearing for exactly one caller. A decrement's
-    condition is `attribute_exists(pk) AND #field >= :floor`, so a refusal means
-    EITHER there was no row at all OR the row is at zero, and
-    `_reverse_a_pre_deploy_persona_row` must not act on the second: a row sitting at
-    zero EXISTS, which is proof this deploy's derivation counted the item, so there
-    is no legacy row owed a `-1`. A bool cannot carry that, which is what made the
-    fallback fire on a redelivered REMOVE of an ordinary post-deploy item.
+    facts. A decrement's condition is `attribute_exists(pk) AND #field >= :floor`, so
+    a refusal means EITHER there was no row at all OR the row is at zero, and the
+    coalesced reversal of a run (`_decrement_together`) relies on the difference: an
+    absent row refuses every record's `-1` alike, a row at zero only some.
 
     DynamoDB is the one that knows, and it will say so for free:
     `ReturnValuesOnConditionCheckFailure='ALL_OLD'` returns the refused item, or no
     item when there was none. So the distinction is OBSERVED rather than inferred.
 
-    WHAT THE ABSENT ROW IS FOR: it is what the pre-deploy persona fallback TRIGGERS
-    on, being the only outcome that means no counter moved for that bucket. Its known
-    limitation is that it is observable only on a day no post-deploy item has written
-    the bucket — on a busier day a pre-deploy item's decrement LANDS on the archetype
-    row it never contributed to and the legacy row it did contribute to is left
-    inflated until its TTL. Accepted, and recorded as a residual: see
-    `_reverse_a_pre_deploy_persona_row` and the module docstring.
     """
 
     LANDED = 'landed'  # pragma: no mutate - members compare by identity; the value is never read or stored
     # The row exists; the floor refused this decrement because the counter is at
-    # zero. An ordinary outcome of a redelivered REMOVE, and a row that exists is a
-    # row a counter for this bucket already sits in — so the pre-deploy fallback must
-    # not add a second `-1` for one deletion, and no legacy row is owed anything.
-    # Also the outcome of a refusal whose response could not be read, because this is
-    # the one no caller acts on.
+    # zero. An ordinary outcome of a redelivered REMOVE. Also the outcome of a refusal
+    # whose response could not be read, because this is the one no caller acts on.
     REFUSED_AT_FLOOR = 'refused_at_floor'  # pragma: no mutate - as above
     # There is no such row: `attribute_exists(pk)` failed, and DynamoDB said so with a
-    # readable response carrying no item. Either it aged out under its TTL, or this
-    # item's insert never created it — and the second is what the pre-deploy persona
-    # fallback triggers on.
+    # readable response carrying no item: it expired under the TTL of before, or no insert created it.
     ROW_ABSENT = 'row_absent'  # pragma: no mutate - as above
 
     def __bool__(self) -> bool:
@@ -596,31 +537,6 @@ class CounterWrite(Enum):
         not silently invert a caller that had not been updated.
         """
         return self is CounterWrite.LANDED
-
-
-def get_metric_type(pk: str) -> str | None:
-    """Extract metric type from pk for GSI indexing.
-
-    The persona prefix comes from PERSONA_PREFIX rather than a literal: this tag is
-    what puts the row on the `metric_type` GSI that both of `metrics_handler`'s
-    aggregates branches query, so a prefix spelled here and differently where the pk
-    is BUILT would leave every persona row untagged and the dimension empty with
-    every count still computed correctly.
-    """
-    if pk.startswith(SOURCE_PREFIX):
-        return 'source'
-    if pk.startswith(PERSONA_PREFIX):
-        return 'persona'
-    if pk.startswith(DIMENSION_SENTIMENT_PREFIX):
-        key = pk.removeprefix(DIMENSION_SENTIMENT_PREFIX).split('#', 1)[0]
-        return f'{DIMENSION_SENTIMENT_METRIC_TYPE}{key}'
-    if pk.startswith(TAG_PREFIX):
-        return 'tag'
-    if pk.startswith(CHANNEL_PREFIX):
-        return 'channel'
-    if pk.startswith(USEFULNESS_PREFIX):
-        return USEFULNESS_METRIC_TYPE
-    return next((kind for prefix, kind in PROFILE_METRIC_TYPES.items() if pk.startswith(prefix)), None)
 
 
 def _error_response(error: ClientError) -> Mapping[str, Any] | None:
@@ -702,10 +618,16 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
     so how it was assembled is the only thing a reader has to go on.
     """
     now = datetime.now(UTC)
+    scope = _scope()
 
-    # Build update expression - include metric_type for GSI if applicable
+    # Build update expression - include metric_type for GSI if applicable. Derived from the
+    # deployment's spelling of `pk`, then named in the record's scope (see "Two paths").
     metric_type = get_metric_type(pk)
-    metric_type_values = {':metric_type': metric_type} if metric_type else {}
+    metric_type_values = {':metric_type': metric_type_partition(scope, metric_type)} if metric_type else {}
+    # (7.616.00, P3-3) A workspace's row names its workspace on the keys-only counters index, so its delete lists
+    # it whatever its items: set on every write, the index written only when the row is made (KEYS_ONLY). Since
+    # 8.00.00 a deployment's row names ``COUNTERS`` there, so the rebuild lists them without a Scan.
+    listing_values = {':ws_counter': counter_listing_partition(scope)}
     # A DEcrement may not create a row and may not go below zero — see
     # `update_counter`. Decided here rather than bolted on afterwards, so the
     # condition, its `:floor` and the refused-item request travel together.
@@ -720,11 +642,12 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
     floor_value = {':floor': -increment} if increment < 0 else {}  # pragma: no mutate - as above
 
     return {
-        'Key': {'pk': pk, 'sk': sk},
+        'Key': {'pk': metric_partition(scope, pk), 'sk': sk},
         'UpdateExpression': (
             'SET #field = if_not_exists(#field, :zero) + :inc, '
             'updated_at = :now'
             + (', metric_type = :metric_type' if metric_type else '')
+            + f', {WORKSPACE_COUNTER_ATTRIBUTE} = :ws_counter'
         ),
         'ExpressionAttributeNames': {'#field': field},
         'ExpressionAttributeValues': {
@@ -732,6 +655,7 @@ def _counter_request(pk: str, sk: str, field: str, increment: int) -> _UpdateReq
             ':zero': 0,
             ':now': now.isoformat(),
             **metric_type_values,
+            **listing_values,
             **floor_value,
         },
         **conditional,
@@ -762,12 +686,15 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
     may not.
     """
     now = datetime.now(UTC)
+    scope = _scope()
+    listing_values = {':ws_counter': counter_listing_partition(scope)}
     return {
-        'Key': {'pk': pk, 'sk': sk},
+        'Key': {'pk': metric_partition(scope, pk), 'sk': sk},
         'UpdateExpression': (
             'SET #sum = if_not_exists(#sum, :zero) + :val, '
             '#count = if_not_exists(#count, :zero) + :one, '
             'updated_at = :now'
+             f', {WORKSPACE_COUNTER_ATTRIBUTE} = :ws_counter'
         ),
         'ExpressionAttributeNames': {'#sum': 'sum', '#count': 'count'},
         'ExpressionAttributeValues': {
@@ -775,11 +702,12 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
             ':one': sign,
             ':zero': Decimal('0'),
             ':now': now.isoformat(),
+            **listing_values,
         },
     }
 
 
-def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterWrite:
+def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> 'CounterWrite':
     """Atomically update a counter in the aggregates table.
 
     Returns HOW the write ended, as one of the three `CounterWrite` outcomes —
@@ -803,17 +731,17 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterW
     A DEcrement may not create. Two failures are prevented, both invisible without
     the guard:
 
-    * a row that has already expired under its 90-day TTL has nothing left to
+    * a row that already expired under the 90-day TTL of before has nothing left to
       correct, and `if_not_exists(#field, :zero) + :inc` would resurrect it holding
-      a negative count with a fresh 90-day TTL, which a window query reaching that
-      far back would then serve;
+      a negative count, which a window query reaching that far back would then serve;
     * the floor at zero keeps a decrement from driving a counter NEGATIVE.
 
     The floor is not idempotency, and this function is the path that does not have
     any: a redelivered REMOVE against a counter at 3 still lands on 2 and then 1.
     Redelivery is closed for ARRIVALS, by claiming the record's `eventID` in the same
-    transaction as its writes — see `apply_arrival_once`, and the module docstring
-    for why a conditional decrement cannot join that transaction.
+    transaction as its writes — see `apply_arrival_once` — and since 6.03.00 for
+    reversals by a claim written before their writes (`shared/stream_claims.py`); the
+    module docstring says why a conditional decrement cannot join that transaction.
 
     ConditionalCheckFailedException is therefore an expected, benign outcome of a
     decrement with nothing to decrement, and is swallowed (and counted).
@@ -825,8 +753,9 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterW
     request — see `CounterWrite.ROW_ABSENT` for the caller that needs it.
 
     A refusal whose response cannot be read is reported as `REFUSED_AT_FLOOR`, the
-    outcome no caller acts on. `ROW_ABSENT` is a conclusion with a write attached, so
-    it is drawn only from a readable response that positively lacks an item.
+    outcome no caller acts on. `ROW_ABSENT` is a conclusion a caller acts on (the
+    coalesced reversal of a run takes it as every record's refusal), so it is drawn
+    only from a readable response that positively lacks an item.
 
     THE EXPRESSION IS BUILT ELSEWHERE — `_counter_request` — because the INSERT path
     now sends the same writes as ONE `TransactWriteItems` and a transaction item
@@ -839,7 +768,7 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterW
     """
     request = _counter_request(pk, sk, field, increment)
     if 'ConditionExpression' not in request:
-        aggregates_table.update_item(**request)
+        _send_update(request)
         return CounterWrite.LANDED
     outcome = _conditional_counter_write(request)
     if outcome is not CounterWrite.LANDED:
@@ -847,7 +776,7 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterW
     return outcome
 
 
-def _conditional_counter_write(request: _UpdateRequest) -> CounterWrite:
+def _conditional_counter_write(request: _UpdateRequest) -> 'CounterWrite':
     """Send one CONDITIONAL counter request and say how it ended, without logging.
 
     `update_counter`'s refusal classification, split out so the coalesced reversal of a
@@ -855,7 +784,7 @@ def _conditional_counter_write(request: _UpdateRequest) -> CounterWrite:
     for itself how many refusals to report. A non-conditional failure propagates.
     """
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
@@ -868,7 +797,7 @@ def _conditional_counter_write(request: _UpdateRequest) -> CounterWrite:
         # by TYPE NAME as well as by code precisely because it arrives with no
         # `response` payload on some paths, and `e.response is None` would otherwise
         # have read as "there was no row" — the fail-OPEN direction, where open means
-        # issuing a write. `_day_has_aggregates` fails open too but says so at
+        # taking one refusal for a whole run. `_day_has_aggregates` fails open too but says so at
         # `error`; this one would have been silent.
         response = _error_response(e)
         if response is not None and 'Item' not in response:
@@ -906,9 +835,13 @@ def update_average(pk: str, sk: str, value: Decimal, sign: int = 1) -> bool:
     NEGATIVE score raises `sum` and the bound would have to mirror, and any such
     bound refuses the legitimate reversal it cannot distinguish from the stale one
     — trading a skewed average for a permanently overstated `count`, which is the
-    bug this module exists to remove. The coherent fix is to store per-item
-    contributions so a reversal subtracts what was actually added; that is a schema
-    change, and out of scope here. Recorded in the module docstring as a residual.
+    bug this module exists to remove. Storing each item's applied score so a
+    reversal subtracts what was actually added was declined BY DESIGN (8.00.00): a
+    per-item row is one every deleter (`voc-retention`, a workspace's delete) would
+    have to know, and it would halve the records one arrival transaction holds.
+    The drift is detected by the daily aggregates reconciliation and repaired by
+    `scripts/retention/rebuild_aggregates.py`, which writes `sum` and `count`
+    absolute from the scored items. Recorded in the module docstring as a residual.
 
     THE EXPRESSION IS BUILT ELSEWHERE — `_average_request` — for the reason
     `update_counter`'s is: an arrival now sends the same movement as one
@@ -927,7 +860,7 @@ def update_average(pk: str, sk: str, value: Decimal, sign: int = 1) -> bool:
         request['ExpressionAttributeValues'][':floor'] = 1
 
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except ClientError as e:
         if not conditional or not is_conditional_check_failure(e):
             raise
@@ -951,10 +884,10 @@ def _day_has_aggregates(date: str) -> bool:
 
     DAILY_TOTAL_PK is the right sentinel because EVERY item writes it — it is the
     one counter with no condition attached to its presence, so it exists if and only
-    if some item of that date was ingested and the row has not yet aged out. If it is
-    gone, the whole day is gone, and an edit to an item of that day must leave no
-    trace rather than plant a one-count fragment under a fresh 90-day TTL that a
-    365-day metrics window would serve as the day's totals. That argument depends on
+    if some item of that date was ingested and the row did not expire under the TTL
+    of before. If it is gone, the whole day is gone (until a rebuild), and an edit to
+    an item of that day must leave no trace rather than plant a one-count fragment
+    that a 365-day metrics window would serve as the day's totals. That argument depends on
     `counter_dimensions` writing this same pk unconditionally, which is why the two
     read one constant rather than two matching literals.
 
@@ -974,7 +907,7 @@ def _day_has_aggregates(date: str) -> bool:
     direction is unchanged, its cause is not silent.
     """
     try:
-        response = aggregates_table.get_item(Key={'pk': DAILY_TOTAL_PK, 'sk': date})
+        response = _get_aggregate({'pk': metric_partition(_scope(), DAILY_TOTAL_PK), 'sk': date})
     except ClientError as e:
         code = (_error_response(e) or {}).get('Error', {}).get('Code', '')  # pragma: no mutate - the fallback is only ever logged; no code is as non-transient as an unknown one
         message = (
@@ -1015,244 +948,6 @@ def _image_date(item: dict) -> str:
     return _image_date_or_none(item) or datetime.now(UTC).strftime('%Y-%m-%d')
 
 
-def _image_score(item: dict) -> Decimal:
-    """The sentiment score an image contributes to the running average.
-
-    A score stored as numeric TEXT is read as the number it spells (from a user's report and patch, #600): a processor
-    result answered from its idempotency store was serialised by Powertools, which writes a Decimal as a string, so a
-    row stored from a replay before the processor's fix (processor/handler.py ``_restored_numbers``) can hold
-    ``sentiment_score`` as S, and an S operand to ``+`` fails the whole TransactWriteItems. Anything else is returned
-    as stored, so text that is not a finite number still fails its own record alone (``_summable_score``).
-    """
-    stored = item.get('sentiment_score', Decimal('0'))
-    parsed = finite_number_in(stored)
-    return stored if parsed is None else parsed
-
-
-def counter_dimensions(item: dict) -> list[tuple[str, str]]:
-    """The (pk, field) counters one feedback item contributes to.
-
-    ONE description of the dimensions, shared by the increment and the decrement
-    path, because the two drifting apart is the failure mode this fix exists to
-    remove: a dimension added to the insert path only would go up forever and
-    never come back down — precisely the shape of the original bug, just narrower.
-    This replaces a hardcoded `update_counter` call per dimension; an inverted copy
-    of that list would have re-created the hazard on day one.
-
-    URGENCY AND SUBCATEGORY ARE THE ONLY CONDITIONAL DIMENSIONS among the fixed axes (the
-    admin dimensions, tags, channel and usefulness rows at the end are conditional too, each
-    on a key-safe value / a stored band). Every other item below is appended
-    unconditionally, because each read has a non-empty default — a reader asking
-    "which of these might be absent?" gets one short answer. So the count varies with
-    urgency and with whether the item carries a key-safe subcategory; no docstring in this module states
-    the number, deliberately, because the list below is designed to be extended and a
-    count restated in prose is a fact that goes stale where nothing checks it.
-
-    ⚠️ A SECOND DIMENSION ON AN EXISTING pk IS NOW A TRANSACTION-BREAKING CHANGE.
-    `counter_keys` turns each entry into `(pk, date, field)`, and an arrival sends every
-    one of them as an entry of a single `TransactWriteItems` — where DynamoDB rejects
-    two operations on ONE item outright, failing the whole request. Two dimensions
-    sharing a pk with different FIELDS are two distinct entries here and one DynamoDB
-    item there, so adding such a pair would fail every ingested record rather than
-    counting one dimension oddly. Harmless on the single-write reversal path, which
-    issues them sequentially. `test_the_transaction_names_each_item_once` is the guard;
-    a dimension on a NEW pk, which is what every entry below is, needs nothing.
-
-    The persona bucket comes from `shared.feedback.persona_bucket`, the one
-    derivation this Lambda and `metrics_handler`'s scan path share, and
-    test_persona_field_lockstep.py pins the field it reads against the field
-    `processor/handler.py` actually writes. Prose could not hold that: reading a
-    different field here than the insert path read makes every DECREMENT miss the
-    row its insert created, so the two must move together, and "fix it in one
-    place" is only true while something fails when they diverge.
-
-    THAT DERIVATION IS ALSO WHAT CLOSES THE AXIS. It buckets a value outside
-    PERSONA_ARCHETYPES as PERSONA_UNKNOWN, so every persona row this deploy writes
-    is named by a member of that set — which the reversal's collision guard relies
-    on to tell a legacy row from a live one, and which nothing could guarantee while
-    `persona_type` reached the pk verbatim. Review found a live `METRIC#persona#loyal`
-    row (this repo's own fixtures use that value, and `PUT /data-explorer/feedback`
-    accepts the field with no allowlist) decremented for an item counted elsewhere,
-    precisely because the axis was open.
-
-    🔑 THE PERSONA AXIS BUCKETS BY ARCHETYPE (`persona_type`), NOT BY NAME. It
-    bucketed by `persona_name` until an audit found 99.97% of a 6,239-item corpus
-    in one `Unknown` bucket — a dimension useless while looking populated. The
-    cause was NOT a field nothing writes: the processor writes both persona fields,
-    and the enrichment contract declares `persona.name` as "string or null"
-    precisely because this platform's corpus is scraped reviews and mostly
-    anonymous form submissions. An anonymous item HAS no name to give, the
-    processor strips None before writing, and so `persona_name` is legitimately
-    absent on almost every item. A null name is therefore correct model output, and
-    the axis was the thing that was wrong: `persona_type` is populated, and it is a
-    closed enum (`existing_customer|prospect|churn_risk|advocate|unknown`), which
-    is what a dimension you group by has to be — a person's name is an identifier,
-    not an archetype. The `METRIC#persona#` prefix is deliberately unchanged, so
-    `get_metric_type`, the `metric_type` GSI and every read path are untouched;
-    only the source field moved.
-
-    That move is FORWARD-ONLY on the READ side. Rows already written keep their
-    `Unknown` bucket, so a window spanning the deploy shows old `Unknown` alongside
-    the new enum values; aggregate rows carry a 90-day TTL
-    (`AGGREGATE_RETENTION_DAYS`), so the axis becomes fully correct within 90 days
-    with no backfill. Nothing rewrites stored rows — a rewrite would have to
-    re-derive each row from feedback the row no longer references.
-
-    THE WRITE SIDE HAS ONE EXCEPTION, because forward-only is not enough there. A
-    REMOVE (or the decrement half of a rebucket) reads the OLD IMAGE of an item
-    whose insert may have run before this deploy, and that insert counted it under
-    the row the OLD derivation names. A decrement derived from this function alone
-    would therefore name a row the item never contributed to: the row its insert
-    really created is never brought down and stays inflated for up to 90 days, while
-    the archetype row is decremented for an item it never counted. `update_counter`
-    keeps that from being worse than wrong-by-one — its
-    `attribute_exists(pk) AND #field >= :floor` condition refuses a decrement
-    against an absent or zeroed row, so no counter goes negative and no expired row
-    is resurrected; the refusal is counted as REFUSED_METRIC. What tells the reversal
-    that it is looking at such an item is that decrement finding NO row to move — see
-    LEGACY_PERSONA_FIELD and `_reverse_a_pre_deploy_persona_row`, which is the whole
-    of the compatibility, needs nothing configured, and is deletable once the
-    pre-deploy rows have aged out.
-    """
-    source_platform = item.get('source_platform', 'unknown')
-    category = item.get('category', 'other')
-    sentiment_label = item.get('sentiment_label', 'neutral')
-    urgency = item.get('urgency', 'low')  # pragma: no mutate - only ever compared with 'high'; any other default behaves the same
-    # `persona_bucket`, the ONE derivation, shared with `metrics_handler`'s scan
-    # path: it is what makes every row this deploy writes a member of
-    # PERSONA_ARCHETYPES, which the reversal's collision guard depends on being a
-    # fact rather than an expectation. See that function.
-    persona = persona_bucket(item)
-
-    dimensions = [
-        # DAILY_TOTAL_PK, not the literal: `_day_has_aggregates` reads this same
-        # constant as its sentinel, and its argument for doing so is that this line
-        # is unconditional. Two spellings would leave that dependency unmarked.
-        (DAILY_TOTAL_PK, 'count'),
-        (f'{SOURCE_PREFIX}{source_platform}', 'count'),
-        (f'{CATEGORY_PREFIX}{category}', 'count'),
-        (f'{SENTIMENT_PREFIX}{sentiment_label}', 'count'),
-        # PERSONA_PREFIX, not the literal: `get_metric_type` tags this row for the
-        # `metric_type` GSI by the same prefix and `metrics_handler` strips it back
-        # off, across two Lambdas that cannot import each other.
-        (f'{PERSONA_PREFIX}{persona}', 'count'),
-    ]
-
-    # Urgency counts (for alerts) — only urgent items have a row at all, so a
-    # non-high item must not write one in either direction.
-    if urgency == 'high':
-        dimensions.append(('METRIC#urgent', 'count'))
-
-    # Category + sentiment combo
-    dimensions.append((f'METRIC#category_sentiment#{category}#{sentiment_label}', 'count'))
-    # The per-source profile (shared/source_profile.py): rating, sentiment and text-length
-    # rows, one each, for every item. Days before these rows existed have none; a decrement
-    # for such an item is refused like any absent row, so no counter goes negative.
-    dimensions.extend((pk, 'count') for pk in profile_counter_pks(item))
-
-    # Per-subcategory daily count, read by the agent heartbeat's threshold trigger.
-    # The second conditional dimension: an item with no usable subcategory has no
-    # row, in either direction — the same function decides both, so it cannot drift.
-    subcategory = subcategory_bucket(item)
-    if subcategory is not None:
-        dimensions.append((f'{SUBCATEGORY_PREFIX}{category}#{subcategory}', 'count'))
-
-    # Admin-defined dimensions and tags (docs/dimensions.md): one pk per entry,
-    # so no two share an item inside the arrival transaction.
-    dimensions.extend(_dimension_counters(item, sentiment_label))
-    dimensions.extend((f'{TAG_PREFIX}{tag}', 'count') for tag in tag_buckets(item))
-    channel = channel_bucket(item)
-    if channel is not None:
-        dimensions.append((f'{CHANNEL_PREFIX}{channel}', 'count'))
-    usefulness = usefulness_bucket(item)
-    if usefulness is not None:
-        dimensions.append((usefulness, 'count'))
-
-    return dimensions
-
-
-def usefulness_bucket(item: dict) -> str | None:
-    """The item's per-source usefulness row (``METRIC#daily_usefulness#<source>#<band>``), or None.
-
-    Only a RATED item has a row (``shared.usefulness.stored_band``): an item stored before
-    the band existed is never counted here, in either direction, and `/metrics/data-quality`
-    reads it as unrated (the source's total minus its banded rows). A MODIFY that rates it
-    (a reprocess backfill) or moves its band is a symmetric difference like any other.
-    The source is the same `source_platform` (and default) the per-source row uses.
-    """
-    band = stored_band(item)
-    if band == USEFULNESS_UNRATED:
-        return None
-    source = item.get('source_platform', 'unknown')
-    return f'{USEFULNESS_PREFIX}{source}#{band}'
-
-
-def channel_bucket(item: dict) -> str | None:
-    """The item's ``source_channel`` when it is key-safe (no ``#``, at most 64 characters), else None."""
-    channel = item.get('source_channel')
-    if not isinstance(channel, str) or not channel or '#' in channel or len(channel) > CHANNEL_MAX_CHARS:
-        return None
-    return channel
-
-
-def dimension_buckets(item: dict) -> list[tuple[str, str]]:
-    """The item's key-safe ``(dimension key, value)`` pairs, at most MAX_DIMENSIONS.
-
-    Stored values come from ``shared.dimension_config.resolve_dimensions``, whose
-    key and value patterns admit no ``#``; anything else (a hand-edited row) is
-    simply not counted, in either direction.
-    """
-    stored = item.get('dimensions')
-    if not isinstance(stored, Mapping):
-        return []
-    pairs = [
-        (key, value) for key, value in sorted(stored.items())
-        if isinstance(key, str) and isinstance(value, str)
-        and DIMENSION_KEY_RE.match(key) and DIMENSION_VALUE_RE.match(value)
-    ]
-    return pairs[:MAX_DIMENSIONS]
-
-
-def tag_buckets(item: dict) -> list[str]:
-    """The item's tags lower-cased, de-duplicated and key-safe, at most MAX_TAGS."""
-    tags = item.get('tags')
-    if not isinstance(tags, list):
-        return []
-    buckets: list[str] = []
-    for tag in tags:
-        if not isinstance(tag, str):
-            continue
-        bucket = tag.strip().lower()
-        if bucket and '#' not in bucket and bucket not in buckets:
-            buckets.append(bucket)
-    return buckets[:MAX_TAGS]
-
-
-def _dimension_counters(item: dict, sentiment_label: object) -> list[tuple[str, str]]:
-    label = sentiment_label if isinstance(sentiment_label, str) and '#' not in sentiment_label else 'neutral'
-    counters: list[tuple[str, str]] = []
-    for key, value in dimension_buckets(item):
-        counters.append((f'{DIMENSION_PREFIX}{key}#{value}', 'count'))
-        counters.append((f'{DIMENSION_SENTIMENT_PREFIX}{key}#{value}#{label}', 'count'))
-    return counters
-
-
-def subcategory_bucket(item: dict) -> str | None:
-    """The subcategory an item is counted under, or None when it gets no row.
-
-    Only a key-safe value counts: the enrichment model may return free text, but
-    configured subcategory names are 1-64 characters with no whitespace or `#`
-    (`shared/category_config.py`), so anything else cannot be one a trigger names.
-    """
-    value = item.get('subcategory')
-    if not isinstance(value, str):
-        return None
-    if not value or len(value) > SUBCATEGORY_MAX_CHARS or '#' in value or any(c.isspace() for c in value):
-        return None
-    category = item.get('category', 'other')  # pragma: no mutate - the default is only tested for being a '#'-free str; any such literal behaves the same
-    return value if isinstance(category, str) and '#' not in category else None
-
-
 def counter_keys(item: dict, date: str) -> set[tuple[str, str, str]]:
     """`counter_dimensions` with a date filled in: (pk, date, field).
 
@@ -1273,7 +968,7 @@ def counter_keys(item: dict, date: str) -> set[tuple[str, str, str]]:
 
 def apply_counter_keys(
     keys: set[tuple[str, str, str]], sign: int,
-) -> tuple[int, dict[tuple[str, str, str], CounterWrite]]:
+) -> tuple[int, dict[tuple[str, str, str], 'CounterWrite']]:
     """Move every named counter by `sign`.
 
     The ONE place a counter key is unpacked into an `update_counter` call, so
@@ -1285,11 +980,8 @@ def apply_counter_keys(
     Landed, not attempted: a caller counting attempts would report that aggregates
     moved for an edit whose every write was refused by its condition.
 
-    🔑 THE OUTCOMES ARE RETURNED PER KEY, which is what lets the persona
-    compatibility aim a follow-up write at the DAY the write it is correcting
-    concerned — read out of the key rather than re-derived, so a follow-up can never
-    land on another day. A count could not carry that. See
-    `_reverse_a_pre_deploy_persona_row`.
+    The outcomes are returned per key, so a caller can tell which of its writes were
+    refused, and how (`CounterWrite`).
     """
     landed, outcomes = 0, {}
     # Unpacked in the `for`, not from a `key` local, because
@@ -1307,7 +999,7 @@ def apply_counter_keys(
 
 def counter_transaction_items(
     keys: set[tuple[str, str, str]],
-) -> list[TransactWriteItemTypeDef]:
+) -> 'list[TransactWriteItemTypeDef]':
     """Every named counter's INCREMENT, as `TransactWriteItems` entries.
 
     `apply_counter_keys`' counterpart for the transactional path, and it is a
@@ -1344,7 +1036,7 @@ def counter_transaction_items(
             for pk, date, field in sorted(keys)]
 
 
-def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) -> TransactWriteItemTypeDef:
+def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) -> 'TransactWriteItemTypeDef':
     """One counter INCREMENT as a `TransactWriteItems` entry.
 
     The same request `update_counter` issues on its own — `_counter_request` builds
@@ -1370,7 +1062,7 @@ def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) 
                        **_counter_request(pk, sk, field, increment)}}
 
 
-def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) -> TransactWriteItemTypeDef:
+def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) -> 'TransactWriteItemTypeDef':
     """The running average's INCREMENT half as a `TransactWriteItems` entry.
 
     `value` is the score sum and `count` the number of scored items it adds: 1 for one
@@ -1398,7 +1090,7 @@ def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) 
     return {'Update': {'TableName': AGGREGATES_TABLE, **request}}
 
 
-def _claimed_transaction(dedupe_key: str, items: list[TransactWriteItemTypeDef]) -> bool:
+def _claimed_transaction(dedupe_key: str, items: 'list[TransactWriteItemTypeDef]') -> bool:
     """Apply `items` and claim `dedupe_key`, together or not at all.
 
     🔑 THE WHOLE OF THE IDEMPOTENCY, and it is one request. The marker's `Put` carries
@@ -1460,6 +1152,7 @@ def _claimed_transaction(dedupe_key: str, items: list[TransactWriteItemTypeDef])
     batch is applied one record at a time, deliberately, since the alternative would
     make one poison record fail every other record's writes with it.
     """
+    _check_transaction(items)
     for attempt in range(TRANSACT_WRITE_ATTEMPTS):
         now = int(datetime.now(UTC).timestamp())
         try:
@@ -1535,7 +1228,9 @@ def _cancellation_reasons(error: ClientError) -> list | None:
 
     None whenever the response is not a cancellation or its reasons cannot be
     read; both predicates built on this answer False in that case (see each for
-    why that is the safe direction).
+    why that is the safe direction). The raw entries, not `shared.aws.cancellation_codes`,
+    on purpose: `_conflicted` tells an unreadable entry (a veto) from a fine one
+    (`NO_CANCELLATION_REASON`), which that reader folds together.
     """
     response = _error_response(error)
     if response is None:
@@ -1573,7 +1268,7 @@ def _claim_was_refused(error: ClientError) -> bool:
     if reasons is None:
         return False
     first = reasons[0]
-    return isinstance(first, Mapping) and first.get('Code') == 'ConditionalCheckFailed'
+    return isinstance(first, Mapping) and first.get('Code') == CONDITION_FAILED
 
 
 def _conflicted(error: ClientError) -> bool:
@@ -1625,129 +1320,6 @@ def _conflicted(error: ClientError) -> bool:
     return all(code in _RETRYABLE_CANCELLATION_REASONS for code in blocking)
 
 
-def _reverse_a_pre_deploy_persona_row(
-    item: dict, outcomes: dict[tuple[str, str, str], CounterWrite],
-) -> int:
-    """Bring down the persona row an item's PRE-DEPLOY insert really created.
-
-    The whole of the persona axis's write-side compatibility, and the only place
-    LEGACY_PERSONA_FIELD is read. See that constant for the argument; the mechanism
-    is:
-
-    `counter_dimensions` is one description spent by both directions, so a reversal
-    names `METRIC#persona#<archetype>`. For an item inserted before the axis moved,
-    that row is not the one its insert created — the insert counted it under the old
-    derivation's bucket — so the reversal follows the archetype decrement with one
-    conditional write to the row the old derivation names, on the DAY the decrement
-    concerned (read out of the key, not re-derived, so a follow-up can never land on
-    another day).
-
-    🔑 THE TRIGGER IS THAT DECREMENT REPORTING `ROW_ABSENT`. It is the only outcome
-    that means NO counter moved for the bucket, so it is at once the evidence that
-    this deploy's derivation never counted the item and what holds one deletion to one
-    decrement. Its two limitations are named rather than hidden, and both are recorded
-    as residuals in the module docstring: an absent row is observable only on a day no
-    post-deploy item has written the bucket, so on a busy day a pre-deploy item's
-    decrement lands on the archetype row and the legacy row stays inflated until its
-    TTL; and an absent row means "no live row here" rather than "this insert was
-    pre-deploy", so a post-deploy INSERT that never reached this function makes its
-    item look pre-deploy on deletion.
-
-    NOTHING IS ATTEMPTED AGAINST A ROW THIS DEPLOY WRITES. `legacy_pk` is built from a
-    free-text, LLM-produced name — the one pk in this module not derived from a closed
-    value space — and a name equal to a bucket this deploy writes would aim this `-1`
-    at a LIVE row for an item counted under a different archetype. Conditional writes
-    cannot catch that: the row exists and is above the floor, so it lands cleanly and
-    corrupts a current number. PERSONA_ARCHETYPES is the whole space of rows this
-    deploy writes — `persona_bucket` is what makes that true, by bucketing anything
-    outside the set as the empty value — so membership is a complete test, which it
-    was not while `persona_type` reached the pk verbatim. A missed legacy `-1` is the
-    right way to be wrong here, the judgement `process_deleted_feedback` already makes
-    for a dateless image.
-
-    It is CONDITIONAL like every other decrement, so the compatibility cannot
-    resurrect a legacy row or drive one negative: if the old row has also aged out,
-    this is refused in turn and counted as REFUSED_METRIC.
-
-    🔑 ONE ITEM OWES ONE `-1`, AND THE TRIGGER BOUNDS THE LEGITIMATE CASES BY
-    CONSTRUCTION. This runs per reversal EVENT, while the debt is per ITEM — and one
-    item can be reversed many times (each edit that changes its archetype or date, then
-    its delete). It settles once anyway: the first reversal's INCREMENT creates the
-    archetype row for the item's new bucket, so every later decrement of that row LANDS
-    and never reaches here. Nothing was added to get that; it falls out of triggering on
-    "no counter moved" rather than on a fact about the item. Measured against moto in
-    TestOneItemOwesOneLegacyDecrement — three successive edits drain the legacy row
-    ONCE, and an edit followed by the delete once.
-
-    ⚠️ REDELIVERY IS THE EXCEPTION, and is accepted rather than closed. A refused
-    decrement creates nothing, so a redelivered REMOVE sees `ROW_ABSENT` again and
-    decrements the legacy row again — N deliveries, N writes. That is the module's
-    general at-least-once residual rather than one this path invents (every counter here
-    behaves the same way; see the module docstring, and closing it means routing
-    `eventID` through `shared/idempotency.py`, a CDK change as well as a code one), so
-    fixing it for this row alone would be a special case of a module-wide gap.
-    Its cost, stated exactly: the direction is toward the truth for the FIRST drain of
-    each item only. Past that the legacy row UNDERSTATES — it is bounded below by the
-    floor, never negative, but it is a row `/metrics/personas` still serves for a window
-    overlapping the move.
-
-    Returns how many writes landed.
-    """
-    # 🔑 ONLY THE PERSONA KEYS WHOSE WRITE FOUND NO ROW. `ROW_ABSENT` is the one
-    # outcome that means NO counter moved for this bucket, so it is at once the
-    # evidence that this deploy's derivation never counted the item AND what keeps one
-    # deletion to one decrement. The other two are excluded for the same reason:
-    # `LANDED` means a counter already moved for this bucket, and `REFUSED_AT_FLOOR`
-    # means the row exists at zero (the redelivered-REMOVE shape) — so in both cases a
-    # row exists under the archetype bucket, and a second `-1` would take two counts
-    # off one deletion.
-    #
-    # `sorted` below because these ARE counter keys and
-    # test_streaming_categories_lockstep.py pins the small set of expressions allowed
-    # to produce a counter's sort key — the bare item date, never anything composite,
-    # because the streaming reader sums a window with `sk BETWEEN`.
-    keys = {key for key in outcomes
-            if key[0].startswith(PERSONA_PREFIX)
-            and outcomes[key] is CounterWrite.ROW_ABSENT}
-    if not keys:
-        return 0
-
-    # The old derivation, reproduced exactly — including its bespoke `Unknown`,
-    # which is a row name that already EXISTS rather than one anything writes fresh.
-    legacy_value = item.get(LEGACY_PERSONA_FIELD) or LEGACY_PERSONA_UNKNOWN
-    # The earliest day the reversal concerned, so a log or a decline names a real day
-    # rather than one recomputed here. `min` over the DATES, not over the keys: `min`
-    # on (pk, date, field) tuples orders by pk first, which is the day belonging to
-    # the smallest pk and not the earliest day at all.
-    earliest_day = min(date for _, date, _ in keys)
-    if legacy_value in PERSONA_ARCHETYPES:
-        # A free-text name that collides with the current value space. This deploy
-        # writes that row, so a `-1` on it is a live number corrupted rather than a
-        # legacy one corrected — and it cannot be told apart from a legitimate
-        # legacy row by anything at this point. Declined, and counted as such: a
-        # write never issued gives DynamoDB nothing to refuse, so REFUSED_METRIC
-        # could not see it.
-        _log_decline(
-            'the pre-deploy persona reversal', f'{PERSONA_PREFIX}{legacy_value}',
-            earliest_day,
-            f'`{LEGACY_PERSONA_FIELD}` is `{legacy_value}`, which is one of the '
-            f'archetypes this deploy actively writes, so that row cannot be '
-            f'distinguished from a live one and must not be decremented',
-        )
-        return 0
-
-    legacy_pk = f'{PERSONA_PREFIX}{legacy_value}'
-    landed = 0
-    for pk, date, field in sorted(keys):
-        logger.info(
-            f"Persona decrement on {pk}/{date} found no row, so this item's insert "
-            f"ran before the axis moved; also reversing {legacy_pk}, the row it created"
-        )
-        if update_counter(legacy_pk, date, field, increment=-1):
-            landed += 1
-    return landed
-
-
 def apply_arrival_once(item: dict, date: str, dedupe_key: str) -> bool:
     """One ARRIVAL's every write, in ONE transaction keyed on `dedupe_key`.
 
@@ -1782,19 +1354,19 @@ def apply_arrival_once(item: dict, date: str, dedupe_key: str) -> bool:
 
     THE REVERSAL PATHS DO NOT COME THROUGH HERE, and that is a scope decision rather
     than an oversight. Every decrement is a conditional write whose refusal the code
-    ABOVE it reads — `_reverse_a_pre_deploy_persona_row` triggers on `ROW_ABSENT`, and
+    ABOVE it reads — `_decrement_together` reads `ROW_ABSENT`, and
     `_rebucket_average` pairs on a refused reversal — and a transaction reports no
     per-item outcome: one refused item cancels the whole thing. Transacting them would
     replace "this decrement had nothing to correct, so carry on" with "the edit wrote
     nothing at all", which is a different behaviour from the one those classes pin,
     and it would silently disable the aged-out-day protections that depend on
     observing a refusal. What those paths keep is the floor-and-existence guard they
-    already had; what they do not get is redelivery protection, which is recorded as a
-    residual in the module docstring rather than half-implemented here.
+    already had; their redelivery protection is the record's claim before the writes
+    (`shared/stream_claims.py`, since 6.03.00), not this transaction.
     """
     items = counter_transaction_items(counter_keys(item, date))
 
-    sentiment_score = _image_score(item)
+    sentiment_score = image_score(item)
     if sentiment_score:
         items.append(_average_transaction_item(SENTIMENT_AVG_PK, date, sentiment_score))
 
@@ -1817,18 +1389,11 @@ def apply_feedback(item: dict, sign: int, date: str):
     `counter_dimensions` is what stops the two directions drifting, and that argument
     is about the DIMENSIONS rather than about how the writes are issued.
     """
-    _, outcomes = apply_counter_keys(counter_keys(item, date), sign)
+    apply_counter_keys(counter_keys(item, date), sign)
     reversing = sign < 0  # pragma: no mutate - sign is +-1 at every call site; only 0 tells < from <=
-    if reversing:
-        # Reversal only. Reading the old persona field on the INCREMENT path would
-        # make the axis permanently dual-SOURCED to serve a path with a sunset date,
-        # which this repo has rejected before; on the reversal it can only change
-        # which row a `-1` lands on, never which bucket anything is COUNTED in. See
-        # `_reverse_a_pre_deploy_persona_row`.
-        _reverse_a_pre_deploy_persona_row(item, outcomes)
 
     # Daily sentiment score average
-    sentiment_score = _image_score(item)
+    sentiment_score = image_score(item)
     if sentiment_score:
         update_average(SENTIMENT_AVG_PK, date, sentiment_score, sign=sign)
 
@@ -1865,6 +1430,26 @@ def process_new_feedback(item: dict, dedupe_key: str | None = None) -> bool:
 # for a date at or after it cannot win the condition, so it is skipped — after the
 # first few arrivals of a container's life, the watermark costs no write at all.
 _known_earliest_date: str | None = None
+# The same per workspace (its own watermark, `WS#{ws}#METRIC#meta`), by workspace id; emptied when it grows past
+# `_MAX_KNOWN_WORKSPACES`, which only costs a refused write per workspace.
+_known_workspace_earliest: dict[str, str] = {}
+_MAX_KNOWN_WORKSPACES = 1024
+
+
+def _known_earliest(scope: WorkspaceScope | None) -> str | None:
+    return _known_earliest_date if scope is None else _known_workspace_earliest.get(scope.ws)
+
+
+def _remember_earliest(scope: WorkspaceScope | None, date: str | None) -> None:
+    global _known_earliest_date
+    if scope is None:
+        _known_earliest_date = date
+        return
+    if date is None:
+        return
+    if len(_known_workspace_earliest) >= _MAX_KNOWN_WORKSPACES:
+        _known_workspace_earliest.clear()
+    _known_workspace_earliest[scope.ws] = date
 
 
 def lower_earliest_date(date: str) -> None:
@@ -1875,27 +1460,53 @@ def lower_earliest_date(date: str) -> None:
     update — set when absent or when `date` is earlier — so concurrent arrivals
     converge on the minimum. A refused condition is the common, benign outcome;
     its `ALL_OLD` response tells this container the stored date so later arrivals
-    skip the write.
+    skip the write. A workspace's record lowers the workspace's own watermark
+    (see "Two paths"), never the deployment's.
 
     Any OTHER failure propagates: the record is then retried by the batch
     processor, and this runs before the counters, so nothing is half-applied.
     """
-    global _known_earliest_date
     if parse_iso_date(date) is None:
         return
-    if _known_earliest_date is not None and date >= _known_earliest_date:
+    scope = _scope()
+    known = _known_earliest(scope)
+    if known is not None and date >= known:
         return
-    request = lower_watermark_request(date, now_iso())
+    request = lower_watermark_request(date, now_iso(), scope)
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except ClientError as e:
         if not is_conditional_check_failure(e):
             raise
         response = _error_response(e) or {}
         stored = earliest_date_from_item(response.get('Item'))
-        _known_earliest_date = stored if stored is not None else _known_earliest_date
+        _remember_earliest(scope, stored if stored is not None else known)
         return
-    _known_earliest_date = date
+    _remember_earliest(scope, date)
+
+
+# (8.00.00) The scopes (None, the deployment; else a workspace id) whose per-source counters' start row this container
+# knows is stored (shared/source_counters_from.py): after its first write or refusal, it costs no write.
+_known_source_counters_from: set[str | None] = set()
+
+
+def mark_source_counters_from() -> None:
+    """Record once per scope, create-only, the first day the per-source category and subcategory counters
+    (`source_category_sentiment_pk`, `source_subcategory_pk`) are whole: the day after today, as today's items counted
+    before this release have no such rows. A refusal (the row already stored) is the common outcome; any other failure
+    propagates before the counters, like the watermark's, so the record is retried."""
+    scope = _scope()
+    known = None if scope is None else scope.ws
+    if known in _known_source_counters_from:
+        return
+    try:
+        _send_update(source_counters_mark_request(datetime.now(UTC).date(), now_iso(), scope))
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise
+    if len(_known_source_counters_from) >= _MAX_KNOWN_WORKSPACES:
+        _known_source_counters_from.clear()
+    _known_source_counters_from.add(known)
 
 
 @tracer.capture_method
@@ -1926,8 +1537,10 @@ def process_deleted_feedback(item: dict) -> bool:
 def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
     """Move an item between buckets after an in-place edit.
 
-    The ingestion path cannot emit MODIFY (`processor/handler.py` writes with a
-    single `put_item`), but the Data Explorer's `PUT /data-explorer/feedback`
+    The ingestion path writes a new item with a single `put_item`; its in-place
+    writes (an issue refresh, a CSV correction, and since follow-up d a re-upload's
+    `also_in_files` link, which changes no counted field and so writes nothing
+    here) and the Data Explorer's `PUT /data-explorer/feedback`
     edits records in place and its allowlist includes `category`,
     `sentiment_label`, `sentiment_score` and `urgency` — four of the dimensions
     `counter_dimensions` buckets on. So MODIFY is not hypothetical, and skipping
@@ -1935,8 +1548,7 @@ def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
 
     Only dimensions whose value actually changed are touched, so an edit to, say,
     `problem_summary` writes nothing at all: with `-1` then `+1` on an identical
-    (pk, sk) the net is zero, but each pair of writes would refresh the row's
-    90-day TTL and burn capacity, and the decrement half could be refused as a
+    (pk, sk) the net is zero, but each pair of writes would burn capacity, and the decrement half could be refused as a
     conditional check failure against a row sitting at zero and so leave the
     increment un-cancelled. Symmetric difference of the two dimension sets is
     also the only formulation that stays correct when `date` itself is edited,
@@ -1946,8 +1558,8 @@ def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
     (their rows are gone), but the increments are not: an unconditional `+1` leaves
     a one-count fragment — and a one-score `daily_sentiment_avg` row, the worst of
     them, since `get_summary` divides `sum/count` per date and weights it by count —
-    for a date whose real totals were collected months ago, stamped with a fresh
-    90-day TTL. `validate_days` admits windows up to 365 days, so `/metrics/summary`
+    for a date whose real totals were collected months ago (its rows gone under the
+    TTL of before). `validate_days` admits windows up to 365 days, so `/metrics/summary`
     and `/metrics/trends` would then serve those fragments as the day's totals.
     `PUT /data-explorer/feedback` can edit a record of any age, so this is reachable
     by ordinary use, not by a race.
@@ -1997,7 +1609,7 @@ def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
     new_keys = counter_keys(new_item, new_date)
     decrements, increments = old_keys - new_keys, new_keys - old_keys
 
-    old_score, new_score = _image_score(old_item), _image_score(new_item)
+    old_score, new_score = image_score(old_item), image_score(new_item)
     moves_the_average = (old_date, old_score) != (new_date, new_score)
     if not (decrements or increments or moves_the_average):
         # Nothing to do, and no read to pay for: the common case, an edit to a field
@@ -2017,29 +1629,7 @@ def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
 
     decremented = 0
     if old_live:
-        decremented, outcomes = apply_counter_keys(decrements, -1)
-        # The same pre-deploy compatibility the REMOVE path gets, for the same
-        # reason: this decrement reads an OLD IMAGE, which may be an image whose
-        # insert ran before the persona axis moved. It is reached only by an edit
-        # that CHANGES the archetype (or the date) — an edit leaving `persona_type`
-        # alone cancels in the symmetric difference and issues no persona write at
-        # all, so there is nothing to be refused. Derived from `old_item`, because
-        # the row to bring down is the one the OLD image's insert created.
-        #
-        # 🔑 DELIBERATELY NOT ADDED TO `writes`, which is this function's claim that
-        # THIS EDIT moved aggregates — `record_handler` gates REBUCKETED_METRIC on
-        # it. This write is not one the edit asked for: it corrects a row a previous
-        # deploy created. Folding it in would let that metric fire for an edit whose
-        # own decrements and increments were every one refused, which is the same
-        # distinction DECLINED_METRIC and REFUSED_METRIC exist to keep — a metric
-        # that gates on a count is a consumer of the count, not just a reader.
-        # Logged instead, so the compatibility is observable without being conflated.
-        compatibility_writes = _reverse_a_pre_deploy_persona_row(old_item, outcomes)
-        if compatibility_writes:
-            logger.info(
-                f"Also brought down {compatibility_writes} pre-deploy persona row(s) "
-                f"for this edit; not counted as aggregates the edit itself moved"
-            )
+        decremented = apply_counter_keys(decrements, -1)[0]
     elif decrements:
         logger.info(f"Not decrementing {len(decrements)} counter(s) on the aged-out {old_date}")
     incremented = 0
@@ -2254,6 +1844,87 @@ def _dedupe_key(record: DynamoDBRecord) -> str | None:
     return f'aggregator#stream#{event_id}' if isinstance(event_id, str) and event_id else None
 
 
+def _stream_partition_key(raw: object) -> object:
+    """The record's item `pk`, read from the EVENT (`Keys`, else either image), as `_event_name` reads its
+    name: the attribute-value shape `{'S': '…'}`; None when the record carries none."""
+    if not isinstance(raw, Mapping):
+        return None
+    stream = raw.get('dynamodb')
+    if not isinstance(stream, Mapping):
+        return None
+    for part in ('Keys', 'NewImage', 'OldImage'):
+        image = stream.get(part)
+        value = image.get('pk') if isinstance(image, Mapping) else None
+        if isinstance(value, Mapping) and isinstance(value.get('S'), str):
+            return value['S']
+    return None
+
+
+def record_scope(raw: object) -> tuple[bool, WorkspaceScope | None]:
+    """`(refused, scope)` of a stream record, by its item's `pk` (see "Two paths").
+
+    `WS#{ws}#…` is that workspace's record; any other key the deployment's (`scope` None); a key that starts `WS#`
+    but names no workspace is refused: never counted deployment-wide, where every workspace's item would then sit.
+    """
+    pk = _stream_partition_key(raw)
+    if not is_workspace_key(pk):
+        return False, None
+    try:
+        return False, scope_from_key(pk)
+    except ValueError:
+        return True, None
+
+
+def _skip_unscoped_workspace_record() -> dict:
+    """A record whose `pk` starts `WS#` but names no workspace: counted (`WORKSPACE_SKIPPED_METRIC`) and left alone,
+    no data version moved."""
+    logger.warning("Skipping a feedback record whose key starts WS# but names no workspace")
+    metrics.add_metric(name=WORKSPACE_SKIPPED_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "unscoped workspace key"}
+
+
+def _is_migration_record(raw: object) -> bool:
+    """Whether the raw stream record is the migration's own insert or modify (shared/migration_writes.py), read
+    from the event's shape (its ``eventName`` and ``dynamodb`` images), as ``record_scope`` reads its key."""
+    if not isinstance(raw, Mapping):
+        return False
+    stream = raw.get('dynamodb')
+    images = stream if isinstance(stream, Mapping) else {}
+    return is_migration_write(raw.get('eventName'), images.get('NewImage'), images.get('OldImage'))
+
+
+def _is_rekey_record(raw: object) -> bool:
+    """Whether the raw stream record is the feedback re-key's own write (shared/feedback_rekey.py ``is_rekey_write``:
+    a copy's insert, a moved original's change or removal), read from the event's shape as ``_is_migration_record``."""
+    if not isinstance(raw, Mapping):
+        return False
+    stream = raw.get('dynamodb')
+    images = stream if isinstance(stream, Mapping) else {}
+    return is_rekey_write(raw.get('eventName'), images.get('NewImage'), images.get('OldImage'))
+
+
+def _skip_rekey_write() -> dict:
+    """The feedback re-key's own write (8.00.00, G22/G23): counted (``REKEY_WRITE_METRIC``) and left alone, no counter
+    and no data version moved: the original was counted once, and its copy carries that count from then on."""
+    metrics.add_metric(name=REKEY_WRITE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "the feedback re-key's own write"}
+
+
+def _skip_migration_write() -> dict:
+    """The migration's own insert or modify: counted (``MIGRATION_WRITE_METRIC``) and left alone, no counter and no
+    data version moved."""
+    metrics.add_metric(name=MIGRATION_WRITE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "the migration's own write"}
+
+
+def _skip_inactive_workspace_record(scope: WorkspaceScope) -> dict:
+    """A record of a workspace that is not active: counted (`INACTIVE_WORKSPACE_METRIC`) and left alone, no counter
+    and no data version moved (its hard delete removes the workspace's counters)."""
+    logger.info("Skipping a feedback record of a workspace that is not active", extra={"workspace_id": scope.ws})
+    metrics.add_metric(name=INACTIVE_WORKSPACE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "workspace not active"}
+
+
 def record_handler(record: DynamoDBRecord) -> dict:
     """Process a single DynamoDB Stream record.
 
@@ -2269,10 +1940,41 @@ def record_handler(record: DynamoDBRecord) -> dict:
     "a rebucket was attempted": `process_modified_feedback` returns writes that
     landed, and an edit whose every write was refused by its condition moved nothing
     while still being separately visible as REFUSED_METRIC.
+
+    A workspace's record (`pk` `WS#{ws}#…`) does all of this in that workspace's counters
+    (see "Two paths"); a `WS#` key naming no workspace is skipped and counted, and so is a record of a workspace that
+    is not active (`workspace_active`).
     """
     event_name = _event_name(record)
     logger.info(f"Processing record: event_name={event_name}")
 
+    if _is_migration_record(getattr(record, 'raw_event', None)):
+        return _skip_migration_write()
+    if _is_rekey_record(getattr(record, 'raw_event', None)):
+        return _skip_rekey_write()
+    refused, scope = record_scope(getattr(record, 'raw_event', None))
+    if refused:
+        return _skip_unscoped_workspace_record()
+    if scope is not None and not workspace_active(scope):
+        stream = record.dynamodb
+        note_stale_days(scope.ws, record_days(event_name, stream.new_image if stream else None,
+                                              stream.old_image if stream else None))
+        return _skip_inactive_workspace_record(scope)
+    with in_scope(scope):
+        return _handle_record(record, event_name)
+
+
+def _mark_data_changed() -> None:
+    """This batch changed the scope's feedback: its data_version is bumped once after the batch."""
+    scope = _scope()
+    if scope is None:
+        data_changed.mark()
+    else:
+        data_changed.mark(scope)
+
+
+def _handle_record(record: DynamoDBRecord, event_name: str | None) -> dict:
+    """`record_handler`'s body, in the record's scope."""
     if event_name not in ('INSERT', 'REMOVE', 'MODIFY'):
         logger.info(f"Skipping unrecognized event: {event_name}")
         return {"status": "skipped", "reason": "unrecognized event"}
@@ -2285,8 +1987,8 @@ def record_handler(record: DynamoDBRecord) -> dict:
         logger.warning("Skipping a test response's stream record: test responses are never counted")
         return {"status": "skipped", "reason": "test response"}
     # Every recognized record is a feedback-table write the read routes can see (a list
-    # shows text a counter never moves on), so the batch bumps data_version once.
-    data_changed.mark()
+    # shows text a counter never moves on), so the batch bumps data_version once (per scope).
+    _mark_data_changed()
 
     if event_name == 'REMOVE':
         return _handle_remove(record, old_image)
@@ -2356,7 +2058,7 @@ class _Skipped:
     result: dict
 
 
-def _removal_to_reverse(record: DynamoDBRecord, old_image: dict[str, Any] | None) -> dict | _Skipped:
+def _removal_to_reverse(record: DynamoDBRecord, old_image: dict[str, Any] | None) -> 'dict | _Skipped':
     """The deserialized image a REMOVE reverses, or the skip result it ends with instead.
 
     Shared by the one-record path (`_handle_remove`) and the coalesced run
@@ -2409,6 +2111,7 @@ def _handle_insert(record: DynamoDBRecord, new_image: dict[str, Any] | None) -> 
     # Before the counters, and idempotent by construction (it only ever moves
     # EARLIER), so a redelivery or a retry after a failure re-runs it harmlessly.
     lower_earliest_date(_image_date(item))
+    mark_source_counters_from()
     if not process_new_feedback(item, _dedupe_key(record)):
         # Already applied by an earlier delivery of this same record. A SUCCESS, and
         # emphatically not a failure: reporting it failed under
@@ -2443,7 +2146,7 @@ def _insert_result(*, applied: bool) -> dict:
 #   * LANDED — the row held at least `n`, so each `-1` would have landed;
 #   * ROW_ABSENT — there is no row, and a refused decrement creates nothing, so each
 #     `-1` would have been refused the same way (each is still logged and counted as
-#     its own refusal, and each record's persona compatibility still sees it);
+#     its own refusal);
 #   * anything else — the row sits below `n` (some would land, some not), or the
 #     request failed — and then the run falls back to one `-1` per record, in record
 #     order: the old path, outcome for outcome.
@@ -2470,7 +2173,6 @@ class _PlannedReversal:
     date: str = ''
     result: dict | None = None
     error: ExceptionInfo | None = None
-    outcomes: dict[tuple[str, str, str], CounterWrite] = dataclass_field(default_factory=dict)
 
     def fail(self) -> None:
         """Record the exception being handled; the record is reported failed and writes nothing more."""
@@ -2488,7 +2190,7 @@ def _plan_removal(plan: _PlannedReversal) -> None:
     """`record_handler` + `_handle_remove` for one REMOVE, up to its first write."""
     record = plan.record
     logger.info("Processing record: event_name=REMOVE")
-    data_changed.mark()
+    _mark_data_changed()
     stream = record.dynamodb
     item = _removal_to_reverse(record, stream.old_image if stream else None)
     if isinstance(item, _Skipped):
@@ -2516,18 +2218,13 @@ def _claim_run(plans: list[_PlannedReversal]) -> list[tuple[_PlannedReversal, st
 
 @tracer.capture_method
 def reverse_removals(plans: list[_PlannedReversal]) -> None:
-    """Apply a run's planned reversals: the counters, the persona compatibility, the average.
+    """Apply a run's planned reversals: the counters, then the average.
 
     The order `apply_feedback` applies one record's writes in, phase by phase, and a
     record that fails in one phase writes nothing in the later ones — as it would
     have stopped at its failing write on the one-record path.
     """
     _reverse_counters_together(plans)
-    for plan, item in _pending(plans):
-        try:
-            _reverse_a_pre_deploy_persona_row(item, plan.outcomes)
-        except _RECORD_FAILURES:
-            plan.fail()
     _reverse_averages_together(plans)
     for plan, item in _pending(plans):
         logger.info(
@@ -2553,19 +2250,16 @@ def _reverse_counters_together(plans: list[_PlannedReversal]) -> None:
 
 def _decrement_for_each(pk: str, date: str, field: str, plans: list[_PlannedReversal]) -> None:
     """One `-1` per record on one counter: one request when its outcome is every record's."""
-    together = _decrement_together(pk, date, field, len(plans)) if len(plans) > 1 else None
-    if together is not None:
-        for plan in plans:
-            plan.outcomes[(pk, date, field)] = together
+    if len(plans) > 1 and _decrement_together(pk, date, field, len(plans)) is not None:
         return
     for plan in plans:
         try:
-            plan.outcomes[(pk, date, field)] = update_counter(pk, date, field, increment=-1)
+            update_counter(pk, date, field, increment=-1)
         except _RECORD_FAILURES:
             plan.fail()
 
 
-def _decrement_together(pk: str, date: str, field: str, count: int) -> CounterWrite | None:
+def _decrement_together(pk: str, date: str, field: str, count: int) -> 'CounterWrite | None':
     """`count` decrements of one counter as ONE conditional request, or None to send them one by one.
 
     LANDED and ROW_ABSENT are every decrement's outcome (see the section comment);
@@ -2587,7 +2281,7 @@ def _reverse_averages_together(plans: list[_PlannedReversal]) -> None:
     """Each scored record's average reversal, grouped by the day's row."""
     by_day: dict[str, list[tuple[_PlannedReversal, Decimal]]] = {}
     for plan, item in _pending(plans):
-        score = _image_score(item)
+        score = image_score(item)
         if not score:
             continue
         try:
@@ -2631,7 +2325,7 @@ def _reverse_average_together(date: str, scores: list[Decimal]) -> bool:
     request['ExpressionAttributeValues'][':one'] = -len(scores)
     request['ExpressionAttributeValues'][':floor'] = len(scores)
     try:
-        aggregates_table.update_item(**request)
+        _send_update(request)
     except (ClientError, BotoCoreError):
         return False
     return True
@@ -2691,7 +2385,7 @@ def _plan_arrival(plan: _PlannedArrival) -> None:
     """`record_handler` + `_handle_insert` for one INSERT, up to its writes."""
     record = plan.record
     logger.info("Processing record: event_name=INSERT")
-    data_changed.mark()
+    _mark_data_changed()
     stream = record.dynamodb
     new_image = stream.new_image if stream else None
     if not new_image:
@@ -2702,10 +2396,11 @@ def _plan_arrival(plan: _PlannedArrival) -> None:
     logger.info(f"Processing feedback: date={item.get('date')}, source={item.get('source_platform')}")
     date = _image_date(item)
     lower_earliest_date(date)
+    mark_source_counters_from()
     plan.item, plan.date = item, date
     plan.dedupe_key = _dedupe_key(record) or ''
     plan.keys = frozenset(counter_keys(item, date))
-    plan.score = _image_score(item)
+    plan.score = image_score(item)
 
 
 def _summable_score(plan: _PlannedArrival) -> Decimal | None:
@@ -2746,14 +2441,14 @@ def _arrival_groups(plans: list[_PlannedArrival]) -> list[list[_PlannedArrival]]
     return groups
 
 
-def _summed_counter_items(counts: Counter[tuple[str, str, str]]) -> list[TransactWriteItemTypeDef]:
+def _summed_counter_items(counts: Counter[tuple[str, str, str]]) -> 'list[TransactWriteItemTypeDef]':
     """One increment per distinct counter, by the number of the group's records that move it."""
     keys = set(counts)
     return [_counter_transaction_item(pk, date, field, counts[(pk, date, field)])
             for pk, date, field in sorted(keys)]
 
 
-def _summed_average_item(date: str, scores: list[Decimal]) -> TransactWriteItemTypeDef:
+def _summed_average_item(date: str, scores: list[Decimal]) -> 'TransactWriteItemTypeDef':
     """One day's scores as ONE average increment, summed in DynamoDB's own decimal context.
 
     That context traps rounding, so the sum is exactly what the row would reach one score
@@ -2764,7 +2459,7 @@ def _summed_average_item(date: str, scores: list[Decimal]) -> TransactWriteItemT
     return _average_transaction_item(SENTIMENT_AVG_PK, date, total, count=len(scores))
 
 
-def _arrival_group_items(group: list[_PlannedArrival]) -> list[TransactWriteItemTypeDef]:
+def _arrival_group_items(group: list[_PlannedArrival]) -> 'list[TransactWriteItemTypeDef]':
     """The group's transaction: every claim FIRST (so index i is record i), then the summed rows."""
     now = int(datetime.now(UTC).timestamp())
     claims = [dedupe_claim_item(IDEMPOTENCY_TABLE, plan.dedupe_key, now) for plan in group]
@@ -2788,7 +2483,7 @@ def _refused_claims(error: ClientError, claims: int) -> set[int]:
     """
     reasons = _cancellation_reasons(error) or []
     return {index for index, reason in enumerate(reasons[:claims])
-            if isinstance(reason, Mapping) and reason.get('Code') == 'ConditionalCheckFailed'}
+            if isinstance(reason, Mapping) and reason.get('Code') == CONDITION_FAILED}
 
 
 def _arrival_applied(plan: _PlannedArrival) -> None:
@@ -2821,8 +2516,10 @@ def _apply_alone(plan: _PlannedArrival) -> None:
 
 def _send_arrival_group(group: list[_PlannedArrival]) -> ClientError | None:
     """Send the group's transaction; the cancellation it met, or None when it committed."""
+    items = _arrival_group_items(group)
+    _check_transaction(items)
     try:
-        aggregates_table.meta.client.transact_write_items(TransactItems=_arrival_group_items(group))
+        aggregates_table.meta.client.transact_write_items(TransactItems=items)
     except ClientError as error:
         return error
     return None
@@ -2873,12 +2570,27 @@ def apply_arrivals(plans: list[_PlannedArrival]) -> None:
 _COALESCED_EVENTS = ('INSERT', 'REMOVE')
 
 
-def _run_kind(raw: object) -> str | None:
-    """The event a record joins a run of (INSERT or REMOVE), or None for one handled alone."""
-    if not isinstance(raw, Mapping):
+def _run_kind(raw: object) -> tuple[str, WorkspaceScope | None] | None:
+    """The run a record joins: its event (INSERT or REMOVE) AND its scope, so a run never mixes the deployment's
+    records with a workspace's, nor two workspaces' (see "Two paths"). None for a record handled alone (a `WS#` key
+    naming no workspace too, and a record of a workspace that is not active or whose status cannot be read:
+    `record_handler` skips the first two and fails the third, so none joins a run's transaction)."""
+    # The migration's and the feedback re-key's own writes: each handled alone, skipped.
+    if not isinstance(raw, Mapping) or _is_migration_record(raw) or _is_rekey_record(raw):
         return None
+    refused, scope = record_scope(raw)
     name = raw.get('eventName')
-    return name if name in _COALESCED_EVENTS else None
+    if refused or name not in _COALESCED_EVENTS:
+        return None
+    if scope is not None:
+        try:
+            if not workspace_active(scope):
+                return None
+        except (BotoCoreError, ClientError):
+            # Handled alone: `record_handler` reads the status again (a failed read is never cached) and fails this
+            # one record, not the whole batch.
+            return None
+    return name, scope
 
 
 class _RunCoalescingProcessor(BatchProcessor):
@@ -2888,19 +2600,21 @@ class _RunCoalescingProcessor(BatchProcessor):
     exactly as before. INSERT runs are joined only when the dedupe table is configured
     (their exactly-once claim is what the joint transaction carries). A run reports each
     record as the one-record path would: success with the same result dict, or failure
-    with the exception that stopped it.
+    with the exception that stopped it. A run is one scope's (`_run_kind`), applied in it.
     """
 
     def process(self) -> list[tuple]:
         results: list[tuple] = []
-        for kind, group in groupby(self.records, key=_run_kind):
+        for run_key, group in groupby(self.records, key=_run_kind):
             run = list(group)
-            if kind == 'REMOVE' and len(run) > 1:
-                results.extend(self._reverse_run(run))
-            elif kind == 'INSERT' and len(run) > 1 and IDEMPOTENCY_TABLE:
-                results.extend(self._arrival_run(run))
-            else:
-                results.extend(self._process_record(record) for record in run)
+            kind, scope = run_key if run_key is not None else (None, None)
+            with in_scope(scope):
+                if kind == 'REMOVE' and len(run) > 1:
+                    results.extend(self._reverse_run(run))
+                elif kind == 'INSERT' and len(run) > 1 and IDEMPOTENCY_TABLE:
+                    results.extend(self._arrival_run(run))
+                else:
+                    results.extend(self._process_record(record) for record in run)
         return results
 
     def _reverse_run(self, run: list[dict]) -> list[tuple]:
@@ -2934,7 +2648,7 @@ class _RunCoalescingProcessor(BatchProcessor):
         apply_arrivals(plans)
         return [self._report(plan) for plan in plans]
 
-    def _report(self, plan: _PlannedReversal | _PlannedArrival) -> tuple:
+    def _report(self, plan: '_PlannedReversal | _PlannedArrival') -> tuple:
         if plan.error is not None:
             return self.failure_handler(record=plan.record, exception=plan.error)
         return self.success_handler(record=plan.raw, result=plan.result)
@@ -2942,7 +2656,8 @@ class _RunCoalescingProcessor(BatchProcessor):
 
 processor = _RunCoalescingProcessor(event_type=EventType.DynamoDBStreams)
 
-# One data_version bump per stream batch that carried a feedback write (docs/caching.md).
+# One data_version bump per stream batch that carried a feedback write (docs/caching.md): the
+# deployment's for its records, each workspace's own (`WS#{ws}#METRIC#meta`) for that workspace's.
 data_changed = BatchBump(bump_data_version)
 
 

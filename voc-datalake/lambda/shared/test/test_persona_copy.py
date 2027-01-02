@@ -48,7 +48,8 @@ def _copy(table, s3, *, target='p2', ids=('persona_src',), scope: persona_copy.S
           name='Project p1'):
     return persona_copy.copy_personas(
         table, s3, BUCKET, source_container='p1', source_scope=scope, source_project_name=name,
-        persona_ids=list(ids), target_container=target, copied_by='admin-sub', now=NOW,
+        persona_ids=list(ids), target_container=target, copied_by='admin-sub', now=NOW, workspace=None,
+        source_workspace=None,
     )
 
 
@@ -77,6 +78,35 @@ class TestCopyPersonas:
         for field in ('name', 'tagline', 'identity', 'quotes', 'confidence', 'avatar_prompt'):
             assert copy[field] == SOURCE[field]
         assert _personas(table, 'p2') == [copy]
+
+    def test_the_copy_starts_its_own_edit_counter_and_refresh_time(self, world):
+        """A copy has no revisions of its own yet (the source's are in the source's project) and no refresh yet: its
+        evidence window starts at its own ``created_at``. The reviews a refresh added are evidence, and copied."""
+        table, s3 = world
+        updates = [{'at': '2026-01-03T00:00:00+00:00', 'feedback_ids': ['r1']}]
+        table.put_item(Item={**SOURCE, 'revision': 5, 'evidence_refreshed_at': '2026-01-03T00:00:00+00:00',
+                             'evidence_updates': updates})
+        [copy] = _copy(table, s3)
+        assert ('revision' in copy, 'evidence_refreshed_at' in copy, copy['evidence_updates']) == (False, False, updates)
+
+    def test_the_copy_is_made_from_the_sources_as_the_copier_may_see_them(self, world):
+        """G29: ``as_seen`` gets every source read, before anything is written, and the copy is made from its answer."""
+        table, s3 = world
+        seen: list[list[str]] = []
+
+        def as_seen(sources):
+            seen.append([source['persona_id'] for source in sources])
+            return [{**source, 'quotes': []} for source in sources]
+
+        [copy] = persona_copy.copy_personas(
+            table, s3, BUCKET, source_container='p1', source_scope='company', source_project_name='',
+            persona_ids=['persona_src'], target_container='p2', copied_by='admin-sub', now=NOW, workspace=None,
+            source_workspace=None, as_seen=as_seen,
+        )
+
+        assert seen == [['persona_src']]
+        assert copy['quotes'] == []
+        assert copy['name'] == SOURCE['name']
 
     def test_copied_from_names_the_project_source_and_replaces_older_provenance(self, world):
         table, s3 = world
@@ -208,7 +238,7 @@ class TestCompanyContainerMeta:
     def test_the_first_write_creates_an_unlisted_private_meta(self, world):
         table, _ = world
 
-        company_personas.ensure_company_personas_meta(table)
+        company_personas.ensure_company_personas_meta(table, workspace=None)
 
         meta = table.get_item(Key={'pk': 'PROJECT#company_personas', 'sk': 'META'})['Item']
         assert meta['kind'] == 'company_personas'
@@ -220,22 +250,22 @@ class TestCompanyContainerMeta:
 
     def test_a_second_call_keeps_the_existing_row(self, world):
         table, _ = world
-        company_personas.ensure_company_personas_meta(table)
+        company_personas.ensure_company_personas_meta(table, workspace=None)
         table.update_item(Key={'pk': 'PROJECT#company_personas', 'sk': 'META'},
                           UpdateExpression='SET persona_count = :n', ExpressionAttributeValues={':n': 4})
 
-        company_personas.ensure_company_personas_meta(table)
+        company_personas.ensure_company_personas_meta(table, workspace=None)
 
         meta = table.get_item(Key={'pk': 'PROJECT#company_personas', 'sk': 'META'})['Item']
         assert meta['persona_count'] == 4
 
     def test_a_copy_into_the_library_works_once_the_meta_exists(self, world):
         table, s3 = world
-        company_personas.ensure_company_personas_meta(table)
+        company_personas.ensure_company_personas_meta(table, workspace=None)
 
         [copy] = _copy(table, s3, target='company_personas')
 
-        assert company_personas.company_persona_items(table) == [copy]
+        assert company_personas.company_persona_items(table, workspace=None) == [copy]
         head = s3.head_object(Bucket=BUCKET, Key=f"avatars/{copy['persona_id']}/abc123.png")
         assert head['Metadata'] == {AVATAR_OWNER_METADATA_KEY: 'company_personas'}
 

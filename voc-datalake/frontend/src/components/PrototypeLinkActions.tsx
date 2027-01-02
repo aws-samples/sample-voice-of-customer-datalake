@@ -111,21 +111,18 @@ export function PrototypeLinkLifetimeNote({
 }
 
 /**
- * Open (and optionally download) a prototype from its signed CDN URL.
+ * Open a prototype from its signed CDN URL in a new tab (the Prioritization row: a reviewer scanning a pitch is not
+ * filing artifacts; the document page's Download .html is its Prototype menu's, DocumentPrototypeView).
  *
  * @param url the signed prototype URL. Only pass one that exists — a legacy
  *   prototype has no URL, and its inline HTML needs the blob path instead.
  * @param noteId the id `PrototypeLinkLifetimeNote` was rendered with.
- * @param downloadName base filename (no extension) for a "Download .html" anchor.
- *   Omit it to offer opening only, which is all the Prioritization row wants — a
- *   reviewer scanning a pitch is not filing artifacts.
  */
 export default function PrototypeLinkActions({
-  url, noteId, downloadName,
+  url, noteId,
 }: {
   readonly url: string
   readonly noteId: string
-  readonly downloadName?: string
 }): ReactElement {
   const { t } = useTranslation('components')
   // Reference the note only when it will actually render, so `aria-describedby`
@@ -133,26 +130,14 @@ export default function PrototypeLinkActions({
   // itself returns null on, from the same shared helper.
   const describedBy = signedUrlExpiresAt(url) == null ? undefined : noteId
   return (
-    <>
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="link"
-        aria-describedby={describedBy}
-      >
-        {t('prototypeLink.openNewTab')}
-      </a>
-      {downloadName === undefined ? null : (
-        <a
-          href={url}
-          download={`${downloadName}.html`}
-          className="link"
-          aria-describedby={describedBy}
-        >
-          {t('prototypeLink.downloadHtml')}
-        </a>
-      )}
-    </>
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="link"
+      aria-describedby={describedBy}
+    >
+      {t('prototypeLink.openNewTab')}
+    </a>
   )
 }

@@ -3,19 +3,32 @@ Tests for feedback_form_handler.py - /feedback-forms/* endpoints.
 """
 import json
 import re
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
 from shared import forms_v2 as fv2
+from shared.feedback_partitions import source_partition
+from shared.form_submission_cap import FORM_DAILY_LIMIT_MESSAGE
 from shared.test.source_profile_fixtures import no_source_profiles
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
+
+
+@pytest.fixture(autouse=True)
+def _rekey_not_done() -> Iterator[None]:
+    """The deployment's feedback re-key is not done (8.00.00, shared/feedback_rekey.py): a form's reads take its brand's
+    partition beside ``SOURCE#feedback_form``, the period these brand tests are about. Patched, so the mocked
+    ``aggregates_table.get_item`` answers the form's read alone, never the re-key mark's."""
+    with patch('shared.feedback_rekey.rekey_done', return_value=False):
+        yield
 
 WIDGET_SOURCE = Path(__file__).resolve().parents[1] / 'static' / 'feedback-widget.js'
 
@@ -131,7 +144,7 @@ def _fields_the_widget_reads() -> set[str]:
     return fields
 
 
-#: The public config before 7.04.00 (schema version 1, with the `text_question` and `language` this release reads too): a widget
+#: The public config before 7.55.00 (schema version 1, 7.54.00's `text_question` and `language` included): a widget
 #: still migrates such a config itself, so these are the only version 1 fields it may read.
 V1_PUBLIC_FIELDS = frozenset({
     'enabled', 'title', 'description', 'question', 'placeholder', 'rating_enabled', 'rating_type', 'rating_max',
@@ -163,7 +176,7 @@ def _form_with_legacy_brand(brand_name: str = 'Acme Classic') -> dict:
         'name': 'Product Form',
         'enabled': True,
         'brand_name': brand_name,
-        # Answered already: its submit writes no has_responses mark (7.04.00), only the anchor these tests are about.
+        # Answered already: its submit writes no has_responses mark (7.55.00), only the anchor these tests are about.
         'has_responses': True,
     }
 
@@ -439,7 +452,7 @@ class TestPublicConfigDoesNotLeakTheLink:
     ):
         """Each config version's reads against that version's projection: the widget's version 2 reads (its
         `served.<field>`) against what this route serves, and its version 1 reads (`c.<field>`, a config from a
-        server before 7.04.00, which the widget migrates itself) against the version 1 projection, pinned below."""
+        server before 7.55.00, which the widget migrates itself) against the version 1 projection, pinned below."""
         mock_table.get_item.return_value = {'Item': {'form_id': 'form-123', 'enabled': True,
                                                      'theme': {'primary_color': '#3B82F6'}, 'rating_max': 5}}
         _, body = call_route(
@@ -455,7 +468,7 @@ class TestPublicConfigDoesNotLeakTheLink:
         assert not missing_v2, f'the widget reads served.{missing_v2} but the version 2 config does not serve it.'
         missing_v1 = sorted(_fields_the_widget_reads() - V1_PUBLIC_FIELDS)
         assert not missing_v1, (
-            f'the widget reads config.{missing_v1}, which no version 1 config (before 7.04.00) ever served.')
+            f'the widget reads config.{missing_v1}, which no version 1 config (before 7.55.00) ever served.')
 
 
 class TestValidationLinkBoundary:
@@ -533,6 +546,12 @@ def _get_form_stats(feedback_form_handler, api_gateway_event, lambda_context) ->
     )
 
 
+def _writes_besides_the_daily_count(aggregates):
+    """The aggregates updates a submit made other than its form's daily count (``FORMSUBMITS#``, G25)."""
+    return [made for made in aggregates.update_item.call_args_list
+            if not str(made.kwargs.get('Key', {}).get('pk', '')).startswith('FORMSUBMITS#')]
+
+
 def _submit_to_form_123(feedback_form_handler, api_gateway_event, lambda_context, body: dict) -> dict:
     """POST /feedback-forms/form-123/submit with `body` through the handler; returns the raw response."""
     event = api_gateway_event(
@@ -542,6 +561,28 @@ def _submit_to_form_123(feedback_form_handler, api_gateway_event, lambda_context
         body=body,
     )
     return feedback_form_handler.lambda_handler(event, lambda_context)
+
+
+@patch('feedback_form_handler.PROCESSING_QUEUE_URL', 'https://sqs.example.com/queue')
+@patch('feedback_form_handler.sqs')
+@patch('feedback_form_handler.aggregates_table')
+def test_a_form_past_its_days_responses_answers_429_with_its_reason_and_queues_nothing(
+        mock_aggregates, mock_sqs, api_gateway_event, lambda_context, feedback_form_handler):
+    """G25: the form's daily count (shared/form_submission_cap.py) refuses before anything is queued or kept, and the
+    widget shows the API's own reason."""
+    mock_aggregates.get_item.return_value = {'Item': _form_with_legacy_brand()}
+
+    def update_item(**kwargs):
+        if kwargs['Key']['pk'].startswith('FORMSUBMITS#form-123#'):
+            raise ClientError({'Error': {'Code': 'ConditionalCheckFailedException', 'Message': 'at cap'}}, 'UpdateItem')
+        return {}
+
+    mock_aggregates.update_item.side_effect = update_item
+    response = _submit_to_form_123(feedback_form_handler, api_gateway_event, lambda_context, {'text': 'One more'})
+
+    assert response['statusCode'] == 429
+    assert json.loads(response['body'])['error'] == FORM_DAILY_LIMIT_MESSAGE
+    mock_sqs.send_message.assert_not_called()
 
 
 def _stored_form_123(table) -> dict:
@@ -769,10 +810,10 @@ class TestFormStatsNeverReportsAZeroItDidNotMeasure:
 
         assert response['statusCode'] == 200
         assert body['stats']['total_submissions'] == 1
-        assert (
-            _queried_partition(fake_table.query.call_args.kwargs)
-            == 'SOURCE#Acme Classic'
-        )
+        # Since 8.00.00 the source's own partition first, then, until the re-key is done, the form's brand partition.
+        assert [
+            _queried_partition(call.kwargs) for call in fake_table.query.call_args_list
+        ] == ['SOURCE#feedback_form', 'SOURCE#Acme Classic']
 
     @patch('feedback_form_handler.aggregates_table')
     def test_the_form_is_read_once_per_stats_request(
@@ -849,13 +890,13 @@ class TestSubmissionsStayInThePartitionTheStatsReadQueries:
         assert submit_response['statusCode'] == 200
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
-        # The processor writes pk = SOURCE#<brand_name> (lambda/processor/handler.py).
+        # Since 8.00.00 the processor writes pk = SOURCE#<source_platform> (shared/feedback_partitions.py), never the brand.
         stored = {
             'feedback_id': enqueued['id'],
             'rating': enqueued['rating'],
             'source_channel': enqueued['source_channel'],
         }
-        partition = f"SOURCE#{enqueued['brand_name']}"
+        partition = source_partition(None, enqueued['source_platform'])
 
         with patch(
             'feedback_form_handler.feedback_table',
@@ -889,9 +930,10 @@ class TestSubmissionsStayInThePartitionTheStatsReadQueries:
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
         assert enqueued['brand_name'] == 'Acme Rebranded'
+        # Until the re-key is done (8.00.00) the brand's partition is read beside the new SOURCE#feedback_form.
         assert (
             f"SOURCE#{enqueued['brand_name']}"
-            == feedback_form_handler._form_source_pk(form)
+            in feedback_form_handler._form_source_pks(form)
         )
 
     def test_no_other_module_derives_a_feedback_partition_from_the_brand(self):
@@ -1004,6 +1046,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         # The anchor is a real conditional write, so let it mutate the record the
         # subsequent read returns — that is the whole mechanism under test.
         def update_item(**kwargs):
+            if kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+                return {}  # the form's daily count (shared/form_submission_cap.py)
             stored_form['brand_name'] = kwargs['ExpressionAttributeValues'][':brand']
             mock_aggregates.get_item.return_value = {'Item': dict(stored_form)}
             return {}
@@ -1017,7 +1061,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
         assert enqueued['brand_name'] == 'Acme Original'
-        # The processor writes pk = SOURCE#<brand_name> (lambda/processor/handler.py).
+        # A submission stored before 8.00.00, under pk = SOURCE#<brand_name>: the anchored brand keeps it reachable
+        # until the re-key moves it (the brand partition is read beside SOURCE#feedback_form until the mark).
         partition = f"SOURCE#{enqueued['brand_name']}"
         stored_submission = {
             'feedback_id': enqueued['id'],
@@ -1133,7 +1178,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
             feedback_form_handler, api_gateway_event, lambda_context, {'text': 'Anything'},
         )
 
-        mock_aggregates.update_item.assert_not_called()
+        # (the one write is the form's daily count, shared/form_submission_cap.py)
+        assert _writes_besides_the_daily_count(mock_aggregates) == []
 
     @patch('feedback_form_handler.PROCESSING_QUEUE_URL', 'https://sqs.example.com/queue')
     @patch('feedback_form_handler.BRAND_NAME', 'Acme Original')
@@ -1149,7 +1195,16 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         mock_aggregates.get_item.return_value = {
             'Item': _form_with_legacy_brand(brand_name='')
         }
-        mock_aggregates.update_item.side_effect = Exception('Throttled')
+        class Throttled(Exception):
+            pass
+
+        def update_item(**kwargs):
+            # The form's daily count goes through (shared/form_submission_cap.py); the anchor fails.
+            if not kwargs['Key']['pk'].startswith('FORMSUBMITS#'):
+                raise Throttled('Throttled')
+            return {}
+
+        mock_aggregates.update_item.side_effect = update_item
 
         response, _ = call_route(
             feedback_form_handler.lambda_handler, api_gateway_event, lambda_context,
@@ -1189,7 +1244,7 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         )
 
         assert response['statusCode'] == 200
-        mock_aggregates.update_item.assert_not_called()
+        assert _writes_besides_the_daily_count(mock_aggregates) == []
 
         enqueued = json.loads(mock_sqs.send_message.call_args.kwargs['MessageBody'])
         assert enqueued['brand_name'] == ''
@@ -1197,8 +1252,8 @@ class TestABrandlessFormIsAnchoredSoARenameCannotStrandIt:
         # (lambda/processor/handler.py: source_display = brand_name or
         # source_platform), which is the partition the read builds too.
         assert (
-            f"SOURCE#{enqueued['source_platform']}"
-            == feedback_form_handler._form_source_pk(form)
+            [f"SOURCE#{enqueued['source_platform']}"]
+            == feedback_form_handler._form_source_pks(form)
         )
 
 
@@ -1464,7 +1519,7 @@ def _headlines(definition: dict) -> dict:
 
 
 class TestTheFollowUpQuestionAndTheFormLanguage:
-    """A customer pilot's fix, carried into schema version 2: a version 1 form's `text_question` heads the text step
+    """7.54.00 (a customer pilot) carried into schema version 2: a version 1 form's `text_question` heads the text step
     of a form with a rating (`question` heads the rating), `question` heads it when the rating is off, and its
     `language` is the form's primary language. Both are version 1 fields now, migrated on the way in
     (shared/forms_v2.py ``migrate_v1``): neither is stored or served as such, and the version 2 validator bounds
@@ -1541,7 +1596,7 @@ class TestTheFollowUpQuestionAndTheFormLanguage:
 
     @pytest.mark.parametrize('bad', ['', 'xx', 'pl-PL', 'PL', None, 7])
     def test_a_v1_language_the_app_does_not_have_is_the_deployments(self, bad, feedback_form_handler):
-        """'' ("the visitor's browser") and anything else unknown become the deployment's language,
+        """D15: '' (7.54.00's "the visitor's browser") and anything else unknown become the deployment's language,
         which the author confirms in the builder (`language_assumed` on a stored version 1 form)."""
         item = feedback_form_handler.build_form_item({'language': bad})
         assert item['language'] == feedback_form_handler.DEFAULT_FORM_LANGUAGE

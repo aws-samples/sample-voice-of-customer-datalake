@@ -1,5 +1,5 @@
 /**
- * A matrix question's results: one chart per row in the question's order (a bar per column with its count
+ * A matrix question's results (7.61.00): one chart per row in the question's order (a bar per column with its count
  * and share), the row's average score when the columns are scored, rows and columns the revision no longer has noted,
  * and its headline's recall placeholder shown as `[id]` on its card.
  */

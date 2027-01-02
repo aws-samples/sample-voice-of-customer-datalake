@@ -206,7 +206,7 @@ def test_search_is_not_read_as_a_request_id(lambda_context):
 # End to end: the MCP handler builds the delegated call and claims (board_route_claims), build_proxy_event
 # turns them into the engagement function's event, and the real search route answers it.
 
-MCP_SEARCH = TOOLS_BY_NAME['search_feature_requests']
+MCP_SEARCH = TOOLS_BY_NAME['feature_requests_search']
 MCP_ROW = {'token_id': 'gmt_tok1', 'scope': 'read', 'created_by': 'admin-sub', 'created_by_username': 'ada'}
 
 
@@ -214,9 +214,9 @@ def _mcp_search(ctx: Any, arguments: dict) -> tuple[str, str, list[dict]]:
     """The tool's outcome, its answer as text, and the claims of every delegated call."""
     seen: list[dict] = []
 
-    def call_domain(call: DomainCall, *, claims: dict) -> DomainResult:
+    def call_domain(call: DomainCall, *, claims: dict, workspace: str | None = None) -> DomainResult:
         seen.append(dict(claims))
-        response = resolver.resolve(build_proxy_event(call, claims), ctx)
+        response = resolver.resolve(build_proxy_event(call, claims, workspace), ctx)
         return DomainResult(response['statusCode'], json.loads(response['body']))
 
     minter = mcp.MinterIdentity(email='ada@example.com', name='Ada')

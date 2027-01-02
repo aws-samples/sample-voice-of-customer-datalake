@@ -1,11 +1,13 @@
 import type { ConverseCommand, ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
-import { EventType, type BaseEvent } from '@ag-ui/core';
+import { EventType } from '@ag-ui/core';
 import { describe, expect, it } from 'vitest';
 import { ServiceError } from '../../lib/errors.js';
+import { WorkspaceTokenCapError } from '../../lib/workspace-token-cap.js';
 import { nth } from '../../lib/nth-fixtures.js';
 import { MENTION_TOOL_CALL_PREFIX } from '../contract.js';
 import type { ToolDeps } from '../tools/deps.js';
-import { converseAnswer, fakeContext, fakeDeps } from '../tools/test-fixtures.js';
+import { converseSystemText as systemText, converseAnswer, eventsOfType as ofType, fakeContext, fakeDeps } from '../tools/test-fixtures.js';
+import { afterTheCap, cappedBatch, SETTLED } from './cap-batch-fixtures.js';
 import { createPersonaRound } from './persona-round.js';
 
 const ROUTE = 'POST /projects/proj_1/chat-context';
@@ -25,10 +27,6 @@ function answer(text: string): ConverseCommandOutput {
   return converseAnswer(text);
 }
 
-function systemText(command: ConverseCommand): string {
-  return command.input.system?.map((block) => ('text' in block ? block.text : '')).join('') ?? '';
-}
-
 /** Answers "I am <persona name>." so each result can be traced to its persona. */
 function setup(context: unknown = CONTEXT, overrides: Partial<ToolDeps> = {}) {
   const commands: ConverseCommand[] = [];
@@ -41,10 +39,6 @@ function setup(context: unknown = CONTEXT, overrides: Partial<ToolDeps> = {}) {
     ...overrides,
   });
   return { round: createPersonaRound(deps), commands, deps, ctx: fakeContext('project', PAGE) };
-}
-
-function ofType(events: readonly BaseEvent[], type: EventType): Record<string, unknown>[] {
-  return events.filter((event) => event.type === type).map((event) => ({ ...event }));
 }
 
 describe('persona round', () => {
@@ -147,6 +141,36 @@ describe('persona round', () => {
       { responses: [], note: 'Stopped before this persona answered.' },
       { responses: [], note: 'Stopped before this persona answered.' },
     ]);
+  });
+
+  it('throws the workspace token cap on, every call still answered, so the run ends with its RUN_ERROR at once', async () => {
+    // review 8.00.00 stream-01: the cap was caught as "no answer" cards, and the run went on to one more model turn.
+    // (an async converse, as meteredConverse is: the cap is a rejected call, never a synchronous throw)
+    const { round, ctx } = setup(CONTEXT, {
+      converse: async () => {
+        await Promise.resolve();
+        throw new WorkspaceTokenCapError();
+      },
+    });
+    await expect(round({ mentions: { personas: 'all' }, question: 'q', ctx })).rejects.toThrow(WorkspaceTokenCapError);
+    const starts = ofType(ctx.events, EventType.TOOL_CALL_START).map((start) => start.toolCallId);
+    const results = ofType(ctx.events, EventType.TOOL_CALL_RESULT);
+    expect(results.map((result) => result.toolCallId)).toStrictEqual(starts);
+    expect(results.map((result): unknown => JSON.parse(String(result.content)))).toStrictEqual([
+      { responses: [], note: 'Stopped before this persona answered.' },
+      { responses: [], note: 'Stopped before this persona answered.' },
+    ]);
+  });
+
+  it('lets every call of the batch settle before the cap ends the round: nothing is emitted after it', async () => {
+    // REVIEW-3 stream-01: Promise.all rejected at the cap while the batch's other calls ran on, and they emitted their
+    // STEP_FINISHED and a second TOOL_CALL_RESULT after the stream had ended.
+    // (Persona 3 answers late and ignores the abort, as a call already under way may)
+    const batch = cappedBatch('Persona 2', 'Persona 3', '?', (name) => answer(`I am ${name}.`));
+    const { round, ctx } = setup({ ...CONTEXT, personas: [persona(1), persona(2), persona(3)] },
+      { converse: batch.converse });
+    await expect(round({ mentions: { personas: 'all' }, question: 'q', ctx })).rejects.toThrow(WorkspaceTokenCapError);
+    expect(await afterTheCap(ctx.events, batch, 'Persona 3')).toStrictEqual(SETTLED);
   });
 
   it('uses a default question when the message has no text', async () => {

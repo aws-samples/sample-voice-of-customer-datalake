@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -12,6 +12,7 @@ import { bedrockCall, DEFAULT_MODEL, main, parseArgs, pullRequestOf } from './ci
 import { buildPrompt, parseVerdict } from './lib.mjs'
 import { advanceLedger, encodeLedger, passVerdict } from './ledger.mjs'
 import { collectChange } from './review.mjs'
+import { gitIn, pullRequestArgs, pullRequestRepo } from './test-support.mjs'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const SHA = 'a'.repeat(40)
@@ -256,34 +257,17 @@ test('the CI prompt carries the pull request and admits it cannot read a cut dif
 // ── End to end: a scratch repository with refs/pr/base and refs/pr/head, and a trusted prompts root ──
 
 function scratch() {
-  const dir = mkdtempSync(join(tmpdir(), 'ai-review-ci-'))
-  const repo = join(dir, 'repo')
-  const trusted = join(dir, 'trusted')
-  mkdirSync(repo)
-  mkdirSync(join(trusted, '.kiro/agents/prompts'), { recursive: true })
-  copyFileSync(join(ROOT, 'TENETS.md'), join(trusted, 'TENETS.md'))
-  for (const agent of ['tenets-reviewer', 'commit-reviewer']) {
-    copyFileSync(join(ROOT, `.kiro/agents/prompts/${agent}.md`), join(trusted, `.kiro/agents/prompts/${agent}.md`))
-  }
-  const run = (...args) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' })
-  run('init', '-q', '-b', 'main')
-  writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\n')
-  run('add', '.')
-  run('commit', '-q', '-m', 'base')
-  run('update-ref', 'refs/pr/base', 'HEAD')
-  writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\nnew NatGateway()\n')
-  writeFileSync(join(repo, '.env'), 'SECRET-VALUE-123\n')
-  run('add', '.')
-  run('commit', '-q', '-m', '5.75.01: add a NAT gateway')
-  run('update-ref', 'refs/pr/head', 'HEAD')
+  const { dir, repo, trusted, run } = pullRequestRepo('ai-review-ci-', {
+    'stack.ts': 'export const a = 1\nnew NatGateway()\n',
+    '.env': 'SECRET-VALUE-123\n',
+  })
   // Work in the scratch checkout is NOT the pull request: only refs/pr/head is reviewed.
   writeFileSync(join(repo, 'local-only.ts'), 'export const local = 1\n')
   writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\nnew NatGateway()\n// WORKTREE-EDIT\n')
   const headSha = run('rev-parse', 'HEAD').stdout.trim()
   writeFileSync(join(dir, 'event.json'), JSON.stringify({ pull_request: { number: 9, head: { sha: headSha }, title: 'NAT', body: 'Adds a NAT gateway' } }))
   writeFileSync(join(dir, 'comments.json'), JSON.stringify([[comment('ana', 'please check tenet 7')]]))
-  const args = ['--repo', repo, '--prompts-root', trusted, '--event', join(dir, 'event.json'), '--issue-comments', join(dir, 'comments.json'), '--out', join(dir, 'comment.md')]
-  return { dir, repo, args, headSha }
+  return { dir, repo, args: pullRequestArgs(dir, repo, trusted), headSha }
 }
 
 const fakeBedrock = (answers) => {
@@ -297,7 +281,7 @@ const outputsOf = (file) => existsSync(file) ? readFileSync(file, 'utf8') : ''
  * last commit instead), the event and the conversation updated. Returns the new head SHA.
  */
 function push(box, { files, message, amend = false, body = '', comments }) {
-  const run = (...args) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: box.repo, encoding: 'utf8' })
+  const run = gitIn(box.repo)
   run('checkout', '-q', 'refs/pr/head')
   for (const [name, content] of Object.entries(files)) writeFileSync(join(box.repo, name), content)
   run('add', ...Object.keys(files))
@@ -378,13 +362,14 @@ test('round 2 reviews only the new commits, carries the open findings by id, and
     assert.doesNotMatch(first.requests[0].system[0].text, /follow-up review/)
 
     // The author pushes one more commit; the bot's round-1 comment is now on the pull request.
-    push(box, {
+    const fix = push(box, {
       files: { 'flag.ts': 'export const natGateway = process.env.NAT === "1"\n' }, message: 'put the NAT gateway behind a flag', body: 'Adds a NAT gateway',
       comments: [comment('ana', 'please check tenet 7'), comment(BOT_LOGIN, round1, { html_url: 'https://github.com/o/r/pull/9#issuecomment-1' })],
     })
 
+    // The fix is cited as git has it: the pushed commit and a line its file has there (fixVerifier).
     const second = fakeBedrock([
-      reply('STATUS -- T1 -- RESOLVED -- behind the NAT flag now, commit 1a2b3c4 flag.ts:1\nREVIEW-VERDICT: tenets PASS\n'),
+      reply(`STATUS -- T1 -- RESOLVED -- behind the NAT flag now, commit ${fix.slice(0, 7)} flag.ts:1\nREVIEW-VERDICT: tenets PASS\n`),
       reply('NIT -- flag.ts:1 -- name the flag NAT_GATEWAY\nREVIEW-VERDICT: commit WARN\n'),
     ])
     assert.equal(await main(box.args, {}, { call: second.call }), 0)
@@ -413,6 +398,35 @@ async function roundOne(box) {
   await main(box.args, {}, { call: fakeBedrock([reply(VIOLATION), reply(PASS('commit'))]).call })
   return readFileSync(join(box.dir, 'comment.md'), 'utf8')
 }
+
+test('a blocker RESOLVED stays open unless its cited commit is in the pull request and the file has the line there', async () => {
+  const box = scratch()
+  try {
+    const round1 = await roundOne(box)
+    const fix = push(box, { files: { 'flag.ts': 'export const flag = 1\n' }, message: 'a flag', comments: [comment(BOT_LOGIN, round1)] })
+    const base = spawnSync('git', ['rev-parse', 'refs/pr/base'], { cwd: box.repo, encoding: 'utf8' }).stdout.trim()
+    const round2 = async (note) => {
+      await main(box.args, {}, { call: fakeBedrock([reply(`STATUS -- T1 -- RESOLVED -- ${note}\nREVIEW-VERDICT: tenets PASS\n`), reply(PASS('commit'))]).call })
+      return readFileSync(join(box.dir, 'comment.md'), 'utf8')
+    }
+    for (const note of [
+      'fixed in 1a2b3c4 flag.ts:1', // a SHA git does not have
+      `fixed in ${fix.slice(0, 7)} flag.ts:2`, // a line the file does not have at that commit
+      `fixed in ${fix.slice(0, 7)} nowhere.ts:1`, // a file the commit does not have
+    ]) {
+      assert.match(await round2(note), /RESOLVED citing a commit or file:line the pull request does not have/, note)
+    }
+    // A commit of the repository that is not of this pull request's own history does not count either: the fix's own
+    // tree (flag.ts:1 is there) committed on the base, built with plumbing because the scratch checkout is dirty.
+    const elsewhere = gitIn(box.repo)('commit-tree', `${fix}^{tree}`, '-p', base, '-m', 'elsewhere').stdout.trim()
+    assert.match(elsewhere, /^[0-9a-f]{40}$/)
+    assert.notEqual(elsewhere, fix)
+    assert.match(await round2(`fixed in ${elsewhere.slice(0, 7)} flag.ts:1`), /RESOLVED citing a commit or file:line/)
+    assert.match(await round2(`fixed in ${fix.slice(0, 7)} flag.ts:1`), /Resolved \(1\)\n {2}T1 /)
+  } finally {
+    rmSync(box.dir, { recursive: true, force: true })
+  }
+})
 
 /** The author pushes a flag commit with the `round` comment and `others` in the conversation. */
 function pushFlagAfter(box, round, others = []) {
@@ -526,7 +540,7 @@ test('an answer with no verdict line does not move its resume point, and the pas
   const box = scratch()
   try {
     // Round 1 over the cap; the code answer ends without its verdict line.
-    const run = (...args) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: box.repo, encoding: 'utf8' })
+    const run = gitIn(box.repo)
     run('checkout', '-q', 'refs/pr/head')
     writeFileSync(join(box.repo, 'big.ts'), 'export const x = 1\n'.repeat(9_000))
     run('add', 'big.ts')

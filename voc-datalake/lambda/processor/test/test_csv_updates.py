@@ -17,11 +17,13 @@ from moto import mock_aws
 from processor import handler
 from processor.test.test_source_update_aggregates import _aggregate as aggregate_modify
 from processor.test.test_source_update_aggregates import assert_moved_from_positive_quality_to_negative_performance
-from processor.test.test_source_updates import CATEGORIES, insights
+from processor.test.test_source_updates import CATEGORIES, insights, s3_client_of_this_mock
 from shared.csv_datasets import csv_row_id_v2
 from shared.feedback_keys import feedback_item_key
 from shared.source_updates import idempotency_key_for
+from shared.test.deployment_tables import patch_built_clients
 from shared.test.moto_tables import create_pk_sk_table
+from shared.test.silver_fixtures import ensure_raw_bucket
 
 ROW_ID = csv_row_id_v2('example air q3', '4711')
 HASH_A = 'a' * 32
@@ -41,7 +43,9 @@ def csv_message(text: str = 'teh app crashes', content_hash: str = HASH_A, *, re
 
 @contextmanager
 def world(llm_answers: list[dict] | None = None):
-    with mock_aws():
+    with mock_aws(), s3_client_of_this_mock():   # (the Silver write's client is this mock's: 7.205.00)
+        patch_built_clients()   # (and the handler's import-time clients moto's: 7.626.00)
+        ensure_raw_bucket()  # (8.00.00: a correction is made only once the row's version is kept there)
         feedback = create_pk_sk_table('test-feedback-csv')
         llm = MagicMock(side_effect=llm_answers or [insights(), insights()])
         with patch.object(handler, 'feedback_table', feedback), \
@@ -231,6 +235,90 @@ class TestMarker:
         first, correction = csv_message(), csv_message(content_hash=HASH_B, replace=True)
         assert idempotency_key_for(first) == f'manual_import:{ROW_ID}'
         assert idempotency_key_for(correction) == f'manual_import:{ROW_ID}:csv:{HASH_B}'
+
+
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+
+def _channel_indexed_table(name: str):
+    """voc-feedback with gsi5-by-channel as core-stack.ts keys it (gsi5pk + gsi1sk; all projected here)."""
+    import boto3
+
+    return boto3.resource('dynamodb', region_name='us-east-1').create_table(
+        TableName=name, BillingMode='PAY_PER_REQUEST',
+        KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}],
+        AttributeDefinitions=[{'AttributeName': key, 'AttributeType': 'S'} for key in ('pk', 'sk', 'gsi5pk', 'gsi1sk')],
+        GlobalSecondaryIndexes=[{
+            'IndexName': 'gsi5-by-channel', 'Projection': {'ProjectionType': 'ALL'},
+            'KeySchema': [{'AttributeName': 'gsi5pk', 'KeyType': 'HASH'}, {'AttributeName': 'gsi1sk', 'KeyType': 'RANGE'}],
+        }],
+    )
+
+
+class TestACorrectedChannelMovesTheChannelIndex:
+    """A correction that changes the channel moves ``gsi5pk`` with it: the item is found under the new channel only."""
+
+    def test_deployment_wide(self):
+        from shared.channel_index import walk_channel
+        from shared.time_budget import WalkBudget
+
+        with world() as (_, _llm):
+            table = _channel_indexed_table('test-feedback-csv-channel')
+            with patch.object(handler, 'feedback_table', table):
+                deliver(csv_message())
+                deliver(csv_message(content_hash=HASH_B, replace=True, source_channel='email'))
+            (item,) = table.scan()['Items']
+            new, _ = walk_channel(table, 'email', '2000-01-01', WalkBudget(seconds=60))
+            old, _ = walk_channel(table, 'csv_upload', '2000-01-01', WalkBudget(seconds=60))
+
+        assert (item['source_channel'], item['gsi5pk']) == ('email', 'CHANNEL#email')
+        assert [row['sk'] for row in new] == [item['sk']]
+        assert old == []
+
+    def test_in_a_workspace(self):
+        from boto3.dynamodb.conditions import Key
+
+        with world() as (_, _llm):
+            table = _channel_indexed_table('test-feedback-csv-channel-ws')
+            with patch.object(handler, 'feedback_table', table):
+                deliver(csv_message(workspace_id=WS))
+                deliver(csv_message(content_hash=HASH_B, replace=True, source_channel='email', workspace_id=WS))
+            (item,) = table.scan()['Items']
+
+            def under(channel: str) -> list[dict]:
+                return table.query(IndexName='gsi5-by-channel',
+                                   KeyConditionExpression=Key('gsi5pk').eq(channel))['Items']
+
+            found = (under(f'WS#{WS}#CHANNEL#email'), under(f'WS#{WS}#CHANNEL#csv_upload'), under('CHANNEL#email'))
+
+        assert str(item['pk']).startswith(f'WS#{WS}#')
+        assert item['gsi5pk'] == f'WS#{WS}#CHANNEL#email'
+        assert ([row['sk'] for row in found[0]], found[1], found[2]) == ([item['sk']], [], [])
+
+
+class TestACorrectedReviewDateMovesTheReviewDateIndex:
+    """(8.00.00) A correction that changes the review's date moves ``gsi6pk`` / ``gsi6sk`` with it, on the stored
+    item's processing day (shared/review_date_index.py): a review-date window finds it on its new day only."""
+
+    def test_deployment_wide(self):
+        with world() as (feedback, _llm):
+            deliver(csv_message())
+            (first,) = items(feedback)
+            deliver(csv_message(content_hash=HASH_B, replace=True, created_at='2026-01-10T09:30:00Z'))
+            (item,) = items(feedback)
+
+        assert first['gsi6pk'] == 'RDATE#2026-01-15'
+        assert (item['gsi6pk'], item['gsi6sk']) == (
+            'RDATE#2026-01-10', f"{item['source_created_at']}#{item['feedback_id']}")
+        assert item['source_created_at'].startswith('2026-01-10T09:30')
+
+    def test_in_a_workspace(self):
+        with world() as (feedback, _llm):
+            deliver(csv_message(workspace_id=WS))
+            deliver(csv_message(content_hash=HASH_B, replace=True, created_at='2026-01-10T09:30:00Z', workspace_id=WS))
+            (item,) = items(feedback)
+
+        assert item['gsi6pk'] == f'WS#{WS}#RDATE#2026-01-10'
 
 
 def test_the_corrections_modify_moves_the_aggregates_without_double_counting():

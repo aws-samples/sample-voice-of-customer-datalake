@@ -9,7 +9,7 @@
     "loginFailed": "Échec de la connexion",
     "passwordResetSuccess": "Mot de passe réinitialisé avec succès. Veuillez vous connecter.",
     "passwordsDoNotMatch": "Les mots de passe ne correspondent pas",
-    "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
+    "passwordTooShort": "Le mot de passe doit contenir au moins 15 caractères",
     "sessionExpired": "Session expirée. Veuillez vous reconnecter.",
     "verificationCodeSent": "Code de vérification envoyé à votre e-mail"
   },
@@ -72,6 +72,27 @@
       "no_passkey": "Aucune clé d'accès n'est configurée pour ce compte sur cet appareil. Connectez-vous avec votre mot de passe, puis ajoutez-en une.",
       "unsupported": "Ce navigateur ne peut pas utiliser les clés d'accès. Connectez-vous avec votre mot de passe.",
       "unknown": "L'étape de la clé d'accès a échoué. Réessayez ou connectez-vous avec votre mot de passe."
+    }
+  },
+  "totp": {
+    "setup": {
+      "title": "Configurez votre application d'authentification",
+      "description": "Ce site demande un code d'une application d'authentification à chaque connexion. Ajoutez {{issuer}} à l'application de votre téléphone, puis saisissez le code à 6 chiffres qu'elle affiche.",
+      "scan": "Scannez ce code QR avec votre application d'authentification, ou saisissez-y la clé ci-dessous.",
+      "keyLabel": "Clé de configuration",
+      "qrTitle": "Code QR qui ajoute ce compte à une application d'authentification"
+    },
+    "code": {
+      "title": "Saisissez votre code de connexion",
+      "description": "Ouvrez votre application d'authentification et saisissez le code à 6 chiffres qu'elle affiche pour {{issuer}}."
+    },
+    "codeLabel": "Code à 6 chiffres",
+    "codePlaceholder": "123456",
+    "submit": "Vérifier",
+    "verifying": "Vérification...",
+    "errors": {
+      "codeFormat": "Saisissez les 6 chiffres affichés par votre application d'authentification.",
+      "codeRejected": "Ce code n'a pas fonctionné. Vérifiez que l'heure de votre téléphone est juste, attendez un nouveau code et réessayez, ou revenez en arrière et reconnectez-vous."
     }
   }
 }

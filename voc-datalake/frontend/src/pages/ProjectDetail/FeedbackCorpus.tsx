@@ -40,8 +40,8 @@ export default function FeedbackCorpus({ feedbackIds, citedIds, featureRequestId
   const [requestsOpen, setRequestsOpen] = useState(false)
   const requestListId = useId()
   if (ids.length === 0 && requests.length === 0) return null
-  // The modal and the request list are siblings of the line, never inside it: ModalShell renders in
-  // place (no portal), and neither its panel <div>s nor a <ul> are valid content of a <p>.
+  // The modal and the request list are siblings of the line, never inside it: a <ul> is not valid content
+  // of a <p>, and a ModalShell nested in another shell renders in place (its panel <div>s would be inside it).
   return (
     <>
       <p data-testid="feedback-corpus" className={clsx('flex flex-wrap items-center gap-x-2 text-xs text-muted', className)}>

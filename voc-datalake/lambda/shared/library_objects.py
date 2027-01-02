@@ -1,8 +1,9 @@
-"""The Documents Library's objects in the raw-data bucket (docs/documents-library.md).
+"""The Documents Library's objects in the raw-data bucket (docs/documents-library.md), seen through one scope.
 
-Every call names a key under ``library/`` (shared/library_keys.py ``LIBRARY_OBJECT_FOLDER``) with no empty, ``.`` or
-``..`` segment, checked before anything reaches S3 (``OutOfLibraryError``), so no library route can read, sign or
-delete anything outside the library.
+Every call names a key under the scope's own library prefix (shared/library_keys.py ``library_prefix``: ``library/``,
+a workspace's ``ws/{ws}/library/``) with no empty, ``.`` or ``..`` segment, checked before anything reaches S3
+(``OutOfScopeError``), as the workspace layer's own object views check theirs (shared/ws_repo.py ``ExportObjects``).
+So no library route can read, sign or delete an object of another scope, nor anything outside the library.
 
 * ``upload_url``: a 15-minute presigned PUT of an item's original, bound to its exact length and content type and
   to ``If-None-Match: *`` (a write-once object: a second PUT of the same item is refused by S3);
@@ -10,18 +11,22 @@ delete anything outside the library.
   document) that downloads under the item's file name;
 * ``head`` / ``read`` / ``put_text``: the extraction's reads of the upload and its one write, the extracted text;
 * ``delete_item``: every version and delete marker of every object of one item (TENETS.md D5: a deleted workspace
-  library item is really deleted).
+  artifact is really deleted).
 """
 from __future__ import annotations
 
 import os
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from botocore.exceptions import ClientError
 
 from shared.aws import is_missing_s3_object
-from shared.library_keys import LIBRARY_OBJECT_FOLDER, extracted_key, item_object_prefix, original_key
+from shared.library_keys import extracted_key, item_object_prefix, library_prefix, original_key
 from shared.s3_versions import delete_every_version
+from shared.ws_repo import OutOfScopeError, has_plain_segments
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 __all__ = ['LibraryObjects']
 
@@ -42,10 +47,6 @@ def _s3() -> Any:
     return _client[0]
 
 
-class OutOfLibraryError(ValueError):
-    """A key outside ``library/``: a programming error, never a client's (500)."""
-
-
 def content_disposition(filename: str) -> str:
     """``attachment`` under ``filename``, ASCII-safe (RFC 6266's ``filename*`` carries the UTF-8 name)."""
     from urllib.parse import quote
@@ -55,9 +56,10 @@ def content_disposition(filename: str) -> str:
 
 
 class LibraryObjects:
-    """The library's objects in ``bucket`` (``RAW_DATA_BUCKET`` when not given)."""
+    """One scope's library objects in ``bucket`` (``RAW_DATA_BUCKET`` when not given)."""
 
-    def __init__(self, bucket: str | None = None, client: Any = None) -> None:
+    def __init__(self, scope: WorkspaceScope | None, bucket: str | None = None, client: Any = None) -> None:
+        self.scope = scope
         self._bucket = bucket if bucket is not None else os.environ.get('RAW_DATA_BUCKET', '')
         if not self._bucket:
             raise ValueError('the library needs RAW_DATA_BUCKET')
@@ -68,16 +70,16 @@ class LibraryObjects:
         return self._s3 if self._s3 is not None else _s3()
 
     def _checked(self, key: str) -> str:
-        rest = key.removeprefix(LIBRARY_OBJECT_FOLDER)
-        if rest == key or any(segment in ('', '.', '..') for segment in rest.split('/')):
-            raise OutOfLibraryError('a key outside the library')
+        rest = key.removeprefix(library_prefix(workspace=self.scope))
+        if rest == key or not has_plain_segments(rest):
+            raise OutOfScopeError("a key outside the scope's library")
         return key
 
     def original(self, item_id: str) -> str:
-        return self._checked(original_key(item_id))
+        return self._checked(original_key(item_id, workspace=self.scope))
 
     def extracted(self, item_id: str) -> str:
-        return self._checked(extracted_key(item_id))
+        return self._checked(extracted_key(item_id, workspace=self.scope))
 
     def upload_url(self, item_id: str, *, content_type: str, length: int) -> dict[str, Any]:
         """``{url, headers, expires_in}``: the browser PUTs the file with exactly these headers (its length is the
@@ -137,6 +139,6 @@ class LibraryObjects:
 
     def delete_item(self, item_id: str) -> int:
         """Every version and marker of the item's objects; the count S3 refused."""
-        prefix = item_object_prefix(item_id)
+        prefix = item_object_prefix(item_id, workspace=self.scope)
         self._checked(prefix.removesuffix('/'))
         return delete_every_version(self.s3, self._bucket, prefix)

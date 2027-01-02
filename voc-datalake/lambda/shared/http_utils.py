@@ -117,7 +117,7 @@ class UnsafeURLError(ValueError):
     Deliberately NOT a `requests.RequestException`: a policy refusal is not a
     network failure, is never retried, and callers that swallow fetch errors
     must not swallow it silently. Raised from inside urllib3's connect too
-    (`_PinnedConnectionMixin`), where a `ValueError` passes through urllib3 and
+    (`_PinnedHTTPConnection`), where a `ValueError` passes through urllib3 and
     requests unwrapped.
     """
 
@@ -177,21 +177,21 @@ class _PinnedHTTPSConnection(HTTPSConnection):
 # (`default_socket_options` is `Final` there and a mutable ClassVar in the protocol)
 # although urllib3 itself assigns exactly those classes. These guards state that rule and
 # check it when the module loads: a pinned class must derive from urllib3's own concrete class.
-def _is_http_connection_class(cls: type) -> TypeGuard[type[BaseHTTPConnection]]:
+def _is_http_connection_class(cls: type) -> 'TypeGuard[type[BaseHTTPConnection]]':
     return issubclass(cls, HTTPConnection)
 
 
-def _is_https_connection_class(cls: type) -> TypeGuard[type[BaseHTTPSConnection]]:
+def _is_https_connection_class(cls: type) -> 'TypeGuard[type[BaseHTTPSConnection]]':
     return issubclass(cls, HTTPSConnection)
 
 
-def _http_connection_class(cls: type) -> type[BaseHTTPConnection]:
+def _http_connection_class(cls: type) -> 'type[BaseHTTPConnection]':
     if not _is_http_connection_class(cls):
         raise TypeError(f'{cls.__name__} is not a urllib3 HTTPConnection')
     return cls
 
 
-def _https_connection_class(cls: type) -> type[BaseHTTPSConnection]:
+def _https_connection_class(cls: type) -> 'type[BaseHTTPSConnection]':
     if not _is_https_connection_class(cls):
         raise TypeError(f'{cls.__name__} is not a urllib3 HTTPSConnection')
     return cls

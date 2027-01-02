@@ -7,7 +7,7 @@ import {
   useQuery, useMutation, useQueryClient,
 } from '@tanstack/react-query'
 import {
-  Plus, Globe, AlertCircle, Loader2, RefreshCw,
+  Plus, Globe, AlertCircle, Loader2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +22,7 @@ import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import { useManualImportStore } from '../../store/manualImportStore'
 import { serverReason } from '../../lib/errors'
+import { isPluginNotEnabled } from '../../workspace/workspaceRefusals'
 import GeneratorConfigModal from './GeneratorConfigModal'
 import JsonUploadModal from './JsonUploadModal'
 import CsvUploadModal from './CsvUploadModal'
@@ -32,18 +33,21 @@ import PluginConfigModal from './PluginConfigModal'
 import ScraperCard from './ScraperCard'
 import ScraperEditor from './ScraperEditor'
 import { supportsAppConfigs } from './scraper-helpers'
+import type { AppConfig } from './scraper-helpers'
 import SyntheticSourceCard from './SyntheticSourceCard'
 import TemplateSelector from './TemplateSelector'
 import { useScrollToHash } from './scraperAnchor'
+import { scraperWriteRules } from './scraperSave'
 import { useRadarBrandLabeler } from './useRadarBrands'
+import ScrapersHeaderActions from './ScrapersHeaderActions'
 import { appCopy } from './appCopy'
 import type {
-  ScraperConfig, ScraperTemplate,
+  ConfigWriteRules, ScraperConfig, ScraperTemplate,
 } from '../../api/types'
 import type { PluginManifest } from '../../plugins/types'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
 import { allAppConfigsKey, appConfigsKey, scrapersKey, sourceRunStatusKey } from '../../api/queryKeys'
-import { importHistoryKey } from '../../api/importHistoryApi'
+import { useRefreshImportHistory } from '../../api/importHistoryApi'
 
 function getAppConfigPlugins(): PluginManifest[] {
   return getPluginManifests().filter((p) => supportsAppConfigs(p.id))
@@ -78,7 +82,8 @@ function useScraperMutations() {
   const queryClient = useQueryClient()
 
   const saveMutation = useMutation({
-    mutationFn: (scraper: ScraperConfig) => scrapersApi.saveScraper(scraper),
+    mutationFn: ({ scraper, rules }: { scraper: ScraperConfig; rules: ConfigWriteRules }) =>
+      scrapersApi.saveScraper(scraper, rules),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: scrapersKey() }),
   })
 
@@ -93,11 +98,13 @@ function useScraperMutations() {
     saveMutation,
     deleteMutation,
     runMutation,
+    /** The scraper whose Run the workspace refused (it has not enabled the webscraper plugin), if any. */
+    refusedRun: isPluginNotEnabled(runMutation.error) ? runMutation.variables : undefined,
   }
 }
 
 function ScrapersContent({
-  scrapers, isLoading, appConfigPlugins, syntheticPlugins, isAdmin, onRefresh, onShowTemplates, onEdit, onDelete, onRun, onEditPlugin, onDeleteApp, onRunApp, onGenerate, failure,
+  scrapers, isLoading, appConfigPlugins, syntheticPlugins, isAdmin, onRefresh, onShowTemplates, onEdit, onDelete, onRun, refusedRun, onEditPlugin, onDeleteApp, onRunApp, onGenerate, failure,
 }: {
   readonly scrapers: ScraperConfig[]
   readonly isLoading: boolean
@@ -109,6 +116,8 @@ function ScrapersContent({
   readonly onEdit: (s: ScraperConfig) => void
   readonly onDelete: (id: string) => void
   readonly onRun: (id: string) => void
+  /** The scraper whose Run the workspace refused because it has not enabled the webscraper plugin, if any. */
+  readonly refusedRun?: string
   readonly onEditPlugin: (p: PluginManifest, appId: string) => void
   readonly onDeleteApp: (pluginId: string, appId: string) => void
   readonly onRunApp: (pluginId: string, appIdentifier: string) => Promise<unknown>
@@ -123,17 +132,7 @@ function ScrapersContent({
     <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <PageTitle title={t('title')} subtitle={t('subtitle')} />
-        <div className="flex gap-2">
-          <button onClick={onRefresh} className="btn btn-secondary justify-center flex-1 sm:flex-none">
-            <RefreshCw size={16} /> {t('refresh')}
-          </button>
-          {/* Open to everyone, unlike the empty-state button: New Source is the entrance to the app-source
-              tiles too, and those stay usable for a non-admin (reading an app's configs is not gated). The
-              admin-only tiles inside the selector are disabled with their reason. */}
-          <button onClick={onShowTemplates} className="btn btn-primary justify-center flex-1 sm:flex-none">
-            <Plus size={16} /> {t('newSource')}
-          </button>
-        </div>
+        <ScrapersHeaderActions onRefresh={onRefresh} onShowTemplates={onShowTemplates} />
       </div>
 
       {isLoading ? <div className="flex items-center justify-center py-12" role="status" aria-label={t('loading')}><Loader2 className="animate-spin text-accent" size={24} /></div> : null}
@@ -143,7 +142,8 @@ function ScrapersContent({
         <div className="grid grid-cols-1 gap-4">
           <AppConfigList plugins={appConfigPlugins} isAdmin={isAdmin} onEditPlugin={onEditPlugin} onDeleteApp={onDeleteApp} onRunApp={onRunApp} />
           {scrapers.map((scraper) => (
-            <ScraperCard key={scraper.id} scraper={scraper} radarBrandLabel={radarLabel(scraper.radar_brand)} isAdmin={isAdmin} onEdit={() => onEdit(scraper)} onDelete={() => onDelete(scraper.id)} onRun={() => onRun(scraper.id)} />
+            <ScraperCard key={scraper.id} scraper={scraper} radarBrandLabel={radarLabel(scraper.radar_brand)} isAdmin={isAdmin} onEdit={() => onEdit(scraper)} onDelete={() => onDelete(scraper.id)} onRun={() => onRun(scraper.id)}
+              runRefusal={refusedRun === scraper.id ? t('workspaces.errors.pluginNotEnabled', { ns: 'common' }) : undefined} />
           ))}
           {syntheticPlugins.length > 0 ? (
             <section aria-labelledby="synthetic-sources-heading" className="pt-2">
@@ -215,6 +215,8 @@ export default function Scrapers() {
   const [selectedPlugin, setSelectedPlugin] = useState<PluginManifest | null>(null)
   // Set when a card's Edit opened the dialog: it shows just that app / page.
   const [focusAppId, setFocusAppId] = useState<string | undefined>(undefined)
+  // Set when a source tile presets the new app (the Bedrock web search page): the dialog opens on its add form.
+  const [addPreset, setAddPreset] = useState<AppConfig | undefined>(undefined)
   const [selectedGenerator, setSelectedGenerator] = useState<PluginManifest | null>(null)
   const [showJsonUpload, setShowJsonUpload] = useState(false)
   const [showCsvUpload, setShowCsvUpload] = useState(false)
@@ -239,12 +241,13 @@ export default function Scrapers() {
     saveMutation,
     deleteMutation,
     runMutation,
+    refusedRun,
   } = useScraperMutations()
   const scrapers = data?.scrapers ?? []
 
   const queryClient = useQueryClient()
   // A finished upload is the newest import run (docs/import-history.md).
-  const refreshImportHistory = () => void queryClient.invalidateQueries({ queryKey: importHistoryKey() })
+  const refreshImportHistory = useRefreshImportHistory()
   useOnClose(isManualImportOpen, refreshImportHistory)
   const deleteAppMutation = useMutation({
     mutationFn: ({
@@ -266,9 +269,10 @@ export default function Scrapers() {
     setIsCreating(true)
   }
 
-  const handleSelectPlugin = (plugin: PluginManifest) => {
+  const handleSelectPlugin = (plugin: PluginManifest, preset?: Readonly<AppConfig>) => {
     setShowTemplates(false)
     setFocusAppId(undefined)
+    setAddPreset(preset === undefined ? undefined : { ...preset })
     setSelectedPlugin(plugin)
   }
 
@@ -283,7 +287,7 @@ export default function Scrapers() {
   // from the save limits) keeps the draft open and shows why. Returns the
   // promise so the unsaved-changes guard's Save can wait for it.
   const handleSaveScraper = async (scraper: ScraperConfig) => {
-    await saveMutation.mutateAsync(scraper)
+    await saveMutation.mutateAsync({ scraper, rules: scraperWriteRules(editingScraper) })
     handleCloseEditor()
   }
   const saveError = saveErrorText(saveMutation.error, t('editor.saveFailed'))
@@ -318,8 +322,9 @@ export default function Scrapers() {
         onEdit={setEditingScraper}
         onDelete={setDeleteScraperId}
         onRun={(id) => runMutation.mutate(id)}
+        refusedRun={refusedRun}
         onEditPlugin={(plugin, appId) => {
-          setFocusAppId(appId); setSelectedPlugin(plugin)
+          setFocusAppId(appId); setAddPreset(undefined); setSelectedPlugin(plugin)
         }}
         onDeleteApp={(pluginId, appId) => setDeleteAppInfo({
           pluginId,
@@ -351,6 +356,7 @@ export default function Scrapers() {
         plugin={selectedPlugin}
         isAdmin={isAdmin}
         focusAppId={focusAppId}
+        addPreset={addPreset}
         onClose={() => setSelectedPlugin(null)}
       />}
 

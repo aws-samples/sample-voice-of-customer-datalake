@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from shared.categories_key import CATEGORIES_SETTINGS_KEY
 from shared.category_access import FALLBACK_CATEGORY
 from shared.converse import (
     BedrockThrottlingError,
@@ -34,10 +35,10 @@ from shared.feedback_dimensions import inferable_dimensions
 from shared.llm_json import first_json_object
 from shared.logging import logger, tracer
 from shared.model_config import get_active_model_id
+from shared.model_pick import NoModelAvailable
 from shared.prompt_safety import neutralise_tags
-
-# Where the settings API stores the admin's category configuration.
-CATEGORIES_SETTINGS_KEY = {'pk': 'SETTINGS#categories', 'sk': 'config'}
+from shared.workspace_config import get_config_item
+from shared.ws_repo import WorkspaceScope
 
 # Used when no categories are configured (moved verbatim from the processor;
 # api/test/test_streaming_categories_lockstep.py pins it against shared/api.py).
@@ -128,13 +129,14 @@ MAX_SUBCATEGORY_CHARS = 100
 # Category configuration
 # ============================================
 
-def load_categories_config(table: Any) -> list[dict]:
-    """Read the configured categories (uncached). Raises on a DynamoDB error.
+def load_categories_config(table: Any, scope: WorkspaceScope | None = None) -> list[dict]:
+    """Read the configured categories of ``scope``'s workspace (the deployment's without one; uncached): the
+    processor passes the scope of the feedback it categorises (since 7.08.00). Raises on a DynamoDB error.
 
     Entries without a usable ``name`` are dropped: they cannot be offered to the
     model nor matched against its answer.
     """
-    item = table.get_item(Key=CATEGORIES_SETTINGS_KEY).get('Item') or {}
+    item = get_config_item(table, 'categories', CATEGORIES_SETTINGS_KEY, scope, consistent=False)
     categories = item.get('categories')
     if not isinstance(categories, list):
         return []
@@ -373,8 +375,11 @@ def invoke_enrichment_llm(
     ``dimensions`` object (see ``build_dimensions_instruction``); without them the
     prompt is byte-identical to the one before dimensions existed.
 
-    ``BedrockThrottlingError`` propagates (callers retry); any other failure
-    yields empty insights with ``metadata.error`` so the review is still stored.
+    ``BedrockThrottlingError`` propagates (callers retry), and so does ``NoModelAvailable`` (the model check passes
+    no model of enrichment's walk; the category reprocess stops on it). The processor's ``converse_fn`` walks the data
+    path's order (``never_refused``: never refused by the check, only re-ordered and counted), so it never meets one;
+    Bedrock's own refusal is a failed call like any other. Any other failure yields empty insights with
+    ``metadata.error`` so the review is still stored.
     """
     start_time = datetime.now(UTC)
     user_prompt = USER_PROMPT_TEMPLATE.format(
@@ -387,19 +392,27 @@ def invoke_enrichment_llm(
     )
     active_model = get_active_model_id(ENRICHMENT_SURFACE)
     attempt = {'requested_model': active_model, 'prompt_version': PROMPT_VERSION}
-    try:
-        answer = (converse_fn or converse)(
+
+    def ask() -> ConverseResult | str:
+        return (converse_fn or converse)(
             prompt=user_prompt,
             system_prompt=SYSTEM_PROMPT,
             max_tokens=with_thinking_headroom(
                 ENRICHMENT_MAX_TOKENS + DIMENSION_OUTPUT_TOKENS * len(inferable_dimensions(dimensions_config))),
             temperature=0.1,
             model_id=active_model,
+            surface=ENRICHMENT_SURFACE,  # (its walk and its record are enrichment's: the model check)
             max_retries=5,
             raise_on_throttle=raise_on_throttle,
             max_continuations=0,
             step_name='feedback_enrichment',
         )
+
+    try:
+        answer = ask()
+        # (the model asked for, as converse names it: the resolved one when the model check moved it; a fall shows
+        # against model_name, its cause does not: the check's or capacity's)
+        attempt['requested_model'] = _requested_model(answer, active_model)
         llm_result = first_json_object(parse_llm_json_response(_answer_text(answer)))
         latency_ms = int((datetime.now(UTC) - start_time).total_seconds() * 1000)
         return {
@@ -408,6 +421,8 @@ def invoke_enrichment_llm(
         }
     except BedrockThrottlingError:
         raise
+    except NoModelAvailable:
+        raise  # (a refusal the caller answers: never an unexpected Bedrock error)
     except json.JSONDecodeError as e:
         logger.exception(f"Failed to parse Bedrock response: {e}")
         return {'insights': {}, 'metadata': {**attempt, 'error': str(e)}}
@@ -419,6 +434,13 @@ def invoke_enrichment_llm(
 def _answer_text(answer: ConverseResult | str) -> str:
     """The text of a converse answer (an injected ``converse_fn`` may return the bare text)."""
     return answer.text if isinstance(answer, ConverseResult) else answer
+
+
+def _requested_model(answer: ConverseResult | str, active: str) -> str:
+    """The model the call asked for (``ConverseResult.requested_model_id``: the resolved one when the model check moved
+    it to ``active``), else ``active``."""
+    requested = answer.requested_model_id if isinstance(answer, ConverseResult) else None
+    return requested or active
 
 
 def _answering_model(answer: ConverseResult | str, requested: str) -> str:
@@ -465,6 +487,7 @@ def _classification_answer(
         max_tokens=with_thinking_headroom(max_tokens),
         temperature=0.1,
         model_id=get_active_model_id(ENRICHMENT_SURFACE),
+        surface=ENRICHMENT_SURFACE,  # (its walk and its counts are enrichment's: the model check)
         max_retries=5,
         raise_on_throttle=True,
         max_continuations=0,
@@ -573,7 +596,10 @@ def run_enrichment(
 
     attributes = {
         'original_language': original_language,
-        'normalized_text': normalized_text if original_language != primary_language else None,
+        # (7.626.00: a translation that came back as the original, a failed one's fallback, stores no copy: the item is
+        # as one in the primary language, and every reader falls back to original_text)
+        'normalized_text': (normalized_text
+                            if original_language != primary_language and normalized_text != original_text else None),
         'category': preset_category or category,
         'subcategory': preset_subcategory or subcategory,
         'journey_stage': insights.get('journey_stage', 'unknown'),

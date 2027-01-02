@@ -64,6 +64,10 @@
     "label": "Datenansicht"
   },
   "title": "Daten-Explorer",
+  "workspaceAdminsOnly": {
+    "title": "Für die Admins dieses Arbeitsbereichs",
+    "body": "Nur die Admins von {{name}} können den Daten-Explorer darin verwenden. Bitten Sie einen von ihnen, Sie zum Admin des Arbeitsbereichs zu machen, oder öffnen Sie den Daten-Explorer außerhalb des Arbeitsbereichs, um die Daten der Bereitstellung zu sehen."
+  },
   "details": {
     "title": "Titel",
     "text": "Bewertung",
@@ -84,7 +88,7 @@
     "loading": "Datenqualität wird geladen…",
     "empty": "Kein Feedback in diesem Zeitraum.",
     "unratedShare": "{{share}} des Feedbacks in diesem Zeitraum ist noch nicht bewertet.",
-    "backfillHint": "Feedback, das vor der Bewertung gespeichert wurde, hat keine Stufe; eine Neuverarbeitung der Kategorien (Administration → Taxonomie) bewertet es.",
+    "backfillHint": "Feedback, das vor der Bewertung gespeichert wurde, hat keine Stufe; eine Neuverarbeitung der Kategorien (Administration → Taxonomie → Kategorien) bewertet es.",
     "chartTop_one": "Das Diagramm zeigt die aktivste Quelle; die Tabelle listet alle Quellen.",
     "chartTop_other": "Das Diagramm zeigt die {{count, number}} aktivsten Quellen; die Tabelle listet alle Quellen.",
     "partial": "Einige Daten konnten nicht rechtzeitig gelesen werden, daher können diese Zahlen niedriger als die tatsächlichen sein.",
@@ -137,10 +141,39 @@
   },
   "fields": {
     "title": "Felder",
+    "datasets": {
+      "label": "Datensatz",
+      "feedback": "Feedback",
+      "projects": "Projekte",
+      "documents": "Dokumente",
+      "personas": "Personas",
+      "aggregates": "Aggregate",
+      "settings": "Einstellungen",
+      "jobs": "Jobs",
+      "audit": "Audit"
+    },
     "description": "Was jedes gespeicherte Feld eines Feedback-Eintrags bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, was eine Quellrichtlinie „Schwärzen“ oder „Nur Zusammenfassung“ damit macht, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+    "datasetDescriptions": {
+      "projects": "Was jedes gespeicherte Attribut eines Projekts bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
+      "documents": "Was jedes gespeicherte Attribut eines Projektdokuments bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
+      "personas": "Was jedes gespeicherte Attribut einer Persona bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Keine Datenschutzrichtlinie einer Quelle wird darauf angewendet. Die Bedeutungen sind auf Englisch.",
+      "aggregates": "Was jedes Attribut der vorberechneten Zähler (der Gold-Metrikzeilen) bedeutet: sein Typ, welcher Schritt es setzt, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+      "settings": "Was jedes Attribut der Konfigurationszeilen bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+      "jobs": "Was jedes Attribut der Jobzeilen (Löschungen, Neuverarbeitungen, Exporte und ihre Sperren) bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch.",
+      "audit": "Was jedes Attribut der Auditzeilen (Tombstones, Löschungen, Schreibvorgänge und Aufbewahrungsläufe) bedeutet: sein Typ, welcher Schritt es setzt, ob es personenbezogene Daten enthält, und seine zulässigen Werte. Die Bedeutungen sind auf Englisch."
+    },
     "loading": "Felder werden geladen…",
     "empty": "Die API hat keine Felder geliefert.",
     "caption": "Felder eines Feedback-Eintrags ({{table}})",
+    "captions": {
+      "projects": "Felder eines Projekts ({{table}})",
+      "documents": "Felder eines Projektdokuments ({{table}})",
+      "personas": "Felder einer Persona ({{table}})",
+      "aggregates": "Felder einer Metrikzeile ({{table}})",
+      "settings": "Felder einer Konfigurationszeile ({{table}})",
+      "jobs": "Felder einer Jobzeile ({{table}})",
+      "audit": "Felder einer Auditzeile ({{table}})"
+    },
     "keyBadge": "Schlüssel",
     "redact": "Schwärzen: {{effect}}",
     "summaryOnly": "Nur Zusammenfassung: {{effect}}",

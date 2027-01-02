@@ -15,7 +15,12 @@ from jobs.retention import handler as worker
 from settings_handler import lambda_handler
 from shared.source_erasure import source_lock_key
 from shared.test.moto_s3 import create_versioned_bucket, version_keys
-from shared.test.moto_tables import create_aggregates_table_with_metric_index, create_pk_sk_table
+from shared.test.moto_tables import (
+    create_aggregates_table_with_metric_index,
+    create_pk_sk_table,
+    create_projects_table_with_type_index,
+    mark_review_registries_backfilled,
+)
 
 SOURCE = 'web_reviews_example_air'
 OTHER = 'support_tickets'
@@ -31,7 +36,14 @@ def aws():
         aggregates = create_aggregates_table_with_metric_index(worker.AGGREGATES_TABLE, resource)
         feedback = create_pk_sk_table(worker.FEEDBACK_TABLE, resource)
         create_pk_sk_table('test-radar', resource)
-        create_pk_sk_table(worker.PROJECTS_TABLE or 'test-projects', resource)
+        if worker.WORKSPACES_TABLE:  # every deployment has voc-workspaces: the run reads whether default migrates
+            create_pk_sk_table(worker.WORKSPACES_TABLE, resource)
+        if worker.JOBS_TABLE:  # (8.00.00, G75) both lineage passes read each project's jobs partition
+            create_pk_sk_table(worker.JOBS_TABLE, resource)
+        # With gsi1-by-type, as core-stack.ts (7.48.00), and the review registries' backfill marker, which the lineage
+        # pass requires since 7.93.00.
+        mark_review_registries_backfilled(
+            create_projects_table_with_type_index(worker.PROJECTS_TABLE or 'test-projects', resource))
         invoke = MagicMock()
         with patch.object(settings_handler, 'aggregates_table', aggregates), \
                 patch.object(settings_handler, 'RETENTION_FUNCTION', 'voc-retention'), \
@@ -40,7 +52,9 @@ def aws():
                 patch.object(worker, 'get_s3_client', return_value=s3), \
                 patch.object(worker, 'RAW_DATA_BUCKET', BUCKET), \
                 patch.object(worker, 'RADAR_TABLE', 'test-radar'), \
-                patch.object(worker, 'PROJECTS_TABLE', worker.PROJECTS_TABLE or 'test-projects'):
+                patch.object(worker, 'PROJECTS_TABLE', worker.PROJECTS_TABLE or 'test-projects'), \
+                patch.object(worker, 'CONVERSATIONS_TABLE', ''), patch.object(worker, 'MEMORY_TABLE', ''):
+            # (No voc-conversations or voc-memory in this world: their citation walk is test_review_reach.py's.)
             yield {'aggregates': aggregates, 'feedback': feedback, 's3': s3, 'invoke': invoke}
 
 

@@ -1,0 +1,63 @@
+{
+  "description": "invalid agent run wait not a run",
+  "ctx": {
+    "isAdmin": true,
+    "packsAllowed": [
+      "core",
+      "insights",
+      "project",
+      "forms",
+      "prioritization",
+      "scrapers",
+      "settings",
+      "memory",
+      "agents",
+      "company"
+    ]
+  },
+  "plan": {
+    "schema": "voc-plan/1",
+    "goal": "Cancel an earlier triage run and wait for a run",
+    "steps": [
+      {
+        "id": "s1",
+        "pack": "agents",
+        "kind": "write",
+        "title": "Cancel the earlier triage run",
+        "write": {
+          "tool": "cancel_agent_run",
+          "args": {
+            "agent_id": "ag_triage",
+            "run_id": "ar_0123456789abcdef0123"
+          }
+        },
+        "produces": [
+          "run_id"
+        ]
+      },
+      {
+        "id": "s2",
+        "pack": "agents",
+        "kind": "wait",
+        "after": [
+          "s1"
+        ],
+        "title": "Wait for the triage run",
+        "wait": {
+          "for": "agent_run",
+          "agent_id": "ag_triage",
+          "run_id": "{{s1.run_id}}",
+          "timeout_minutes": 30
+        }
+      }
+    ]
+  },
+  "valid": false,
+  "errors": [
+    {
+      "step": "s2",
+      "field": "wait.run_id"
+    }
+  ],
+  "needs_args_schema": false
+}

@@ -33,11 +33,11 @@ def _needs_human_run(env, lambda_context, payload: dict | None = LOOP_STOP, **ru
         sets['needs_human'] = payload
     names = {f'#a{i}': key for i, key in enumerate(sets)}
     values = {f':v{i}': value for i, value in enumerate(sets.values())}
-    env.agents.update_item(Key=store.run_key(agent_id, run_id),
+    env.agents.update_item(Key=store.run_key(agent_id, run_id, workspace=None),
                            UpdateExpression='SET ' + ', '.join(f'#a{i} = :v{i}' for i in range(len(sets)))
                            + ' REMOVE gsi1pk, gsi1sk',
                            ExpressionAttributeNames=names, ExpressionAttributeValues=values)
-    env.agents.update_item(Key=store.agent_key(agent_id), UpdateExpression='REMOVE active_run_id SET last_run_status = :s',
+    env.agents.update_item(Key=store.agent_key(agent_id, workspace=None), UpdateExpression='REMOVE active_run_id SET last_run_status = :s',
                            ExpressionAttributeValues={':s': 'needs_human'})
     env.sfn.start_execution.reset_mock()
     return agent_id, run_id
@@ -48,19 +48,19 @@ def _decide(lambda_context, agent_id: str, run_id: str, body: object, **kwargs) 
 
 
 def _run(env, agent_id: str, run_id: str) -> dict:
-    row = store.get_run(env.agents, agent_id, run_id)
+    row = store.get_run(env.agents, agent_id, run_id, workspace=None)
     assert row is not None
     return row
 
 
 def _agent(env, agent_id: str) -> dict:
-    row = store.get_agent(env.agents, agent_id)
+    row = store.get_agent(env.agents, agent_id, workspace=None)
     assert row is not None
     return row
 
 
 def _summaries(env, run_id: str) -> list[str]:
-    return [event['summary'] for event in store.list_events(env.agents, run_id, after=0, limit=200)]
+    return [event['summary'] for event in store.list_events(env.agents, run_id, after=0, limit=200, workspace=None)]
 
 
 class TestTheRunView:
@@ -124,7 +124,7 @@ class TestRefusals:
     def test_another_active_run_of_the_agent_is_409(self, lambda_context):
         with _api() as env:
             agent_id, run_id = _needs_human_run(env, lambda_context)
-            env.agents.update_item(Key=store.agent_key(agent_id), UpdateExpression='SET active_run_id = :r',
+            env.agents.update_item(Key=store.agent_key(agent_id, workspace=None), UpdateExpression='SET active_run_id = :r',
                                    ExpressionAttributeValues={':r': 'ar_eeeeeeeeeeee'})
             status, body = _decide(lambda_context, agent_id, run_id, {'decision': 'accept'})
             assert (status, body['error']) == (409, 'This agent already has a run in progress')
@@ -141,8 +141,9 @@ class TestStop:
             run = body['run']
             assert (run['status'], run['finished_at'], run['actions'], run['needs_human']) == (
                 'completed', FINISHED_AT, [], None)
+            # `by` is None for a person's decision (the AI judge's says ai_judge, 8.00.00).
             assert {k: v for k, v in run['decision'].items() if k != 'at'} == {
-                'decision': 'stop', 'note': None, 'by_username': 'alice'}
+                'decision': 'stop', 'note': None, 'by_username': 'alice', 'by': None}
             assert run['decision']['at']
             env.sfn.start_execution.assert_not_called()
             assert _summaries(env, run_id)[-1] == 'Closed by alice: no further action.'
@@ -154,7 +155,7 @@ class TestStop:
             agent_id, run_id = _needs_human_run(env, lambda_context, END_STOP,
                                                 error='Needs a human: the workflow asks for a human.')
             store.append_event(env.agents, agent_id, run_id, 'decision',
-                               'Needs a human: the workflow asks for a human.', now=store.utc_now())
+                               'Needs a human: the workflow asks for a human.', now=store.utc_now(), workspace=None)
             run = _decide(lambda_context, agent_id, run_id, {'decision': 'stop'})[1]['run']
 
             assert (run['status'], run['error']) == ('completed', None)
@@ -180,6 +181,20 @@ class TestStop:
             agent_id, run_id = _needs_human_run(env, lambda_context)
             assert _decide(lambda_context, agent_id, run_id, {'decision': 'stop'})[0] == 200
             assert _decide(lambda_context, agent_id, run_id, {'decision': 'stop'})[0] == 409
+
+    def test_an_accept_the_judge_recommends_at_an_end_step_completes_the_run(self, lambda_context):
+        # 8.00.00: `ai_then_human` at the end step that asks for a person; the person keeps the judge's accept
+        recommended = {**END_STOP, 'judge': {'by': 'ai_judge', 'status': 'recommended', 'decision': 'accept',
+                                             'rationale': 'Minor gaps.'}}
+        with _api() as env:
+            agent_id, run_id = _needs_human_run(env, lambda_context, recommended)
+            assert _call(lambda_context, 'GET', f'/agents/{agent_id}/runs/{run_id}')[1]['run']['actions'] == [
+                'accept', 'stop']
+            status, body = _decide(lambda_context, agent_id, run_id, {'decision': 'accept', 'note': 'Ship it.'})
+            assert status == 200
+            assert (body['run']['status'], body['run']['decision']['decision']) == ('completed', 'accept')
+            env.sfn.start_execution.assert_not_called()  # nothing is left to run after an end step
+            assert _summaries(env, run_id)[-1] == 'alice decided: accept the work and complete the run — Ship it.'
 
 
 class TestResume:

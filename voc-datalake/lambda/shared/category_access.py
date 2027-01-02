@@ -9,10 +9,15 @@ Model:
 
 - An access row in the aggregates table, ``pk='CATEGORY_ACCESS'``,
   ``sk='USER#{sub}'``, ``{categories: ['*'] | [names...], updated_by,
-  updated_at}``.
+  updated_at}``; inside a workspace its own, ``WS#{ws}#CATEGORY_ACCESS``
+  (``access_key``), set by that workspace's admins. A workspace never reads the
+  deployment's row.
 - **No row means every category.** Deploying this module therefore hides
   nothing from anyone until an admin restricts a user.
-- Workspace admins always see every category.
+- Who sees every category depends on where the request acts (``sees_every_category``): deployment-wide, the
+  deployment's admins (its ``admins`` group, acting as themselves); inside a workspace, that workspace's admins (its
+  ``admin`` role: a member admin, or a platform admin who entered), and the deployment's ``admins`` group grants
+  nothing there (TENETS.md tenet 6: a workspace is administered as if it were its own service).
 - A category's product owners (``owners[].sub`` in the categories config) see
   that category even when their row does not list it.
 - A restricted caller sees an item only when its category is in scope. An item
@@ -28,20 +33,30 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from shared.project_access import Caller
+from shared.scoped_keys import scoped_pk
+from shared.source_keys import source_key_or_name
+from shared.ws_repo import USER_PARTITION_PREFIX
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 ACCESS_PK: Final = 'CATEGORY_ACCESS'
-ACCESS_SK_PREFIX: Final = 'USER#'
+ACCESS_SK_PREFIX: Final = USER_PARTITION_PREFIX
 WILDCARD: Final = '*'
 FALLBACK_CATEGORY: Final = 'other'
 MAX_ACCESS_CATEGORIES: Final = 50
 
 
-def access_key(subject: str) -> dict[str, str]:
-    """The aggregates-table key of ``subject``'s access row."""
-    return {'pk': ACCESS_PK, 'sk': f'{ACCESS_SK_PREFIX}{subject}'}
+def access_key(subject: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The aggregates-table key of ``subject``'s access row: the deployment's (``CATEGORY_ACCESS``), or, inside a
+    workspace, that workspace's own (``WS#{ws}#CATEGORY_ACCESS``, shared/scoped_keys.py ``scoped_pk``). A workspace
+    reads only its own row, never the deployment's: no row there means every category (the owner's 2026-12-07
+    choice (a), docs/multi-workspace.md "Category access per workspace"). ``workspace`` has no default (8.00.00
+    review): every caller names the scope it means."""
+    return {'pk': scoped_pk(workspace, ACCESS_PK), 'sk': f'{ACCESS_SK_PREFIX}{subject}'}
 
 
 @dataclass(frozen=True)
@@ -123,11 +138,16 @@ def admits(scope: CategoryScope, category: object) -> bool:
 
 
 def admits_source(scope: CategoryScope, source: object) -> bool:
-    """True when ``scope``'s SOURCE rule may see reviews from ``source`` (a ``source_platform``)."""
+    """True when ``scope``'s SOURCE rule may see reviews from ``source`` (a ``source_platform``).
+
+    A grant or a restriction names a source id; a source whose name is outside the id format (a scraper's ``Shop
+    Reviews``) is matched by its key (``shop_reviews``, shared/source_keys.py) as well as by its name, so the source
+    is never hidden under one form of its name and shown under the other (8.00.00)."""
     name = source if isinstance(source, str) else ''
+    forms = {name, source_key_or_name(name)}
     if scope.source_allow is not None:
-        return name in scope.source_allow
-    return name not in scope.source_deny
+        return not forms.isdisjoint(scope.source_allow)
+    return forms.isdisjoint(scope.source_deny)
 
 
 def admits_item(scope: CategoryScope, item: Mapping[str, Any]) -> bool:
@@ -187,12 +207,27 @@ def stored_categories(access_row: Mapping[str, Any] | None) -> list[str] | None:
     return [name for name in raw if isinstance(name, str) and name]
 
 
-def needs_categories_config(caller: Caller, access_row: Mapping[str, Any] | None) -> bool:
+def sees_every_category(caller: Caller, *, workspace_admin: bool | None = None) -> bool:
+    """Whether ``caller`` sees every category and source whatever their access row says.
+
+    ``workspace_admin`` None: the request names no workspace, and the deployment's ``admins`` group acting as
+    themselves decides (``caller.is_admin``). A bool: the request acts inside a workspace, and only that workspace's
+    admin role decides (the caller's resolved role there, shared/workspace.py ``is_workspace_admin``); the
+    deployment's ``admins`` group grants nothing inside a workspace. A delegated caller (an MCP credential, an agent,
+    a plan step) never does: it acts as its person's access row.
+    """
+    if caller.delegated:
+        return False
+    return caller.is_admin if workspace_admin is None else workspace_admin
+
+
+def needs_categories_config(caller: Caller, access_row: Mapping[str, Any] | None, *,
+                            workspace_admin: bool | None = None) -> bool:
     """True when ``resolve_scope`` will consult the categories config (owner grants).
 
     Lets the gate skip that read for admins, unrestricted rows and no-row callers.
     """
-    if (caller.is_admin and not caller.delegated) or not caller.subject:
+    if sees_every_category(caller, workspace_admin=workspace_admin) or not caller.subject:
         return False
     names = stored_categories(access_row)
     return names is not None and WILDCARD not in names
@@ -211,9 +246,10 @@ def stored_sources(access_row: Mapping[str, Any] | None) -> list[str] | None:
     return [name for name in raw if isinstance(name, str) and name]
 
 
-def needs_restricted_sources(caller: Caller, access_row: Mapping[str, Any] | None) -> bool:
+def needs_restricted_sources(caller: Caller, access_row: Mapping[str, Any] | None, *,
+                             workspace_admin: bool | None = None) -> bool:
     """True when ``resolve_scope`` will consult the restricted source ids (no explicit grant)."""
-    if (caller.is_admin and not caller.delegated) or not caller.subject:
+    if sees_every_category(caller, workspace_admin=workspace_admin) or not caller.subject:
         return False
     return stored_sources(access_row) is None
 
@@ -234,6 +270,8 @@ def resolve_scope(
     access_row: Mapping[str, Any] | None,
     categories_config: Iterable[Any],
     restricted_sources: Iterable[str] = (),
+    *,
+    workspace_admin: bool | None = None,
 ) -> CategoryScope:
     """The scope ``caller`` sees, from their access row, the categories config and the
     ids of the restricted sources.
@@ -242,9 +280,10 @@ def resolve_scope(
     plus the ones the caller owns; a malformed ``categories`` fails closed (owned
     only). Source rule: ``sources: ['*']`` = every source incl. restricted ones; a
     list = exactly those; no ``sources`` field (or no row) = every source that is
-    not restricted. Admins (not delegated) see everything.
+    not restricted. An admin of where the request acts sees everything (``sees_every_category``:
+    ``workspace_admin`` None deployment-wide, the workspace's admin role inside one).
     """
-    if caller.is_admin and not caller.delegated:
+    if sees_every_category(caller, workspace_admin=workspace_admin):
         return UNRESTRICTED
     if not caller.subject:
         return NOTHING

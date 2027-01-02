@@ -9,7 +9,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Send, X } from 'lucide-react'
-import LoadFailed from '../../components/LoadFailed/LoadFailed'
+import ParticipantsReadFailed, { ParticipantsAdminOnly } from '../Participants/ParticipantsReadFailed'
+import { useManagesParticipants } from '../Participants/useManagesParticipants'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { ProjectParticipants } from '../../api/participantsSchema'
 import AskComposer from '../Participants/AskComposer'
@@ -80,13 +81,21 @@ function useUnlink(projectId: string) {
 }
 
 export default function ParticipantsTab({ projectId, canEdit }: Readonly<{ projectId: string; canEdit: boolean }>) {
+  // Only the scope's participants administrators read them (shared/participants_access.py): anyone else is told so,
+  // without a read the API would refuse (the 8.00.00 post-deploy sweep: an editor's tab answered 403).
+  if (!useManagesParticipants()) return <ParticipantsAdminOnly />
+  return <ParticipantsPanel projectId={projectId} canEdit={canEdit} />
+}
+
+/** The tab for a participants administrator (named apart from the `ProjectParticipants` type it reads). */
+function ParticipantsPanel({ projectId, canEdit }: Readonly<{ projectId: string; canEdit: boolean }>) {
   const { t } = useTranslation('participants')
   const [composing, setComposing] = useState(false)
   const linked = useQuery({ queryKey: participantsKeys.project(projectId), queryFn: () => participantsApi.getProject(projectId) })
   const unlink = useUnlink(projectId)
 
   if (linked.isPending) return <p role="status" className="text-sm text-muted">{t('loading')}</p>
-  if (linked.isError) return <LoadFailed onRetry={() => void linked.refetch()} retrying={linked.isFetching} message={t('project.loadFailed')} />
+  if (linked.isError) return <ParticipantsReadFailed error={linked.error} onRetry={() => void linked.refetch()} retrying={linked.isFetching} message={t('project.loadFailed')} />
   const data = linked.data
 
   return (

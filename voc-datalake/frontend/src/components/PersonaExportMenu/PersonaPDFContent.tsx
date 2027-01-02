@@ -39,6 +39,9 @@ function HeaderSection({ persona }: PersonaPDFContentProps) {
         <img
           src={persona.avatar_url}
           alt={persona.name}
+          // Its size only: the PDF capture draws it at once, so it is never lazy or decoded late.
+          width={80}
+          height={80}
           style={{
             width: '80px',
             height: '80px',

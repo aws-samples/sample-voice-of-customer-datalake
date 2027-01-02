@@ -1,8 +1,9 @@
 /**
- * Test fixtures for the tool catalogue (imported by *.test.ts only).
+ * Test fixtures for the tool catalogue (imported by *.test.ts, and by the eval harness, src/evals/runner.ts, whose
+ * tools answer from a case's fixtures).
  */
-import type { BaseEvent } from '@ag-ui/core';
-import type { ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
+import type { BaseEvent, EventType } from '@ag-ui/core';
+import type { ConverseCommand, ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 import { expect } from 'vitest';
 import type { PageContext, PageKind } from '../contract.js';
 import type { AssistantRunContext, ClientToolDefinition, ServerToolDefinition } from '../types.js';
@@ -52,6 +53,7 @@ export function fakeDeps(routes: Record<string, unknown> = {}, overrides: Partia
     // Found, without details: a connector test that does not stub the store sees no extra card text.
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
     readSourceRun: () => Promise.resolve(UNSET_ROW.value),
+    readRecentSourceRuns: () => Promise.resolve([]),
     // A fixed clock and an instant pause: a polling tool's loop runs without real waits.
     nowMs: () => 1_000_000,
     sleep: () => Promise.resolve(),
@@ -137,6 +139,11 @@ export async function expectRefusedBeforeInvoke(
   expect(deps.calls).toStrictEqual([]);
 }
 
+/** The system prompt a Converse command carried, as one text ('' without one). */
+export function converseSystemText(command: ConverseCommand | undefined): string {
+  return command?.input.system?.map((block) => ('text' in block ? block.text : '')).join('') ?? '';
+}
+
 /** A non-streaming Converse answer with this text (consult_personas, the persona round); optional thinking first. */
 export function converseAnswer(text: string, reasoning?: string): ConverseCommandOutput {
   return {
@@ -151,4 +158,9 @@ export function converseAnswer(text: string, reasoning?: string): ConverseComman
     metrics: { latencyMs: 1 },
     $metadata: {},
   };
+}
+
+/** The events of one type a run emitted, as plain records (a spec reads their fields by name). */
+export function eventsOfType(events: readonly BaseEvent[], type: EventType): Record<string, unknown>[] {
+  return events.filter((event) => event.type === type).map((event) => ({ ...event }));
 }

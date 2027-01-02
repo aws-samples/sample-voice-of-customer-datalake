@@ -60,7 +60,7 @@ def _add(call, statement, *, scope='company', claims=ADMIN_CLAIMS, kind='product
 
 
 def _restrict(world, sub, categories=('technical_support',)):
-    world.aggregates.put_item(Item={**access_key(sub), 'categories': list(categories)})
+    world.aggregates.put_item(Item={**access_key(sub, workspace=None), 'categories': list(categories)})
 
 
 def _statements(body, key='items'):

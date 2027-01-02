@@ -48,7 +48,9 @@ from shared.company_context import (
 from shared.design_components import clean_components, merge_by_key, merge_components
 from shared.prompt_safety import injection_findings, neutralise_tags
 from shared.scope_names import DESIGN_TOKEN_GROUPS
+from shared.scoped_keys import scoped_object_key
 from shared.text_clip import collapse_whitespace
+from shared.ws_repo import WorkspaceScope
 
 SOURCES = ('computed_styles', 'repo_files', 'figma', 'html', 'screenshot')
 LOGO_CONTENT_TYPES = ('image/png', 'image/jpeg', 'image/webp')
@@ -56,6 +58,18 @@ LOGO_CONTENT_TYPES = ('image/png', 'image/jpeg', 'image/webp')
 LOGO_PREVIEW_PREFIX = 'company-context/design/logo_preview_'
 #: Where a website reference's copied icons are stored (``icons_<ref id>/<digest>.<ext>``, shared/design_icons.py).
 ICONS_PREFIX = 'company-context/design/icons_'
+
+
+def logo_preview_prefix(workspace: WorkspaceScope | None) -> str:
+    """``LOGO_PREVIEW_PREFIX`` of a scope: the deployment's, or under the workspace's own ``ws/{ws}/``."""
+    return scoped_object_key(workspace, LOGO_PREVIEW_PREFIX)
+
+
+def icons_prefix(workspace: WorkspaceScope | None) -> str:
+    """``ICONS_PREFIX`` of a scope: the deployment's, or under the workspace's own ``ws/{ws}/``."""
+    return scoped_object_key(workspace, ICONS_PREFIX)
+
+
 VALUE_GROUPS = {'colors': is_css_color, 'spacing': is_css_length, 'radius': is_css_length}
 _SECTION_TITLE_CHARS = 120
 #: A remote image in the guidelines (markdown or an HTML tag) would be hotlinked wherever they are shown.
@@ -123,8 +137,12 @@ def _guidelines(raw: object) -> str:
     return '' if injection_findings(text) else neutralise_tags(text)
 
 
-def clean_logo(raw: object) -> dict | None:
+def clean_logo(raw: object, *, preview_prefix: str = LOGO_PREVIEW_PREFIX) -> dict | None:
     """``{source_url, content_type, preview_key?, rendered?}`` for an https raster candidate, else None.
+
+    ``preview_prefix``: where the reference's scope keeps its previews (``logo_preview_prefix``); a preview key
+    outside it is dropped. A model's proposal is cleaned with the deployment's, and its keys are replaced when the
+    reference is read (shared/design_logo.py ``store_preview``).
 
     ``rendered: True`` (a bool only; anything else is dropped) marks the PNG the capture worker rendered
     from an SVG logo in the browser: ``source_url`` is then the SVG's address and ``content_type`` the
@@ -142,10 +160,10 @@ def clean_logo(raw: object) -> dict | None:
         return None
     logo: dict[str, Any] = {'source_url': url, 'content_type': content_type}
     preview = raw.get('preview_key')
-    if isinstance(preview, str) and preview.startswith(LOGO_PREVIEW_PREFIX) and '..' not in preview:
+    if isinstance(preview, str) and preview.startswith(preview_prefix) and '..' not in preview:
         logo['preview_key'] = preview
     svg = raw.get('svg_preview_key')
-    if isinstance(svg, str) and svg.startswith(LOGO_PREVIEW_PREFIX) and svg.endswith('.svg') and '..' not in svg:
+    if isinstance(svg, str) and svg.startswith(preview_prefix) and svg.endswith('.svg') and '..' not in svg:
         logo['svg_preview_key'] = svg
     if raw.get('rendered') is True:
         logo['rendered'] = True

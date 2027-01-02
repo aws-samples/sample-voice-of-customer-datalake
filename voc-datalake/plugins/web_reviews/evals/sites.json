@@ -1,0 +1,258 @@
+{
+  "description": "Review pages the Web Reviews site eval reads (scripts/evals/web_reviews_sites.py), page 1 only, once per method: inputs only. `expect`: what the plugin should get, `unknown` unless it is a documented property (`login`: the site asks signed-out visitors to sign in; `official_api_only`: the site's terms allow reading its reviews through its official API only, so the eval runs no reading method on it). `structured`: a documented feed or official API of the site. The eval measures the rest (the bot management, each method's outcome) in its own run and writes it under the git-ignored web-reviews-eval/ only.",
+  "defaults": {
+    "max_pages": 1,
+    "max_reviews": 20
+  },
+  "sites": [
+    {
+      "id": "trustpilot",
+      "site": "Trustpilot",
+      "url": "https://www.trustpilot.com/review/www.amazon.com",
+      "subject": "Amazon (amazon.com)",
+      "expect": "unknown",
+      "structured": [
+        {
+          "kind": "official_api",
+          "url": "https://developers.trustpilot.com/",
+          "needs_secret": true,
+          "notes": "Business API needs an API key"
+        }
+      ]
+    },
+    {
+      "id": "trustpilot_uk",
+      "site": "Trustpilot UK",
+      "url": "https://uk.trustpilot.com/review/www.amazon.co.uk",
+      "subject": "Amazon UK",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "yelp",
+      "site": "Yelp",
+      "url": "https://www.yelp.com/biz/pike-place-market-seattle",
+      "subject": "Pike Place Market Seattle",
+      "expect": "official_api_only",
+      "official_api_only": true,
+      "notes": "Official API only: the Yelp Fusion API (an API key).",
+      "structured": [
+        {
+          "kind": "official_api",
+          "url": "https://docs.developer.yelp.com/",
+          "needs_secret": true,
+          "notes": "Yelp Fusion API: an API key"
+        }
+      ]
+    },
+    {
+      "id": "yellowpages",
+      "site": "Yellow Pages",
+      "url": "https://www.yellowpages.com/seattle-wa/mip/pike-place-market-503607249",
+      "subject": "Pike Place Market Seattle",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "g2",
+      "site": "G2",
+      "url": "https://www.g2.com/products/amazon-connect/reviews",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "capterra",
+      "site": "Capterra",
+      "url": "https://www.capterra.com/p/234575/Amazon-Connect/reviews/",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "trustradius",
+      "site": "TrustRadius",
+      "url": "https://www.trustradius.com/products/amazon-connect/reviews",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "gartner",
+      "site": "Gartner Peer Insights",
+      "url": "https://www.gartner.com/reviews/product/amazon-connect",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "softwareadvice",
+      "site": "Software Advice",
+      "url": "https://www.softwareadvice.com/call-center/amazon-connect-profile/reviews/",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "getapp",
+      "site": "GetApp",
+      "url": "https://www.getapp.com/it-communications-software/a/amazon-connect/reviews/",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "sourceforge",
+      "site": "SourceForge",
+      "url": "https://sourceforge.net/software/product/Amazon-Connect/",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "peerspot",
+      "site": "PeerSpot",
+      "url": "https://www.peerspot.com/products/amazon-connect-reviews",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "aws_marketplace",
+      "site": "AWS Marketplace",
+      "url": "https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-swmfldimompjy",
+      "subject": "Amazon Connect Customer",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "glassdoor",
+      "site": "Glassdoor",
+      "url": "https://www.glassdoor.com/Reviews/Amazon-Reviews-E6036.htm",
+      "subject": "Amazon (employer)",
+      "expect": "login",
+      "structured": []
+    },
+    {
+      "id": "indeed",
+      "site": "Indeed",
+      "url": "https://www.indeed.com/cmp/Amazon.com/reviews",
+      "subject": "Amazon.com (employer)",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "tripadvisor",
+      "site": "Tripadvisor",
+      "url": "https://www.tripadvisor.com/Attraction_Review-g60878-d123109-Reviews-Space_Needle-Seattle_Washington.html",
+      "subject": "Space Needle Seattle",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "booking",
+      "site": "Booking.com",
+      "url": "https://www.booking.com/hotel/us/fairmont-olympic.html",
+      "subject": "Fairmont Olympic Hotel Seattle",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "expedia",
+      "site": "Expedia",
+      "url": "https://www.expedia.com/Seattle-Hotels-Fairmont-Olympic-Hotel.h20230.Hotel-Information",
+      "subject": "Fairmont Olympic Hotel Seattle",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "amazon_reviews",
+      "site": "Amazon.com product reviews",
+      "url": "https://www.amazon.com/Echo-Dot-3rd-Gen-Charcoal/product-reviews/B0939T344Z",
+      "subject": "Echo Dot (3rd Gen)",
+      "expect": "login",
+      "structured": []
+    },
+    {
+      "id": "reddit",
+      "site": "Reddit",
+      "url": "https://www.reddit.com/r/aws/comments/g562r9/recent_review_or_experiences_with_amazon_connect/",
+      "subject": "Amazon Connect",
+      "expect": "official_api_only",
+      "official_api_only": true,
+      "notes": "Official API only: the Reddit Data API (an OAuth app).",
+      "structured": [
+        {
+          "kind": "official_api",
+          "url": "https://support.reddithelp.com/hc/en-us/articles/16160319875092-Reddit-Data-API-Wiki",
+          "needs_secret": true,
+          "notes": "Reddit Data API: an OAuth app"
+        }
+      ]
+    },
+    {
+      "id": "hackernews",
+      "site": "Hacker News",
+      "url": "https://news.ycombinator.com/item?id=13976567",
+      "subject": "Amazon Connect launch thread",
+      "expect": "unknown",
+      "structured": [
+        {
+          "kind": "json",
+          "url": "https://hacker-news.firebaseio.com/v0/item/13976567.json",
+          "count_path": "kids",
+          "needs_secret": false,
+          "docs": "https://github.com/HackerNews/API"
+        }
+      ]
+    },
+    {
+      "id": "producthunt",
+      "site": "Product Hunt",
+      "url": "https://www.producthunt.com/products/aws/reviews",
+      "subject": "AWS",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "sitejabber",
+      "site": "Sitejabber",
+      "url": "https://www.smartcustomer.com/reviews/amazon.com",
+      "subject": "Amazon (amazon.com)",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "consumeraffairs",
+      "site": "ConsumerAffairs",
+      "url": "https://www.consumeraffairs.com/online/amazon.html",
+      "subject": "Amazon (amazon.com)",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "bbb",
+      "site": "BBB",
+      "url": "https://www.bbb.org/us/wa/seattle/profile/ecommerce/amazoncom-1296-7039385/customer-reviews",
+      "subject": "Amazon.com",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "infotech",
+      "site": "Info-Tech SoftwareReviews",
+      "url": "https://www.infotech.com/software-reviews/products/amazon-amazon-connect?c_id=355",
+      "subject": "Amazon Connect",
+      "expect": "unknown",
+      "structured": []
+    },
+    {
+      "id": "clutch",
+      "site": "Clutch",
+      "url": "https://clutch.co/profile/mission-cloud",
+      "subject": "Mission Cloud (AWS partner)",
+      "expect": "unknown",
+      "structured": []
+    }
+  ]
+}

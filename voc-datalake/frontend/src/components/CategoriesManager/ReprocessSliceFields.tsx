@@ -3,18 +3,23 @@
  * date range on the processed or the review date), the sources, the categories, and whether
  * manual corrections are overwritten.
  *
- * Sources are the ones the server knows to have data (`GET /settings/erasure` → `sources`, the
- * list the source erasure picker uses); categories are typed, so a category that is no longer
- * configured (the usual reason to reprocess) can still be named.
+ * Sources are the ones the server knows for the scope (`GET /settings/categories/reprocess` →
+ * `sources`, 8.00.00: its profiles and counted sources, read under the reprocess route's own gate,
+ * so a platform admin who entered a workspace gets them as its admins do); categories are typed,
+ * so a category that is no longer configured (the usual reason to reprocess) can still be named.
+ * The source list is the panel's scope's: beside a workspace's categories the workspace's own
+ * sources (the request carries its `X-Workspace-Id`, as the job's start does), in Administration
+ * the deployment's.
  *
  * @module components/CategoriesManager/ReprocessSliceFields
  */
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ALL_TIME_CUSTOM_DAYS, MAX_CUSTOM_DAYS } from '../../api/baseUrl'
+import type { RequestScope } from '../../api/baseUrl'
 import { MAX_SLICE_VALUES } from '../../api/reprocessApi'
 import type { ReprocessDateBasis } from '../../api/reprocessApi'
-import { useErasableSources } from '../SourcesManager/useErasureJobs'
+import { useReprocessSources } from './useReprocessJob'
 import { parseList } from './reprocessForm'
 import type { ReprocessForm, WindowKind } from './reprocessForm'
 
@@ -86,9 +91,14 @@ function TooManyValues({ selected }: Readonly<{ selected: number }>) {
   return <p role="alert" className="text-xs text-danger mt-1">{t('categoriesManager.reprocess.tooManyValues', { selected, max: MAX_SLICE_VALUES })}</p>
 }
 
-function SourcePicker({ selected, onChange }: Readonly<{ selected: readonly string[]; onChange: Change }>) {
+function SourcePicker({ selected, onChange, scope }: Readonly<{
+  selected: readonly string[]; onChange: Change; scope: RequestScope
+}>) {
   const { t } = useTranslation('components')
-  const { data: sources = [] } = useErasableSources()
+  const { data, isError } = useReprocessSources(scope)
+  // (a list the server could not read, or a failed read: say so, never hide the slice silently)
+  if (isError || data === null) return <p role="note" className="text-xs text-warn">{t('categoriesManager.reprocess.sourcesUnread')}</p>
+  const sources = data ?? []
   if (sources.length === 0) return null
   const toggle = (source: string, on: boolean) =>
     onChange({ sources: on ? [...selected, source] : selected.filter((value) => value !== source) })
@@ -110,10 +120,12 @@ function SourcePicker({ selected, onChange }: Readonly<{ selected: readonly stri
   )
 }
 
-export default function ReprocessSliceFields({ form, onChange, invalid }: Readonly<{
+export default function ReprocessSliceFields({ form, onChange, invalid, sourcesScope = 'deployment' }: Readonly<{
   form: ReprocessForm
   onChange: Change
   invalid: boolean
+  /** Whose sources the slice offers: the workspace's beside its categories, the deployment's in Administration. */
+  sourcesScope?: RequestScope
 }>) {
   const { t } = useTranslation('components')
   const categoriesId = useId()
@@ -132,7 +144,7 @@ export default function ReprocessSliceFields({ form, onChange, invalid }: Readon
       {form.windowKind === 'days'
         ? <DaysField form={form} onChange={onChange} invalid={invalid} />
         : <RangeFields form={form} onChange={onChange} invalid={invalid} />}
-      <SourcePicker selected={form.sources} onChange={onChange} />
+      <SourcePicker selected={form.sources} onChange={onChange} scope={sourcesScope} />
       <div>
         <label htmlFor={categoriesId} className="block text-xs font-medium text-text-strong mb-1">{t('categoriesManager.reprocess.categoriesLabel')}</label>
         <input id={categoriesId} type="text" value={form.categoriesInput} className="input py-1.5 w-full max-w-md"

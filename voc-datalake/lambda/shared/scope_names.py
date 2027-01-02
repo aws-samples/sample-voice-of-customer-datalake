@@ -34,6 +34,8 @@ from typing import Any, Final
 from shared.category_access import FALLBACK_CATEGORY, CategoryScope, admits
 from shared.category_gate import read_categories_config
 from shared.display_labels import category_label, mapping_entries, subcategory_label
+from shared.review_quotes import WORD
+from shared.ws_repo import WorkspaceScope
 
 __all__ = [
     'HIDE_ALL',
@@ -45,7 +47,6 @@ __all__ = [
 ]
 
 MIN_NAME_CHARS: Final = 3
-_WORD: Final = re.compile(r'[^\W_]+', re.UNICODE)
 _CONNECTORS: Final = frozenset({'and'})
 # Between two words of a name: separators, optionally around an "and".
 _SEPARATOR: Final = r'(?:[\s_/&+,\-]+(?:and[\s_/&+,\-]+)?)'
@@ -60,7 +61,7 @@ def _name(entry: Mapping[str, Any]) -> str:
 
 
 def _words(text: str) -> tuple[str, ...]:
-    return tuple(word for word in _WORD.findall(text.casefold()) if word not in _CONNECTORS)
+    return tuple(word for word in WORD.findall(text.casefold()) if word not in _CONNECTORS)
 
 
 def _category_terms(entry: Mapping[str, Any], config: list[Mapping[str, Any]]) -> set[tuple[str, ...]]:
@@ -128,15 +129,17 @@ def hidden_names(scope: CategoryScope | None, categories_config: object) -> Hidd
     return HiddenNames(_pattern(hidden - visible))
 
 
-def hidden_names_for(scope: CategoryScope | None, aggregates_table: Any) -> HiddenNames | None:
-    """``hidden_names`` against the stored categories config, read strongly.
+def hidden_names_for(scope: CategoryScope | None, aggregates_table: Any,
+                     *, workspace: WorkspaceScope | None) -> HiddenNames | None:
+    """``hidden_names`` against the stored categories config of ``workspace`` (the deployment's without one), read
+    strongly.
 
     Raises ``ServiceError`` when the config cannot be read (callers fail closed: a route
     answers 500, prompt grounding uses ``HIDE_ALL``). No read for an unrestricted scope.
     """
     if scope is None or scope.categories_all:
         return None
-    return hidden_names(scope, read_categories_config(aggregates_table))
+    return hidden_names(scope, read_categories_config(aggregates_table, workspace=workspace))
 
 
 def named_category_ids(text: object, categories_config: object) -> list[str]:

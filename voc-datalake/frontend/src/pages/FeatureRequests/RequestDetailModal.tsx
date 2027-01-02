@@ -1,5 +1,5 @@
 /**
- * @fileoverview One request in a dialog (deep-linked as `?request=<id>`): its description, its
+ * @fileoverview One request in a dialog (deep-linked as `<board>/<id>`, boardContext.ts `boardRequestPath`): its description, its
  * template field values and totals, every support row, "+1" (or "Edit my +1" for someone who already
  * supports it), the reporter's/admin's edit, a share
  * link, and the admin controls.
@@ -103,6 +103,7 @@ function SupportAction({ requestId, mine, initialName, editingId, onEdit }: Read
   requestId: string; mine: FeatureSupport | undefined; initialName: string; editingId: string | null; onEdit: (supportId: string) => void
 }>) {
   const { t } = useTranslation('featureRequests')
+  // (a workspace's boards take +1s too, in the app and on their public page: 7.557.00, the owner's F3)
   if (mine === undefined) return <AddSupportForm requestId={requestId} initialName={initialName} />
   return (
     <div className="flex flex-wrap items-center gap-2">

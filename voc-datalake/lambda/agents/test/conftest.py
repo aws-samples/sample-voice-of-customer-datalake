@@ -47,6 +47,18 @@ def _create_table(name: str):
                               index_attributes=('gsi1pk', 'gsi1sk'))
 
 
+#: The window every crew role's default model has (Opus 5.5 and Sonnet 5.5: shared/model_config.py).
+CREW_CONTEXT_WINDOW_TOKENS = 1_000_000
+
+
+@pytest.fixture(autouse=True)
+def crew_context_window():
+    """Pin the window a review's budget reads (agents/llm.py ``window_tokens``), so no test resolves the live model
+    from the settings table; a test that sizes a small window patches it again."""
+    with patch('agents.llm.surface_context_window_tokens', return_value=CREW_CONTEXT_WINDOW_TOKENS) as window:
+        yield window
+
+
 @pytest.fixture
 def tables():
     import shared.aws
@@ -293,11 +305,13 @@ class Model:
     persona_scores: list[int] = field(default_factory=lambda: [5])  # per persona round (cycled per call batch)
     persona_blocking: bool = False
     final_pass: bool = True
+    final_checklist: list[dict] = field(default_factory=list)  # the final review's checklist answer
     calls: list[dict] = field(default_factory=list)
     _persona_round: int = 0
     _persona_calls_in_round: int = 0
 
     def __call__(self, prompt: str, system_prompt: str = '', **kwargs: Any) -> str:
+        prompt = f"{kwargs.get('cache_prefix') or ''}{prompt}"  # what the model reads (shared/converse.user_content)
         self.calls.append({'step': kwargs.get('step_name'), 'surface': kwargs.get('surface'),
                            'model_id': kwargs.get('model_id'), 'prompt': prompt, 'system': system_prompt})
         step = kwargs.get('step_name')
@@ -317,7 +331,7 @@ class Model:
         if step == 'agent_revision_brief':
             return '- Remove a step'
         if step == 'agent_final_review':
-            return json.dumps({'pass': self.final_pass, 'summary': 'ok', 'checklist': []})
+            return json.dumps({'pass': self.final_pass, 'summary': 'ok', 'checklist': self.final_checklist})
         return 'Markdown answer'
 
     def next_persona_round(self) -> None:
@@ -359,7 +373,8 @@ def drive(model: Model | None = None, max_steps: int = 300) -> dict:
     from agents.nodes import handler as nodes
     from agents.persona_panel import handler as panel
 
-    ids = {'agent_id': AGENT_ID, 'run_id': RUN_ID}
+    # Every state passes the run's scope object (lambda/agents/state_machine.py): a run of the deployment's is {}.
+    ids = {'agent_id': AGENT_ID, 'run_id': RUN_ID, 'run_scope': {}}
     step = conductor.handle({'action': 'init', **ids})
     for _ in range(max_steps):
         if step['kind'] == 'finish':

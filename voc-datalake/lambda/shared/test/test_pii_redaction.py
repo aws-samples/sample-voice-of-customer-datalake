@@ -2,6 +2,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import ClientError
 
 from shared import pii_redaction
 from shared.pii_redaction import RedactionResult, redact_text
@@ -127,7 +128,8 @@ def test_comprehend_names_and_addresses_replace_after_patterns(monkeypatch):
     client.detect_pii_entities.assert_called_once_with(Text='Jane Doe at 1 Main St, [EMAIL]', LanguageCode='en')
 
 
-def test_comprehend_failure_keeps_the_pattern_result_and_counts_a_metric(monkeypatch):
+def test_comprehend_failure_keeps_the_pattern_result_says_it_is_pending_and_counts_a_metric(monkeypatch):
+    # (8.00.00, G121) The result says the check the model owed is still to come, so the live paths mark it.
     monkeypatch.setenv('PII_COMPREHEND', '1')
     client = MagicMock()
     client.detect_pii_entities.side_effect = RuntimeError('throttled')
@@ -135,9 +137,17 @@ def test_comprehend_failure_keeps_the_pattern_result_and_counts_a_metric(monkeyp
             patch.object(pii_redaction.metrics, 'add_metric') as add_metric, \
             patch.object(pii_redaction.logger, 'exception') as log:
         result = redact_text('Juan Pérez, juan@example.es', 'es')
-    assert result == RedactionResult('Juan Pérez, [EMAIL]', {'EMAIL': 1})
+    assert result == RedactionResult('Juan Pérez, [EMAIL]', {'EMAIL': 1}, pending=True)
     add_metric.assert_called_once_with(name='PiiComprehendFailures', unit='Count', value=1)
-    log.assert_called_once_with('Comprehend PII detection failed; keeping the pattern redaction')
+    log.assert_called_once_with('Comprehend PII detection failed; keeping the pattern redaction, its check pending')
+
+
+def test_a_text_comprehend_does_not_read_is_never_pending(monkeypatch):
+    monkeypatch.setenv('PII_COMPREHEND', '1')
+    with patch.object(pii_redaction.boto3, 'client') as factory:
+        result = redact_text('Jan Kowalski, jan@example.pl', 'pl')
+    assert result == RedactionResult('Jan Kowalski, [EMAIL]', {'EMAIL': 1}, pending=False)
+    factory.assert_not_called()
 
 
 def test_comprehend_is_skipped_for_text_over_its_byte_limit(monkeypatch):
@@ -147,12 +157,50 @@ def test_comprehend_is_skipped_for_text_over_its_byte_limit(monkeypatch):
     factory.assert_not_called()
 
 
-def test_comprehend_client_is_built_once(monkeypatch):
+def test_comprehend_client_is_built_once_with_adaptive_retries(monkeypatch):
+    """S7 (7.71.01): a throttle backs off (adaptive retries, five attempts) before a text counts as unreadable."""
     monkeypatch.setenv('PII_COMPREHEND', '1')
     with patch.object(pii_redaction.boto3, 'client', return_value=_client([])) as factory:
         redact_text('one', 'en')
         redact_text('two', 'en')
-    factory.assert_called_once_with('comprehend')
+    factory.assert_called_once()
+    assert factory.call_args.args == ('comprehend',)
+    assert factory.call_args.kwargs['config'].retries == {'mode': 'adaptive', 'max_attempts': 5}
+
+
+def test_prepare_comprehend_builds_the_client_only_with_the_flag(monkeypatch):
+    with patch.object(pii_redaction.boto3, 'client', return_value=_client([])) as factory:
+        monkeypatch.delenv('PII_COMPREHEND', raising=False)
+        pii_redaction.prepare_comprehend()
+        factory.assert_not_called()
+        monkeypatch.setenv('PII_COMPREHEND', '1')
+        pii_redaction.prepare_comprehend()
+        redact_text('one', 'en')
+    factory.assert_called_once()
+
+
+def test_a_strict_redaction_raises_where_comprehend_failed_and_keeps_no_pattern_result(monkeypatch):
+    """S7: a throttle that outlasted the retries (or any failure) is ``EntityModelFailed`` under ``strict``; a text
+    Comprehend never reads (another language) is redacted by the patterns as before, strict or not."""
+    monkeypatch.setenv('PII_COMPREHEND', '1')
+    client = MagicMock()
+    client.detect_pii_entities.side_effect = ClientError(
+        {'Error': {'Code': 'ThrottlingException', 'Message': 'Rate exceeded'}}, 'DetectPiiEntities')
+    with patch.object(pii_redaction.boto3, 'client', return_value=client), \
+            patch.object(pii_redaction.metrics, 'add_metric') as add_metric, \
+            pytest.raises(pii_redaction.EntityModelFailed):
+        redact_text('Juan Pérez, juan@example.es', 'es', strict=True)
+    add_metric.assert_called_once_with(name='PiiComprehendFailures', unit='Count', value=1)
+    with patch.object(pii_redaction.boto3, 'client', return_value=client):
+        assert redact_text('Jana Nowak, jana@example.de', 'de', strict=True).text == 'Jana Nowak, [EMAIL]'
+
+
+@pytest.mark.parametrize(('language', 'code'), [('en', 'en'), ('es-MX', 'es'), ('de', None), (None, None)])
+def test_comprehend_language_names_what_reaches_comprehend(monkeypatch, language, code):
+    monkeypatch.setenv('PII_COMPREHEND', '1')
+    assert pii_redaction.comprehend_language(language) == code
+    monkeypatch.delenv('PII_COMPREHEND')
+    assert pii_redaction.comprehend_language(language) is None
 
 
 
@@ -172,3 +220,40 @@ def test_a_number_that_is_not_a_plausible_card_survives(text):
 ])
 def test_card_numbers_of_every_network_length_are_replaced(card):
     assert redact_text(f'card {card} ok').text == 'card [CARD] ok'
+
+
+@pytest.mark.parametrize(('stderr', 'kept'), [
+    ('git@github.com: Permission denied (publickey).', '[USER]@github.com: Permission denied (publickey).'),
+    ("fatal: unable to access 'https://dev.one@gitlab.example.com/org/repo.git/'",
+     "fatal: unable to access 'https://[USER]@gitlab.example.com/org/repo.git/'"),
+    ('ssh://git@gitlab.example.com/org/repo: refused', 'ssh://[USER]@gitlab.example.com/org/repo: refused'),
+    ('remote: access denied for dev.one@example.com on 10.0.0.7',
+     'remote: access denied for [EMAIL] on 10.0.0.7'),
+], ids=['ssh-remote', 'url-userinfo', 'ssh-url', 'an-address'])
+def test_without_emails_keeps_the_host_of_a_user_at_a_host(stderr, kept):
+    """(REVIEW-3 ingestion-plugins-01) A checkout's stderr names the host it failed on as ``user@host``; the email rule
+    hid it as ``[EMAIL]``, though the docstring keeps hosts. The user still goes."""
+    assert pii_redaction.without_emails(stderr) == kept
+
+
+@pytest.mark.parametrize(('text', 'redacted'), [
+    ("mail O'Brien@X.com today", 'mail [EMAIL] today'),
+    ("write to o'brien.smith+vip@example.com.", 'write to [EMAIL].'),
+    ("'rhea@example.com' said", "'[EMAIL]' said"),
+    ('see https://x.example.com/p?a=b&user=bo@x.org#top now', 'see https://x.example.com/p?a=b&user=[EMAIL]#top now'),
+    ('https://x.example.com/u/bo@x.org', 'https://x.example.com/u/[EMAIL]'),
+    ('mailto:jo.ann@example.com', 'mailto:[EMAIL]'),
+    ("it's bo@x.org", "it's [EMAIL]"),
+], ids=['apostrophe', 'apostrophe-dots-plus', 'between-quotes', 'url-query', 'url-path', 'mailto', 'word-before'])
+def test_an_address_is_replaced_whole_and_nothing_around_it(text, redacted):
+    """(REVIEW-3 retention-01, stream R3D) ``o'brien@x.com`` came out ``o'[EMAIL]``: the rule's local part stopped at
+    the apostrophe RFC 5322 allows. It takes the whole local part now, and still leaves a URL's path, query and
+    fragment, and a quote or a word before an address, as they are."""
+    assert redact_text(text).text == redacted
+    assert pii_redaction.without_emails(text) == redacted
+
+
+def test_email_addresses_reads_them_as_the_rule_does():
+    assert pii_redaction.email_addresses("to O'Brien@X.com and https://x.example.com/?u=bo@x.org") == [
+        "O'Brien@X.com", 'bo@x.org']
+

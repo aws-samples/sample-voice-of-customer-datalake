@@ -27,6 +27,11 @@ reversal; a claim that cannot be written at all (throttling, a missing table)
 fails OPEN: the reversal runs unclaimed, as it did before; and a reversal whose
 writes fail PART-WAY is released, so its retry moves the counters that had landed
 again (bounded by the decrement floor, as before claims existed).
+
+These stay BY DESIGN (8.00.00): the claim cannot join the conditional writes' transaction (a refused decrement is an
+outcome the aggregator reads, and a transaction reports none), and no per-item record is stored beside it (every
+deleter would have to know it). The drift is detected by the daily aggregates reconciliation and repaired by
+``scripts/retention/rebuild_aggregates.py`` (docs/processing-pipeline.md).
 """
 from __future__ import annotations
 

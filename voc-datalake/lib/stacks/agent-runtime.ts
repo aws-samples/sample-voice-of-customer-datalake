@@ -45,7 +45,17 @@ import {
   MEMORY_API_FUNCTION_BASE_NAME, METRICS_API_FUNCTION_BASE_NAME, PROJECTS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { ERASED_ADDRESS_ATTRIBUTES, ERASED_ADDRESS_PARTITIONS } from '../utils/erased-addresses';
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
+import { projectedQuery } from '../utils/table-write-grants';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import {
+  grantMigrationFreezeRead, grantMigrationMarkRead, grantWorkspaceMembershipReads,
+} from '../utils/workspace-resolution-grants';
+import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
+import { createDecisionMailWorker, DECISION_MAIL_FUNCTION_ENV } from './agent-decision-mail';
+import { WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
+import { denyOtherWritersRows } from './engineering-runtime-grants';
 import { createPlanStepFunction } from './plan-step-lambda';
 import { REALTIME_HTTP_DNS_ENV, type RealtimePublishing } from '../utils/realtime';
 
@@ -95,8 +105,13 @@ export interface AgentRuntimeProps {
   memoryExtractQueue: sqs.IQueue;
   /** Plan `project_job` waits read the job's status row (GetItem only). */
   jobsTable: dynamodb.ITable;
-  /** The conductor re-checks a plan's approver before each step (AdminGetUser + AdminListGroupsForUser). */
+  /**
+   * The conductor re-checks a plan's approver before each step (AdminGetUser + AdminListGroupsForUser); voc-plan-step
+   * reads the approver's account for a think step's board search (AdminGetUser only, 8.00.00).
+   */
   userPool: cognito.IUserPool;
+  /** The conductor re-checks a workspace plan's approver's membership before each step and wait (7.29.00). */
+  workspacesTable: dynamodb.ITable;
   /** VocCoreStack's Event API: the conductor publishes run / plan notices to `runs` (docs/realtime.md). */
   realtime: RealtimePublishing;
   /**
@@ -107,6 +122,8 @@ export interface AgentRuntimeProps {
   webSearchGatewayUrl?: string;
   webSearchGatewayArn?: string;
   webSearchToolName?: string;
+  /** voc-engineering (with the engineering agents): the heartbeat reads an engineering run's status (7.47.00). */
+  engineeringTable?: dynamodb.ITable;
 }
 
 export class AgentRuntime extends Construct {
@@ -120,7 +137,7 @@ export class AgentRuntime extends Construct {
       personaPanel: this.createPersonaPanel(),
       planStep: createPlanStepFunction(this, {
         uniqueName: props.uniqueName, kmsKey: props.kmsKey, aggregatesTable: props.aggregatesTable,
-        feedbackTable: props.feedbackTable,
+        feedbackTable: props.feedbackTable, workspacesTable: props.workspacesTable, userPool: props.userPool,
       }),
     });
     this.createHeartbeat(this.stateMachine);
@@ -136,6 +153,10 @@ export class AgentRuntime extends Construct {
     const { uniqueName, kmsKey, agentsTable, aggregatesTable } = this.props;
     const role = workerRole(this, `${id}Role`);
     agentsTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
+    // (never the engineering hard cap's row, the repository connections' rows or their history: the Agents API is
+    // their one writer; nor an issue's trusted triage or, 7.617.00, a Kiro key's models listings: the engineering
+    // runtime's alone)
+    denyOtherWritersRows(this, role, agentsTable);
     aggregatesTable.grant(role, ...spec.aggregatesActions);
     kmsKey.grantEncryptDecrypt(role);
     // agent_* surfaces are picker surfaces (and per-agent overrides), so every
@@ -163,7 +184,17 @@ export class AgentRuntime extends Construct {
   }
 
   private createConductor(): lambda.Function {
-    const { memoryExtractQueue, jobsTable, userPool } = this.props;
+    const { memoryExtractQueue, jobsTable, userPool, workspacesTable, rawDataBucket } = this.props;
+    // A workspace plan's approver is re-checked as a member of its workspace (agents/plan_identity.py): the member
+    // row's role and the workspace's status, held to the resolver's projections.
+    const workspaceEnv: Record<string, string> = { WORKSPACES_TABLE: workspacesTable.tableName };
+    // (G258) With -c emailFrom only: the worker a run that enters needs_human is handed to (agent-decision-mail.ts).
+    const decisionMail = createDecisionMailWorker(this, {
+      uniqueName: this.props.uniqueName, layer: this.props.layer, kmsKey: this.props.kmsKey,
+      agentsTable: this.props.agentsTable, aggregatesTable: this.props.aggregatesTable, workspacesTable, userPool,
+    });
+    const decisionMailEnv: Record<string, string> = decisionMail === undefined
+      ? {} : { [DECISION_MAIL_FUNCTION_ENV]: decisionMail };
     return this.crewmate('AgentConductor', {
       serviceName: 'voc-agent-conductor',
       handler: 'agents/conductor/handler.lambda_handler',
@@ -180,13 +211,30 @@ export class AgentRuntime extends Construct {
         jobsTable.grant(role, 'dynamodb:GetItem');
         // Plans: the approver is re-checked before every step (agents/plan_identity.py).
         userPool.grant(role, 'cognito-idp:AdminGetUser', 'cognito-idp:AdminListGroupsForUser');
+        // ... and, for a plan approved in a workspace, as a member of it (GetItem on `WS#*`, resolver projections).
+        grantWorkspaceMembershipReads(workspacesTable, role);
+        // (8.00.00) A write step is checked against the erased addresses' record before it runs: one projected Query
+        // of one address's partition, never a Scan (lambda/agents/conductor/plan_erasure.py).
+        role.addToPrincipalPolicy(projectedQuery('ErasedAddressReads', this.props.aggregatesTable.tableArn,
+          [ERASED_ADDRESS_PARTITIONS], [...ERASED_ADDRESS_ATTRIBUTES]));
         // Run / plan notices (docs/realtime.md): publish on exactly `runs` (VocCoreStack's managed policy).
         role.addManagedPolicy(this.props.realtime.publishPolicies.runs);
+        // (G258) The decision email's hand-off: invoke exactly that one worker, by name, only when it is built.
+        if (decisionMail !== undefined) {
+          grantInvokeByName(cdk.Stack.of(this), role, [decisionMail], 'InvokeDecisionMail');
+        }
+        // (8.00.00) The AI judge at a gate reads the prototype under review, as the persona panel does: the
+        // deployment's or its workspace's run's (agents/judge.py). Reads only.
+        rawDataBucket.grantRead(role, 'prototypes/*');
+        rawDataBucket.grantRead(role, WORKSPACE_PROTOTYPE_OBJECTS);
       },
       environment: {
         MEMORY_EXTRACT_QUEUE_URL: memoryExtractQueue.queueUrl,
+        RAW_DATA_BUCKET: rawDataBucket.bucketName,
         JOBS_TABLE: jobsTable.tableName,
         USER_POOL_ID: userPool.userPoolId,
+        ...workspaceEnv,
+        ...decisionMailEnv,
         [REALTIME_HTTP_DNS_ENV]: this.props.realtime.httpDns,
       },
       // Verification re-reads every claimed project/document AS THE AGENT through
@@ -208,9 +256,11 @@ export class AgentRuntime extends Construct {
       timeout: cdk.Duration.minutes(15),
       // Model picker, company context, design system, category owners, fallback owner.
       aggregatesActions: ['dynamodb:GetItem', 'dynamodb:Query'],
-      // final_review reads the built prototype it judges; custom_llm searches the web.
+      // final_review reads the built prototype it judges, the deployment's or (W1, 7.617.00) its workspace's run's;
+      // custom_llm searches the web.
       grant: (role) => {
         rawDataBucket.grantRead(role, 'prototypes/*');
+        rawDataBucket.grantRead(role, WORKSPACE_PROTOTYPE_OBJECTS);
         if (webSearchGatewayArn && webSearch) {
           role.addToPrincipalPolicy(new iam.PolicyStatement({
             actions: ['bedrock-agentcore:InvokeGateway'], resources: [webSearchGatewayArn],
@@ -236,8 +286,11 @@ export class AgentRuntime extends Construct {
       handler: 'agents/persona_panel/handler.lambda_handler',
       timeout: cdk.Duration.minutes(5),
       aggregatesActions: ['dynamodb:GetItem'],
-      // The prototype under review.
-      grant: (role) => rawDataBucket.grantRead(role, 'prototypes/*'),
+      // The prototype under review, the deployment's or (W1, 7.617.00) its workspace's run's.
+      grant: (role) => {
+        rawDataBucket.grantRead(role, 'prototypes/*');
+        rawDataBucket.grantRead(role, WORKSPACE_PROTOTYPE_OBJECTS);
+      },
       environment: { RAW_DATA_BUCKET: rawDataBucket.bucketName },
       // Persona + document reads go through the Projects API (its access rules).
       invokes: { PROJECTS_FUNCTION: PROJECTS_API_FUNCTION_BASE_NAME },
@@ -289,12 +342,33 @@ export class AgentRuntime extends Construct {
     const role = workerRole(this, 'AgentHeartbeatRole');
     // Enabled agents (index), cursors, the queued RUN row it creates.
     agentsTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query');
+    // (the hard cap's and the connections' rows: the Agents API's alone; it reads an issue's trusted triage, which the
+    // runtime writes, as it does a Kiro key's models listings, 7.617.00)
+    denyOtherWritersRows(this, role, agentsTable);
     // new_reviews trigger: in-scope reviews since the agent's cursor (date index).
     feedbackTable.grant(role, 'dynamodb:Query');
-    // threshold trigger: METRIC#daily_category / daily_subcategory rows.
+    // threshold trigger: METRIC#daily_category / daily_subcategory rows; with scope.sources (8.00.00) the per-source
+    // METRIC#daily_source_category_sentiment and METRIC#daily_source_subcategory rows and the scope's METRIC#meta /
+    // source_counters_from row (GetItem).
     aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
     kmsKey.grantEncryptDecrypt(role);
     stateMachine.grantStartExecution(role);
+    // The tick wakes nobody while the migration's freeze is set, and none of the deployment's once it moved
+    // (heartbeat `run_heartbeat`, 7.581.00): the freeze row, its keys, and the mark, its keys and `migrated_to`
+    // (once moved, read again for the workspace default's pass may wake agents in, `_wakes_in_the_marked`).
+    // The tick is recorded first and ended after (heartbeat `lambda_handler`, shared/scheduled_runs.py): a run row's
+    // put in voc-aggregates.
+    grantMigrationFreezeRead(role, this.props.workspacesTable);
+    grantMigrationMarkRead(role, this.props.workspacesTable);
+    // The tick wakes every workspace's agents (W1, 7.617.00: the registry of workspaces with an agent on,
+    // shared/agents_on.py; with -c engineeringWorkspace default's too, 3g3-r2b), each run acting as its owner: their
+    // membership in that workspace is read first (heartbeat `_owner_left`), the resolver's projections only.
+    grantWorkspaceMembershipReads(this.props.workspacesTable, role);
+    grantScheduledRunRecord(role, aggregatesTable, 'agent_heartbeat');
+    // The engineering agents' runs (7.47.00), with the engineering agents (agent-heartbeat-engineering.ts).
+    const engineering = grantHeartbeatEngineering(this, role, {
+      uniqueName, engineeringTable: this.props.engineeringTable, userPool: this.props.userPool,
+    });
 
     const fn = createWorkerFunction(this, 'AgentHeartbeat', {
       tree: 'agents',
@@ -310,6 +384,8 @@ export class AgentRuntime extends Construct {
         FEEDBACK_TABLE: feedbackTable.tableName,
         AGGREGATES_TABLE: aggregatesTable.tableName,
         AGENT_RUN_STATE_MACHINE_ARN: stateMachine.stateMachineArn,
+        WORKSPACES_TABLE: this.props.workspacesTable.tableName,
+        ...engineering,
       },
     });
     scheduleWorker(this, 'AgentHeartbeatSchedule', fn, uniqueName('voc-agent-heartbeat-schedule'),

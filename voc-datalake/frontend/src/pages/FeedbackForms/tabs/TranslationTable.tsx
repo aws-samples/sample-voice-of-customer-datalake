@@ -12,11 +12,13 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ChevronLeft, Flag } from 'lucide-react'
 import SwitchField from '../../../components/SwitchField/SwitchField'
+import { TruncatedText } from '../../../components/Tooltip/TruncatedText'
 import { languageNames } from '../../../i18n/languages'
 import { useDraft } from '../builder/formDraftContext'
 import { useBuilderUi } from '../builder/builderUi'
 import type { FormLanguage, FormV2 } from '../model/formsV2'
 import { hasText, textIn } from '../model/i18nText'
+import { headlineShown } from '../model/recall'
 import { textsToTranslate } from '../model/translatable'
 import type { TranslatableText } from '../model/translatable'
 import { questionIcon } from '../ui/typeIcons'
@@ -32,9 +34,9 @@ interface Group {
 
 function headingOf(t: TFunction<'feedbackForms'>, form: FormV2, owner: TranslatableText['owner']): string {
   if (owner.kind === 'welcome') return t('types.welcome')
-  if (owner.kind === 'ending') return textIn(form.endings.find((e) => e.id === owner.id)?.title, form.language)
+  if (owner.kind === 'ending') return headlineShown(form.endings.find((e) => e.id === owner.id)?.title, form.language)
   const at = form.questions.findIndex((q) => q.id === owner.id)
-  return t('logic.target.question', { number: at + 1, headline: textIn(form.questions[at]?.headline, form.language) })
+  return t('logic.target.question', { number: at + 1, headline: headlineShown(form.questions[at]?.headline, form.language) })
 }
 
 function groupsOf(t: TFunction<'feedbackForms'>, form: FormV2, entries: readonly TranslatableText[]): Group[] {
@@ -72,7 +74,7 @@ function TranslationRow({ entry, language }: Readonly<{ entry: TranslatableText;
   return (
     <li className="grid gap-1 py-2 md:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-3">
       <label htmlFor={id} className="text-[12px] font-medium text-muted">{t(`languages.fields.${entry.field}`, { number: entry.number ?? 0 })}</label>
-      <p className="truncate text-[13px] text-text" title={textIn(entry.text, form.language)}>{textIn(entry.text, form.language)}</p>
+      <TruncatedText as="p" className="truncate text-[13px] text-text" text={textIn(entry.text, form.language)} />
       <input id={id} className="input" value={value} aria-label={targetName(t, form, entry, language)} lang={language}
         onChange={(event) => write(event.target.value)} />
       <span className="flex gap-1">
@@ -90,7 +92,7 @@ function GroupHeading({ group, form }: Readonly<{ group: Group; form: FormV2 }>)
   return (
     <h3 className="flex items-center gap-2 text-sm font-medium text-text-strong">
       {Icon !== null && createElement(Icon, { size: 14, className: 'text-muted', 'aria-hidden': true })}
-      <span className="truncate" title={group.heading}>{group.heading}</span>
+      <TruncatedText className="truncate" text={group.heading} />
     </h3>
   )
 }

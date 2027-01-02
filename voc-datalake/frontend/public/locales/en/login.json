@@ -9,7 +9,7 @@
     "loginFailed": "Login failed",
     "passwordResetSuccess": "Password reset successful. Please login.",
     "passwordsDoNotMatch": "Passwords do not match",
-    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordTooShort": "Password must be at least 15 characters",
     "sessionExpired": "Session expired. Please login again.",
     "verificationCodeSent": "Verification code sent to your email"
   },
@@ -72,6 +72,27 @@
       "no_passkey": "No passkey is set up for this account on this device. Sign in with your password, then add one.",
       "unsupported": "This browser cannot use passkeys. Sign in with your password.",
       "unknown": "The passkey step failed. Try again, or sign in with your password."
+    }
+  },
+  "totp": {
+    "setup": {
+      "title": "Set up your authenticator app",
+      "description": "This site asks for a code from an authenticator app at every sign-in. Add {{issuer}} to the app on your phone, then enter the 6-digit code it shows.",
+      "scan": "Scan this QR code with your authenticator app, or type the key below into it.",
+      "keyLabel": "Setup key",
+      "qrTitle": "QR code that adds this account to an authenticator app"
+    },
+    "code": {
+      "title": "Enter your sign-in code",
+      "description": "Open your authenticator app and enter the 6-digit code it shows for {{issuer}}."
+    },
+    "codeLabel": "6-digit code",
+    "codePlaceholder": "123456",
+    "submit": "Verify",
+    "verifying": "Verifying...",
+    "errors": {
+      "codeFormat": "Enter the 6 digits your authenticator app shows.",
+      "codeRejected": "That code did not work. Check that the clock on your phone is right, wait for a new code and try again, or go back and sign in again."
     }
   }
 }

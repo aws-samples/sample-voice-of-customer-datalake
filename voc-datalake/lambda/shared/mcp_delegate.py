@@ -11,7 +11,7 @@ every domain's permissions inverts the domain-isolation pattern this repo
 mandates (see the 20 KB role-policy ceiling in the coding standards) and marches
 toward that ceiling with no synth-time warning. It also removes a whole class of
 drift — an in-process tool is a SECOND implementation of a route, and one of
-them had already diverged: the old `get_project` tool recognised 2 of the 6
+them had already diverged: the old in-process project tool recognised 2 of the 6
 document sort-key prefixes, so an MCP client silently saw a third of a project's
 documents and was told nothing was filtered.
 
@@ -46,10 +46,12 @@ from shared.project_access import ACTING_SUBJECT_CLAIM, DELEGATED_SUBJECT_PREFIX
 #     can never fire first — a slow domain call ends as the ADAPTER timing out,
 #     which returns no JSON-RPC envelope at all instead of the -32603 this
 #     module's error taxonomy promises;
-#   • retries on RequestResponse re-run the work. Harmless for today's GETs, and
-#     not harmless at all for the write tools Phase 3 adds — an idempotency key
-#     is the fix for that, and until it exists, not retrying is the honest
-#     default.
+#   • a retry on RequestResponse re-runs the work, so it is never made, by design
+#     (8.00.00): a write the domain Lambda applied but whose answer was lost (a read
+#     timeout, a throttled reply) would be applied twice by a retry, while a refusal
+#     reaches the client as a tool error it can retry itself, with the person in the
+#     loop. Idempotency keys on every write route would be needed first, and they are
+#     added only if delegated timeouts are ever seen in the MCP function's logs.
 #
 # 20 s leaves the adapter ~10 s to serialize a refusal and answer, and sits
 # under API Gateway's 29 s ceiling on the outer request either way.
@@ -191,7 +193,7 @@ def synthetic_claims(token_info: Mapping[str, Any]) -> dict[str, str]:
     return claims
 
 
-def build_proxy_event(call: DomainCall, claims: Mapping[str, str]) -> dict:
+def build_proxy_event(call: DomainCall, claims: Mapping[str, str], workspace: str | None = None) -> dict:
     """Synthesize the API Gateway v1 proxy event for a delegated route call.
 
     Mirrors the shape the `api_gateway_event` test fixture builds, which is the
@@ -218,7 +220,10 @@ def build_proxy_event(call: DomainCall, claims: Mapping[str, str]) -> dict:
         'queryStringParameters': query or None,
         'pathParameters': dict(call.path_parameters) if call.path_parameters else None,
         'body': json.dumps(call.body) if call.body is not None else None,
-        'headers': {'Content-Type': 'application/json'},
+        # The workspace the credential was minted in, as the header every domain Lambda resolves (the caller's own
+        # membership decides there, shared/workspace.py), never as a claim; none for a deployment-wide credential. Sent
+        # as stored: a malformed one is the resolver's one 404 (fail closed), never dropped.
+        'headers': {'Content-Type': 'application/json', **({'X-Workspace-Id': workspace} if workspace else {})},
         'requestContext': {
             # The claims are placed here and nowhere else, and they are the
             # argument — this function does not build them (see synthetic_claims).
@@ -243,7 +248,7 @@ def _stringify(value: Any) -> str:
     return str(value)
 
 
-def call_domain(call: DomainCall, *, claims: Mapping[str, str]) -> DomainResult:
+def call_domain(call: DomainCall, *, claims: Mapping[str, str], workspace: str | None = None) -> DomainResult:
     """Invoke the owning domain function and decode its proxy response.
 
     Raises:
@@ -256,7 +261,7 @@ def call_domain(call: DomainCall, *, claims: Mapping[str, str]) -> DomainResult:
     if not call.function_name:
         raise DelegationUnavailable(f'no function configured for {call.method} {call.path}')
 
-    event = build_proxy_event(call, claims)
+    event = build_proxy_event(call, claims, workspace)
     try:
         response = get_delegate_lambda_client().invoke(
             FunctionName=call.function_name,

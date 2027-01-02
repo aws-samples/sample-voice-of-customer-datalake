@@ -5,7 +5,8 @@
  * host, credentials, localhost — the API's rules, `./referenceUrl`): from the first character that
  * cannot become `https://`, and after the field loses focus. An address that is already a
  * reference is named, with "Fetch again" on that reference instead of a second (billed) read; the
- * API's 409 says the same when two admins race.
+ * API's 409 says the same when two admins race. An upload kind PUTs its file, then makes the upload-complete call
+ * (`…/refresh`) that starts its read (`uploadAndRead`); before 8.00.00 nothing started it, and it stayed "Reading…".
  *
  * @module pages/Company/AddReference
  */
@@ -14,8 +15,10 @@ import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link2, Loader2, RefreshCw } from 'lucide-react'
 import { designSystemApi, putToPresigned, REFERENCE_KINDS, UPLOAD_LIMITS } from '../../api/designSystemApi'
-import type { DesignReference, ReferenceKind, UploadTarget } from '../../api/designSystemApi'
-import { ApiError, serverReason } from '../../lib/errors'
+import type { CreatedReference, DesignReference, ReferenceKind, UploadTarget } from '../../api/designSystemApi'
+import { apiErrorStatus } from '../../api/apiErrorStatus'
+import { serverReason } from '../../lib/errors'
+import { ignoreRejection } from '../../lib/rejections'
 import { urlHost } from './designDraftSummary'
 import { duplicateReference, isTypingHttps, referenceUrlProblem, typedScheme } from './referenceUrl'
 import { useUploadError } from './useUploadError'
@@ -82,6 +85,40 @@ function UrlField({ kind, url, onChange, references, onFetchAgain }: Readonly<{
   )
 }
 
+/**
+ * PUT the file, then make the upload-complete call (`…/refresh`), which starts the read once the file is there
+ * (settings_handler.py `_require_uploaded`). The call is made after a failed PUT too: the API then marks the reference
+ * failed with its reason ("The file did not arrive …"), so it never stays "Reading…"; the PUT's own error is the one
+ * the form shows.
+ */
+/** The upload-complete call's attempts: a dropped connection or a 5xx is tried again, so the row never stays pending. */
+const COMPLETE_ATTEMPTS = 3
+
+/** Tells the API the upload is done (it starts the read, or marks the row failed); an answer the API gave (4xx) is
+ *  final, a call that never got one, or a 5xx, is made again, up to {@link COMPLETE_ATTEMPTS} in all. */
+async function completeUpload(id: string, attempts = COMPLETE_ATTEMPTS): Promise<void> {
+  try {
+    await designSystemApi.refreshReference(id)
+  } catch (failure) {
+    const status = apiErrorStatus(failure)
+    if (attempts <= 1 || (status !== null && status < 500)) throw failure
+    await completeUpload(id, attempts - 1)
+  }
+}
+
+async function uploadAndRead(created: CreatedReference, file: File): Promise<void> {
+  if (!created.upload || !created.reference) throw new Error('no upload target')
+  const id = created.reference.id
+  try {
+    await putToPresigned(created.upload, file)
+  } catch (failure) {
+    // Best effort: the API marks the reference failed; if this call fails too, the PUT's error is still shown.
+    await completeUpload(id).catch(ignoreRejection)
+    throw failure
+  }
+  await completeUpload(id)
+}
+
 export default function AddReference({ references, onAdded, onFetchAgain }: Readonly<{
   /** The non-archived references: an address already among them is not added twice. */
   references: readonly DesignReference[]
@@ -103,17 +140,15 @@ export default function AddReference({ references, onAdded, onFetchAgain }: Read
       const created = await designSystemApi.createReference(isUpload && file
         ? { kind, title: title.trim(), content_type: file.type, size_bytes: file.size }
         : { kind, title: title.trim() || urlHost(url.trim()), url: url.trim() })
-      if (isUpload && file) {
-        if (!created.upload) throw new Error('no upload target')
-        await putToPresigned(created.upload, file)
-      }
+      if (isUpload && file) await uploadAndRead(created, file)
     },
     // Back to the default kind, so the next reference starts from Live website.
     onSuccess: () => { setKind('website'); setTitle(''); setUrl(''); setFile(null); setError(null); onAdded() },
     onError: (failure) => {
       setError(serverReason(failure) ?? t('designSystem.addReferenceFailed'))
-      // A 409 names a reference this page may not list yet: reload so its "Fetch again" shows.
-      if (failure instanceof ApiError && failure.status === 409) onAdded()
+      // Reload: a 409 names a reference this page may not list yet (so its "Fetch again" shows), and a failed upload
+      // left its reference failed with the reason (and "Fetch again" once the file is there).
+      onAdded()
     },
   })
 

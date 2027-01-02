@@ -40,6 +40,7 @@ function evidenceCountQueries(selection: EvidenceCountSelection): InsightsQuery[
 function useEvidenceCount(selection: EvidenceCountSelection): EvidenceCount | null {
   return useQueries({
     queries: evidenceCountQueries(selection).map((query) => ({
+      // The current scope's count, as the picker's boards and the evidence the run reads (8.00.00: in a workspace its own).
       queryKey: featureRequestInsightKeys.insights(query),
       queryFn: () => getFeatureRequestInsights(query),
       staleTime: COUNT_STALE_MS,

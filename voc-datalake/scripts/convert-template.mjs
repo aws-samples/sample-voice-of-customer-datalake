@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile, rm, rename } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { execSync } from 'node:child_process';
+import { compactTemplate } from './compact-template.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // File I/O Utilities
@@ -18,13 +19,36 @@ const readJSON = async (path) => {
   }
 };
 
-const writeJSON = async (content, path) => {
+// CloudFormation refuses a template read from S3 above 1 MB (Workshop Studio deploys each one from its assets bucket):
+// https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-limits.html
+const TEMPLATE_MAX_BYTES = 1_000_000;
+// A template past this share of the limit still converts, with a warning: the next resources will not fit.
+const TEMPLATE_WARN_SHARE = 0.9;
+
+/**
+ * A Workshop template written compact (no indentation: whitespace only costs bytes, CloudFormation and Workshop
+ * Studio parse the JSON). False, with nothing written, when it is past CloudFormation's template limit.
+ */
+const writeTemplate = async (content, path, stackName) => {
+  const body = JSON.stringify(content);
+  const bytes = Buffer.byteLength(body, 'utf8');
+  const share = `${bytes.toLocaleString('en-US')} of ${TEMPLATE_MAX_BYTES.toLocaleString('en-US')} bytes`;
+  if (bytes > TEMPLATE_MAX_BYTES) {
+    console.error(`✗ ${stackName}: ${share}, past CloudFormation's template limit; move resources out of the stack`);
+    return false;
+  }
+  if (bytes >= TEMPLATE_MAX_BYTES * TEMPLATE_WARN_SHARE) {
+    console.warn(`⚠ ${stackName}: ${share}, near CloudFormation's template limit`);
+  }
   try {
-    await writeFile(path, JSON.stringify(content, null, 2));
+    await writeFile(path, body);
   } catch (err) {
     console.error(err);
-    console.error(`Unable to write JSON file ${path}`);
+    console.error(`Unable to write template ${path}`);
+    return false;
   }
+  console.log(`✓ ${stackName} → ${path} (${share})`);
+  return true;
 };
 
 const ensureDir = (dir) => mkdir(dir, { recursive: true });
@@ -122,7 +146,7 @@ const updateLambdaS3References = (template) => {
     if (Type === 'AWS::Lambda::LayerVersion') {
       Properties.Content.S3Bucket = { Ref: 'AssetBucket' };
       Properties.Content.S3Key = createS3KeyRef(Properties.Content.S3Key);
-    } else if (Type === 'AWS::Lambda::Function' && !Properties.Code?.ZipFile) {
+    } else if (Type === 'AWS::Lambda::Function' && !Properties.Code?.ZipFile && !Properties.Code?.ImageUri) {
       Properties.Code.S3Bucket = { Ref: 'AssetBucket' };
       Properties.Code.S3Key = createS3KeyRef(Properties.Code.S3Key);
     }
@@ -185,8 +209,13 @@ const updateBucketDeployment = (template) => {
 // Hardcoded Value Replacement
 // ─────────────────────────────────────────────────────────────────────────────
 
+// An account id is twelve digits standing alone (an ARN's `:123456789012:`, a whole string), never twelve digits
+// inside a longer token: a CDK export name's hash (`…WorkspacesTable4AC3508647701744`) holds digit runs that are not
+// an account, and rewriting them broke the import of that export.
+const ACCOUNT_ID = /(?<![A-Za-z0-9])\d{12}(?![A-Za-z0-9])/g;
+
 const detectRegionAndAccount = (templateStr) => {
-  const accountMatches = templateStr.match(/\d{12}/g) || [];
+  const accountMatches = templateStr.match(ACCOUNT_ID) || [];
   const accountCounts = accountMatches.reduce((acc, id) => ({ ...acc, [id]: (acc[id] || 0) + 1 }), {});
   const account = Object.entries(accountCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
 
@@ -205,8 +234,10 @@ const replaceHardcodedValues = (obj, region, accountId, parentKey = '', isInFnJo
     }
 
     let result = obj;
-    if (result.includes(accountId)) result = result.replace(new RegExp(accountId, 'g'), '${AWS::AccountId}');
-    if (result.includes(region) && !result.match(new RegExp(`${region}[a-z]`))) {
+    if (accountId) {
+      result = result.replace(new RegExp(`(?<![A-Za-z0-9])${accountId}(?![A-Za-z0-9])`, 'g'), '${AWS::AccountId}');
+    }
+    if (region && result.includes(region) && !result.match(new RegExp(`${region}[a-z]`))) {
       result = result.replace(new RegExp(region, 'g'), '${AWS::Region}');
     }
 
@@ -342,16 +373,14 @@ const processStack = async (stackName, basePath, templatesOutDir) => {
   let finalTemplate = region || account ? replaceHardcodedValues(template, region, account) : template;
   finalTemplate = fixFnJoinStrings(finalTemplate);
   removeIntrinsicDefaults(finalTemplate);
+  compactTemplate(finalTemplate); // lossless, under CloudFormation's template limit (compact-template.mjs)
   // CloudFormation accepts only a literal string as a Description ("Every Description member must be a string"):
   // the template's own, and each Parameter's and Output's. The region/account rewrite above must not turn one into
   // an Fn::Sub, so they are restored as synthesized.
   restoreStringDescriptions(synthesized, finalTemplate);
 
   const outPath = resolve(templatesOutDir, `${stackName}.json`);
-  await writeJSON(finalTemplate, outPath);
-
-  console.log(`✓ ${stackName} → ${outPath}`);
-  return true;
+  return writeTemplate(finalTemplate, outPath, stackName);
 };
 
 const main = async () => {
@@ -372,6 +401,37 @@ const main = async () => {
 
   console.log(`\nCompleted: ${success}/${stackNames.length} stacks converted`);
   if (success < stackNames.length) process.exit(1);
+  const unmatched = await unmatchedImports(stackNames, templatesOutDir);
+  if (unmatched.length > 0) {
+    console.error(`✗ imports no converted stack exports (the deploy would fail): ${unmatched.join(', ')}`);
+    process.exit(1);
+  }
+};
+
+/** Every value an `Fn::ImportValue` names in `node` (a literal name; a computed one is reported as such). */
+const importedNames = (node, found = []) => {
+  if (Array.isArray(node)) node.forEach((item) => importedNames(item, found));
+  else if (node !== null && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'Fn::ImportValue') found.push(typeof value === 'string' ? value : `<computed ${JSON.stringify(value)}>`);
+      else importedNames(value, found);
+    }
+  }
+  return found;
+};
+
+/**
+ * The imports of the converted templates that name one of the converted stacks (`<Stack>:…`, a CDK cross-stack
+ * export) but match none of its exports: a rename that missed one side, or an import turned into an Fn::Sub, which
+ * fails the Workshop deploy at that stack. An import of a stack not converted in this run is not judged.
+ */
+const unmatchedImports = async (stackNames, dir) => {
+  const templates = await Promise.all(stackNames.map((name) => readJSON(resolve(dir, `${name}.json`))));
+  const exported = new Set(templates.flatMap((t) => Object.values(t?.Outputs ?? {}).map((o) => o?.Export?.Name))
+    .filter((name) => typeof name === 'string'));
+  const ours = (name) => name.startsWith('<computed') || stackNames.includes(name.split(':')[0]);
+  return [...new Set(templates.flatMap((t) => importedNames(t?.Resources ?? {}).concat(importedNames(t?.Outputs ?? {}))))]
+    .filter((name) => ours(name) && !exported.has(name));
 };
 
 main();

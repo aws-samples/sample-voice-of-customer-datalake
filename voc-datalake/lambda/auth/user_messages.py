@@ -8,10 +8,14 @@ and what to do if they did not expect it. It names:
   table), when an admin has set one, and the colour prototypes use (Company → Design system, the
   ``primary``/``brand``/``accent`` hex colour token) for the header, and for the link and the password when it
   is readable on the light body (WCAG AA; otherwise they are near-black);
+- inside a workspace (8.00.00: ``ClientMetadata.workspace_id`` and ``workspace_name``, passed by the members route,
+  shared/workspace_members.py), the workspace's own rows instead (``WS#{ws}#SETTINGS#brand`` and
+  ``WS#{ws}#SETTINGS#design_system``, its logo under ``ws/{ws}/``), its name when it set no brand, and never the
+  deployment's rows (TENETS.md D8: a workspace without a brand gets the neutral wording, not another scope's);
 - otherwise, on a workshop deployment (``-c workshop=true``, set by ``npm run generate:workshop-artifacts``),
   the AWS workshop and its organizer;
-- the inviter, passed by ``api/users_handler.py`` as ``ClientMetadata.invited_by`` (absent when a user is
-  created another way, e.g. in the Cognito console).
+- the inviter, passed by ``api/users_handler.py`` and the members route as ``ClientMetadata.invited_by`` (absent
+  when a user is created another way, e.g. in the Cognito console).
 
 Cognito sends the static ``userInvitation`` template (lib/stacks/core-auth.ts) instead of this message,
 silently, unless the message contains BOTH ``request.usernameParameter`` and ``request.codeParameter``;
@@ -47,10 +51,16 @@ logger.setLevel(logging.INFO)
 #: The design-system row's attribute holding the uploaded logo's object key (shared/company_logo.py LOGO_KEY_ATTR).
 LOGO_KEY_ATTR = 'logo_s3_key'
 
-BRAND_KEY = {'pk': 'SETTINGS#brand', 'sk': 'config'}
+#: The brand row's kind (``SETTINGS#brand``, a workspace's ``WS#{ws}#SETTINGS#brand``; shared/workspace_settings.py).
+BRAND_KIND = 'brand'
 #: The design system (Company → Design system, shared/company_context.py DESIGN_SYSTEM_PK): its colour tokens give
 #: the invitation the same accent colour prototypes are built with.
+DESIGN_SYSTEM_KIND = 'design_system'
+BRAND_KEY = {'pk': 'SETTINGS#brand', 'sk': 'config'}
 DESIGN_SYSTEM_KEY = {'pk': 'SETTINGS#design_system', 'sk': 'config'}
+#: The attributes each read asks for (the role may read no other: lib/stacks/core-auth.ts INVITATION_READ_ATTRIBUTES).
+BRAND_ATTRIBUTES = ('brand_name',)
+DESIGN_SYSTEM_ATTRIBUTES = ('tokens', LOGO_KEY_ATTR)
 #: Colour token names, in order of preference, that name the accent; otherwise the first usable colour wins.
 ACCENT_TOKEN_NAMES = ('primary', 'brand', 'accent')
 #: The accent without a design system: the app's own indigo.
@@ -126,18 +136,36 @@ def _aggregates_table():
     return _table
 
 
-def _read_settings(key: dict, what: str) -> dict:
-    """One settings row from the aggregates table, or {} when it is missing or cannot be read (never raises)."""
+def workspace_id_of(metadata: Any) -> str | None:
+    """The invitation's workspace (``ClientMetadata.workspace_id``) when it is a workspace id, else None (the
+    deployment's invitation). Set only by the members route, through AdminCreateUser: nobody else can pass it."""
+    value = metadata.get('workspace_id') if isinstance(metadata, dict) else None
+    return value if isinstance(value, str) and logo_signing.WORKSPACE_ID.fullmatch(value) else None
+
+
+def settings_key(kind: str, workspace_id: str | None) -> dict:
+    """The deployment's row of ``kind``, or the workspace's own (never the other's)."""
+    if workspace_id is None:
+        return dict(BRAND_KEY if kind == BRAND_KIND else DESIGN_SYSTEM_KEY)
+    return {'pk': f'WS#{workspace_id}#SETTINGS#{kind}', 'sk': 'config'}
+
+
+def _read_settings(key: dict, attributes: tuple[str, ...], what: str) -> dict:
+    """``attributes`` of one settings row from the aggregates table, or {} when it is missing or cannot be read
+    (never raises)."""
+    names = {f'#a{i}': name for i, name in enumerate(attributes)}
     try:
-        return _aggregates_table().get_item(Key=key).get('Item') or {}
+        return _aggregates_table().get_item(Key=key, ProjectionExpression=', '.join(names),
+                                            ExpressionAttributeNames=names).get('Item') or {}
     except (BotoCoreError, ClientError, KeyError) as error:
         logger.warning('%s lookup failed, using the default: %s', what, type(error).__name__)
         return {}
 
 
-def brand_name() -> str:
-    """The configured brand name, or '' when none is set or it cannot be read."""
-    return clean_name(_read_settings(BRAND_KEY, 'Brand').get('brand_name'))
+def brand_name(workspace_id: str | None = None) -> str:
+    """The configured brand name of the scope, or '' when none is set or it cannot be read."""
+    item = _read_settings(settings_key(BRAND_KIND, workspace_id), BRAND_ATTRIBUTES, 'Brand')
+    return clean_name(item.get('brand_name'))
 
 
 def pick_accent(colors: Any) -> str:
@@ -153,9 +181,9 @@ def pick_accent(colors: Any) -> str:
     return usable[0][1].lower() if usable else DEFAULT_ACCENT
 
 
-def design_system() -> dict:
-    """The design-system row (tokens, the uploaded logo's key), or {} when missing or unreadable."""
-    return _read_settings(DESIGN_SYSTEM_KEY, 'Design system')
+def design_system(workspace_id: str | None = None) -> dict:
+    """The scope's design-system row (tokens, the uploaded logo's key), or {} when missing or unreadable."""
+    return _read_settings(settings_key(DESIGN_SYSTEM_KIND, workspace_id), DESIGN_SYSTEM_ATTRIBUTES, 'Design system')
 
 
 def accent_color(design: dict) -> str:
@@ -164,9 +192,10 @@ def accent_color(design: dict) -> str:
     return pick_accent(tokens.get('colors') if isinstance(tokens, dict) else None)
 
 
-def logo_url(design: dict, sign_in_url: str, valid_days: int) -> str | None:
-    """A signed link to the uploaded company logo, valid as long as the temporary password; None without one."""
-    return logo_signing.signed_logo_url(design.get(LOGO_KEY_ATTR), sign_in_url, valid_days)
+def logo_url(design: dict, sign_in_url: str, valid_days: int, workspace_id: str | None = None) -> str | None:
+    """A signed link to the scope's uploaded company logo, valid as long as the temporary password; None without
+    one (or for a key of another scope)."""
+    return logo_signing.signed_logo_url(design.get(LOGO_KEY_ATTR), sign_in_url, valid_days, workspace_id=workspace_id)
 
 
 def _luminance(color: str) -> float:
@@ -321,10 +350,13 @@ def handler(event: dict, context: Any) -> dict:
     if source == INVITATION_SOURCE:
         attributes = request.get('userAttributes') or {}
         metadata = request.get('clientMetadata') or {}
-        design = design_system()
+        workspace_id = workspace_id_of(metadata)
+        design = design_system(workspace_id)
         valid_days = _valid_days()
+        # Inside a workspace: its brand, else its name (never the deployment's brand, D8).
+        brand = brand_name(workspace_id) or (clean_name(metadata.get('workspace_name')) if workspace_id else '')
         subject, message = invitation_message(
-            audience=Audience(brand=brand_name(), workshop=_workshop()),
+            audience=Audience(brand=brand, workshop=_workshop()),
             inviter=clean_name(metadata.get('invited_by')),
             given_name=clean_name(attributes.get('given_name')),
             sign_in_url=sign_in_url,
@@ -332,7 +364,7 @@ def handler(event: dict, context: Any) -> dict:
             code_parameter=code_parameter,
             valid_days=valid_days,
             accent=accent_color(design),
-            logo=logo_url(design, sign_in_url, valid_days),
+            logo=logo_url(design, sign_in_url, valid_days, workspace_id),
         )
     elif source == RESET_SOURCE:
         subject, message = _forgot_password_message(code_parameter, sign_in_url)

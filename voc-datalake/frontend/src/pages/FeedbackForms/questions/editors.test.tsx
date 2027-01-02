@@ -5,7 +5,7 @@ import { renderWithDraft, sampleForm } from '../test/draftHarness'
 import type { DraftHarnessOptions } from '../test/draftHarness'
 import LiveQuestionEditor from '../test/LiveQuestionEditor'
 import { useDraft } from '../builder/formDraftContext'
-import type { Question } from '../model/formsV2'
+import type { FormV2, Question } from '../model/formsV2'
 import EndingEditor from './EndingEditor'
 import { requestFocus } from './focusRequest'
 
@@ -139,6 +139,80 @@ describe('the ending editor', () => {
   it('says which paths end here', () => {
     renderWithDraft(<LiveEnding id="end_thanks" />)
     expect(screen.getByText('the end of the questions (default)')).toBeInTheDocument()
+  })
+})
+
+describe('the ending editor: its rules, its texts and its id', () => {
+  /** A consent whose not accepted (`skipped`) ends at end_bye, then a question whose Otherwise does. */
+  const consent: Question = {
+    id: 'q_ok', type: 'consent', headline: { en: 'May we contact you?' }, required: false, label: { en: 'Yes' },
+    logic: [{ when: { op: 'skipped' }, then: { jump_to: 'end_bye' } }],
+  }
+  const last: Question = { ...after, required: true, logic: [{ when: { op: 'submitted' }, then: { jump_to: 'end_bye' } }] }
+  const bye = { id: 'end_bye', title: { en: 'Bye' } }
+  const routed = (): FormV2 => sampleForm({ questions: [consent, last], endings: [{ id: 'end_thanks', title: { en: 'Thank you!' } }, bye] })
+
+  /** end_bye's editor, its id field under Advanced replaced by `typed`. */
+  async function typeEndingId(typed: string) {
+    const user = userEvent.setup()
+    const harness = renderWithDraft(<LiveEnding id="end_bye" />, routed())
+    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    const field = screen.getByRole('textbox', { name: 'Ending id' })
+    await user.clear(field)
+    await user.type(field, typed)
+    return { user, harness, field }
+  }
+
+  it('names each rule that ends here by its question and condition', () => {
+    renderWithDraft(<LiveEnding id="end_bye" />, routed())
+    expect(screen.getByText('1 is not accepted · 2 otherwise')).toBeInTheDocument()
+  })
+
+  it('says when no rule ends at an ending that is not the default', () => {
+    renderWithDraft(<LiveEnding id="end_bye" />, sampleForm({ endings: [...sampleForm().endings, bye] }))
+    expect(screen.getByText('No rule ends here.')).toBeInTheDocument()
+    expect(screen.queryByText('default')).not.toBeInTheDocument()
+  })
+
+  it('writes its description', async () => {
+    const user = userEvent.setup()
+    const harness = renderWithDraft(<LiveEnding id="end_thanks" />)
+    await user.type(screen.getByRole('textbox', { name: 'Description' }), 'See you soon')
+    expect(harness.probe.current?.form.endings[0]?.description).toStrictEqual({ en: 'See you soon' })
+  })
+
+  it('renames the ending and the rules that end there, and moves the address to the new id', async () => {
+    const { harness } = await typeEndingId('end_later{Enter}')
+    const form = harness.probe.current?.form
+    expect(form?.endings.map((ending) => ending.id)).toStrictEqual(['end_thanks', 'end_later'])
+    expect(form?.questions.map((question) => question.logic?.[0]?.then.jump_to)).toStrictEqual(['end_later', 'end_later'])
+    expect(harness.go).toHaveBeenCalledWith('questions', ['end', 'end_later'], { replace: true })
+  })
+
+  it.each([
+    ['an id that is not an ending id', 'later', 'An ending id starts with end_ and uses lower-case letters, digits and _.'],
+    ["another ending's id", 'end_thanks', 'Another ending has the id end_thanks.'],
+  ])('refuses %s and keeps the old one when the field is left', async (_case, typed, problem) => {
+    const { user, harness, field } = await typeEndingId(typed)
+    expect(screen.getByRole('alert')).toHaveTextContent(problem)
+    await user.tab()
+    expect(field).toHaveValue('end_bye')
+    expect(harness.probe.current?.form.endings.map((ending) => ending.id)).toStrictEqual(['end_thanks', 'end_bye'])
+  })
+
+  it('shows its id read-only once the form has responses', async () => {
+    const user = userEvent.setup()
+    renderWithDraft(<LiveEnding id="end_thanks" />, sampleForm(), { meta: { has_responses: true, response_count: 3 } })
+    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    expect(screen.queryByRole('textbox', { name: 'Ending id' })).not.toBeInTheDocument()
+    expect(screen.getByText('end_thanks')).toBeInTheDocument()
+    expect(screen.getByText("Responses are stored with this id, so it can't change once there are responses.")).toBeInTheDocument()
+  })
+
+  it("gives the onboarding template's newcomer ending its tip", () => {
+    const form = sampleForm({ endings: [...sampleForm().endings, { id: 'end_newcomer', title: { en: 'Welcome aboard' } }] })
+    renderWithDraft(<LiveEnding id="end_newcomer" />, form, { isNew: true, handoff: { templateId: 'onboarding' } })
+    expect(screen.getByText('Add a button to your getting-started guide.')).toBeInTheDocument()
   })
 })
 

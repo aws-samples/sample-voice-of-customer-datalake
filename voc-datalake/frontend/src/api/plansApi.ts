@@ -18,8 +18,16 @@ import { optionalMethodologyBlock } from './methodologySchema'
 import { TOOL_PACKS } from '@stream/assistant/contract'
 import { PLAN_STATUSES, PLAN_STEP_KINDS, PLAN_STEP_STATUSES } from '@stream/assistant/plan/schema'
 import type { VocPlan } from '@stream/assistant/plan/schema'
+import type { DateBasis } from './types'
 
 export type PlanStatus = (typeof PLAN_STATUSES)[number]
+
+/** What `POST /agents/plans` accepts as `env` (8.00.00, `lambda/shared/plan_env.py`): each field optional. */
+export interface PlanEnvironment {
+  days?: number
+  response_language?: string
+  date_basis?: DateBasis
+}
 export type PlanStepStatus = (typeof PLAN_STEP_STATUSES)[number]
 
 /** A plan in one of these will not change again: polling stops. */
@@ -39,6 +47,10 @@ const PendingSchema = z.object({
   reason: z.string().catch(''),
   // '' when absent or malformed: the step can then only be declined (the server would refuse the approve).
   fingerprint: z.string().regex(FINGERPRINT_RE).catch(''),
+  // The step failed and offers its one retry (shared/plans_store.py offer_retry), not a write that differs from the plan.
+  retry: z.boolean().catch(false),
+  // A retry of the exact write the step tried (true), or of the step as planned: its free fields are written again.
+  pinned: z.boolean().catch(false),
 })
 export type PlanPending = z.output<typeof PendingSchema>
 
@@ -123,10 +135,17 @@ const stepPath = (planId: string, stepId: string, action: 'approve' | 'decline')
   planPath(planId, `/steps/${encodeURIComponent(stepId)}/${action}`)
 
 export const plansApi = {
-  /** Approve and start a plan; the caller is the approver. 400 lists the plan's errors. */
-  create: async (plan: VocPlan, conversationId?: string) => requireCreated(await fetchApi<unknown>(
+  /**
+   * Approve and start a plan; the caller is the approver. 400 lists the plan's errors. `env` (8.00.00): the page's
+   * window, reply language and date basis, which every step's write reads (absent: the runner's defaults).
+   */
+  create: async (plan: VocPlan, conversationId?: string, env?: PlanEnvironment) => requireCreated(await fetchApi<unknown>(
     '/agents/plans',
-    post(conversationId === undefined || conversationId === '' ? { plan } : { plan, conversation_id: conversationId }),
+    post({
+      plan,
+      ...(conversationId === undefined || conversationId === '' ? {} : { conversation_id: conversationId }),
+      ...(env === undefined || Object.keys(env).length === 0 ? {} : { env }),
+    }),
   )),
   get: async (planId: string): Promise<PlanView> => requirePlan(await fetchApi<unknown>(planPath(planId))),
   list: async (limit = PLAN_LIST_LIMIT): Promise<PlanSummary[]> =>

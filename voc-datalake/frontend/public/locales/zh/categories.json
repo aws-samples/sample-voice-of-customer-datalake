@@ -99,5 +99,9 @@
     "removeSubcategory": "移除“{{name}}”筛选"
   },
   "uncategorised": "未分类",
-  "uncategorisedHint": "此期间未匹配任何类别的评论"
+  "uncategorisedHint": "此期间未匹配任何类别的评论",
+  "urlRange": {
+    "clear": "清除日期范围",
+    "showing": "正在显示 {{from}} 至 {{to}}（来自链接）"
+  }
 }

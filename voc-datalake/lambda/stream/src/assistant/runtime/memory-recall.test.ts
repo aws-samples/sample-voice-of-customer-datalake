@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { InvokeCommand, InvocationResponse } from '@aws-sdk/client-lambda';
+import { createInternalApiInvoker } from '../tools/internal-api.js';
 import { fakeContext } from '../tools/test-fixtures.js';
 import { ServiceError } from '../../lib/errors.js';
 import { runBody } from './__fixtures__/fakes.js';
@@ -20,6 +22,29 @@ describe('createMemoryRecall', () => {
       fn: 'memory', method: 'POST', path: '/memory/retrieve', resource: '/memory/retrieve',
       body: { query: 'Do customers want SSO?', k: 8, page: 'project', project_id: 'p1' },
     }, expect.objectContaining({ sub: 'user-sub' }));
+  });
+});
+
+describe("recall carries the caller's workspace (the real invoker)", () => {
+  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+  function sentHeaders(claims: Record<string, string>) {
+    const payload = new TextEncoder().encode(JSON.stringify({ statusCode: 200, body: JSON.stringify({ items: [] }) }));
+    const send = vi.fn<(command: InvokeCommand) => Promise<InvocationResponse>>(() => Promise.resolve({ StatusCode: 200, Payload: payload }));
+    const recall = createMemoryRecall(createInternalApiInvoker({ send }, { memory: 'voc-memory-api' }));
+    return async () => {
+      await recall('Do customers want SSO?', fakeContext('chat', {}, { claims: { sub: 'user-sub', ...claims } }));
+      const event = send.mock.calls[0]?.[0].input.Payload;
+      const sent: unknown = event instanceof Uint8Array ? JSON.parse(new TextDecoder().decode(event)) : {};
+      return Reflect.get(Object(sent), 'headers');
+    };
+  }
+
+  it('sends X-Workspace-Id with the recall in a workspace', async () => {
+    expect(await sentHeaders({ 'voc:workspace': WS })()).toMatchObject({ 'X-Workspace-Id': WS });
+  });
+
+  it('sends no X-Workspace-Id with no workspace named', async () => {
+    expect(await sentHeaders({})()).not.toHaveProperty('X-Workspace-Id');
   });
 });
 

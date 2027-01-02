@@ -38,17 +38,22 @@ from _shared import base_ingestor
 from _shared.base_ingestor import BaseIngestor
 from _shared.test.fresh_import import assert_loading_puts_root_first, load_fresh
 from _shared.test.ingestor_fixtures import breaker_mock, ingestor_yielding, with_mock_circuit_breaker
-from shared.exceptions import ConfigurationError
+from _shared.test.workspace_fixtures import SCOPE, WS
+from shared.exceptions import ConfigurationError, WorkspaceCredentialsNotSet
 
 MODULE_PATH = Path(base_ingestor.__file__).resolve()
 PLUGINS_ROOT = str(MODULE_PATH.parents[1])
 PLATFORM = 'test_source'
 EXECUTION_ID = 'exec-1'
-RUN_KEY = {'pk': f'SOURCE_RUN#{PLATFORM}', 'sk': EXECUTION_ID}
+RUN_KEY = {'pk': f'WS#{WS}#SOURCE_RUN#{PLATFORM}', 'sk': EXECUTION_ID}
+#: The workspace every event names (``{'workspace_id': WS}``) and the run's audit details carry.
+IN_WS = {'workspace_id': WS}
 ENV_SETTINGS = (
     'WATERMARKS_TABLE',
     'PROCESSING_QUEUE_URL',
     'RAW_DATA_BUCKET',
+    'WORKSPACE_PARAMETER_PREFIX',
+    'WORKSPACES_TABLE',
     'BRAND_NAME',
     'SOURCE_PLATFORM',
     'AGGREGATES_TABLE',
@@ -66,7 +71,7 @@ def _reviews(count: int) -> list[dict]:
 
 def _construct(cls: type[BaseIngestor]) -> BaseIngestor:
     """Construct *cls* the way a plugin handler does, through a variable of the base type."""
-    return cls()
+    return cls(SCOPE)
 
 
 @pytest.fixture
@@ -140,8 +145,11 @@ class TestTheConstructionFailureReport:
     @pytest.mark.parametrize(
         ('payload', 'error_type', 'counted'),
         [
-            pytest.param({'other_plugin_key': 'x'}, 'ConfigurationError', True, id='namespace_miss'),
-            pytest.param({}, 'SecretUnreadableError', False, id='unreadable'),
+            # A run in a workspace: no key of this plugin (or an empty secret) is credentials not saved there yet,
+            # not counted; a secret that is not a JSON object is a misconfiguration, counted.
+            pytest.param({'other_plugin_key': 'x'}, 'WorkspaceCredentialsNotSet', False, id='namespace_miss'),
+            pytest.param({}, 'WorkspaceCredentialsNotSet', False, id='unreadable'),
+            pytest.param(['x'], 'ConfigurationError', True, id='not_an_object'),
         ],
     )
     def test_reports_the_exact_audit_event_run_status_and_breaker_failure(
@@ -163,6 +171,7 @@ class TestTheConstructionFailureReport:
             'error_type': error_type,
             'phase': 'construction',
             'counted_against_circuit_breaker': counted,
+            **IN_WS,
         })
         run_env.table.update_item.assert_called_once_with(
             Key=RUN_KEY,
@@ -179,7 +188,7 @@ class TestTheConstructionFailureReport:
         assert record_failure.call_args_list == ([call(message)] if counted else [])
 
     def test_each_failing_reporting_step_logs_its_own_warning(self, run_env, ingestor_logger):
-        run_env.aws.get_secret.return_value = {'other_plugin_key': 'x'}
+        run_env.aws.get_secret.return_value = ['x']  # a counted misconfiguration, so every step runs
         run_env.emit.side_effect = Exception('bus gone')
         run_env.table.update_item.side_effect = Exception('table gone')
         with (
@@ -196,16 +205,50 @@ class TestTheConstructionFailureReport:
 
 
 class TestSecretsAndWatermarks:
-    def test_an_unset_secrets_arn_warns_and_reads_nothing(self, ingestor_aws):
-        with (
-            patch('_shared.plugin_secrets.SECRETS_ARN', ''),
-            patch('_shared.plugin_secrets.logger') as secrets_logger,
-        ):
+    def test_an_unset_parameter_prefix_warns_and_reads_nothing(self, ingestor_aws, ingestor_logger):
+        with patch('_shared.base_ingestor.WORKSPACE_PARAMETER_PREFIX', ''):
             ingestor = ingestor_yielding()
 
         assert ingestor.secrets == {}
         ingestor_aws.get_secret.assert_not_called()
+        ingestor_logger.warning.assert_called_once_with('WORKSPACE_PARAMETER_PREFIX not configured')
+
+    def test_a_deployment_wide_run_without_the_shared_secret_warns_and_reads_nothing(self, ingestor_aws):
+        with (
+            patch('_shared.plugin_secrets.SECRETS_ARN', ''),
+            patch('_shared.plugin_secrets.logger') as secrets_logger,
+        ):
+            ingestor = ingestor_yielding(scope=None)
+
+        assert ingestor.secrets == {}
+        ingestor_aws.get_secret.assert_not_called()
         secrets_logger.warning.assert_called_once_with('SECRETS_ARN not configured')
+
+    def test_the_parameter_read_is_named_from_the_prefix_the_scope_and_the_plugin_only(self, ingestor_aws):
+        with patch('_shared.base_ingestor.WORKSPACE_PARAMETER_PREFIX', '/stg-voc/ws'):
+            ingestor_yielding()
+
+        ingestor_aws.get_secret.assert_called_once_with(f'/stg-voc/ws/{WS}/credentials/{PLATFORM}')
+
+    def test_nothing_saved_in_the_workspace_is_not_counted_and_reads_afresh_next_run(self, ingestor_aws):
+        """The parameters are read fresh on every run (no cache to evict): nothing saved is
+        WorkspaceCredentialsNotSet, a SecretUnreadableError the breaker does not count."""
+        ingestor_aws.get_secret.return_value = {}
+        with patch('_shared.plugin_secrets.clear_secret_cache') as clear, \
+                pytest.raises(WorkspaceCredentialsNotSet):
+            ingestor_yielding()
+        with pytest.raises(WorkspaceCredentialsNotSet):
+            ingestor_yielding()
+
+        clear.assert_not_called()
+        assert ingestor_aws.get_secret.call_count == 2
+
+    def test_a_deployment_wide_empty_read_evicts_the_cache_so_the_next_run_reads_again(self, ingestor_aws):
+        ingestor_aws.get_secret.return_value = {}
+        with patch('_shared.plugin_secrets.clear_secret_cache') as clear, pytest.raises(ConfigurationError):
+            ingestor_yielding(scope=None)
+
+        clear.assert_called_once_with()
 
     def test_a_failed_watermark_read_returns_the_default_and_warns(self, ingestor_aws, ingestor_logger):
         ingestor_aws.table.get_item.side_effect = CLIENT_ERROR
@@ -231,7 +274,8 @@ class TestTheDelegations:
             uri = ingestor_yielding().store_raw_to_s3(item, 'raw')
 
         assert uri == 's3://b/k'
-        archive.assert_called_once_with(ingestor_aws.s3, base_ingestor.RAW_DATA_BUCKET, platform, item, 'raw')
+        archive.assert_called_once_with(ingestor_aws.s3, base_ingestor.RAW_DATA_BUCKET, platform, item, 'raw',
+                                        scope=SCOPE)
 
     @pytest.mark.parametrize(('uri', 'carries_raw'), [(None, True), ('s3://b/k', False)])
     @pytest.mark.usefixtures('ingestor_aws')
@@ -248,12 +292,14 @@ class TestTheDelegations:
         assert result['raw_data'] == (item if carries_raw else None)
 
     def test_send_to_queue_names_the_metric_and_the_log_label(self, ingestor_aws):
-        items = [{'id': 'a'}]
+        # A source the workspace keeps PII for (ingestor_aws seeds its allow profile; with none it would redact).
+        items = [{'id': 'a', 'source_platform': 'test_source'}]
         with patch('_shared.base_ingestor.send_messages_to_queue', return_value=1) as send:
             assert ingestor_yielding().send_to_queue(items) == 1
 
         send.assert_called_once_with(
-            ingestor_aws.sqs, base_ingestor.PROCESSING_QUEUE_URL, [{'id': 'a', 'pii_policy_applied': 'allow'}],
+            ingestor_aws.sqs, base_ingestor.PROCESSING_QUEUE_URL,
+            [{'id': 'a', 'source_platform': 'test_source', 'pii_policy_applied': 'allow', 'workspace_id': WS}],
             metric_name='ItemsIngested', log_label='ingestor',
         )
 
@@ -313,12 +359,12 @@ class TestARun:
             {':status': 'completed', ':items_found': 250, ':completed_at': ANY},
         ]
         run_env.table.put_item.assert_called_once_with(
-            Item={'source': f'{PLATFORM}#last_id', 'value': '249', 'updated_at': ANY}
+            Item={'source': f'WS#{WS}#{PLATFORM}#last_id', 'value': '249', 'updated_at': ANY}
         )
         assert run_env.emit.call_args_list == [
-            call('plugin.invoked', PLATFORM, True),
-            *(call('message.ingested', PLATFORM, True, {'message_id': item['id']}) for item in items),
-            call('plugin.completed', PLATFORM, True, {'items_processed': 250}),
+            call('plugin.invoked', PLATFORM, True, IN_WS),
+            *(call('message.ingested', PLATFORM, True, {'message_id': item['id'], **IN_WS}) for item in items),
+            call('plugin.completed', PLATFORM, True, {'items_processed': 250, **IN_WS}),
         ]
         breaker_mock(ingestor).record_success.assert_called_once_with()
 
@@ -338,7 +384,7 @@ class TestARun:
             def fetch_new_items(self):
                 raise ValueError('boom')
 
-        ingestor = with_mock_circuit_breaker(Exploding(execution_id=EXECUTION_ID))
+        ingestor = with_mock_circuit_breaker(Exploding(SCOPE, execution_id=EXECUTION_ID))
         with pytest.raises(ValueError, match='boom'):
             ingestor.run()
 
@@ -349,5 +395,5 @@ class TestARun:
         }
         breaker_mock(ingestor).record_failure.assert_called_once_with('boom')
         assert run_env.emit.call_args_list[-1] == call(
-            'plugin.failed', PLATFORM, False, {'error': 'boom', 'error_type': 'ValueError'}
+            'plugin.failed', PLATFORM, False, {'error': 'boom', 'error_type': 'ValueError', **IN_WS}
         )

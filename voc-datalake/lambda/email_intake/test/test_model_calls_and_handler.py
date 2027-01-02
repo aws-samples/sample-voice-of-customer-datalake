@@ -9,8 +9,13 @@ from botocore.exceptions import ClientError
 from email_intake import handler, model_calls
 from email_intake.mime import Attachment
 from email_intake.test.conftest import BUCKET, DAY, put_email
+from shared import model_config
 from shared.email_intake_settings import CONFIG_KEY, stats_key
+from shared.model_pick import line_mates
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+from shared.test.model_config_fixtures import fresh_model_config, stored_model_config
 
+_fresh_model_config = pytest.fixture(fresh_model_config, autouse=True, name='_fresh_model_config')
 _REAL_SUMMARISE = model_calls.summarise_attachments
 _REAL_LABEL = model_calls.relevance_label
 
@@ -31,6 +36,7 @@ def _attachments() -> list[Attachment]:
             Attachment('shot.png', 'image/png', 'image', 3, b'png')]
 
 
+@pytest.mark.usefixtures('empty_deployment_tables')  # (the data path's settings read: an empty deployment)
 def test_one_converse_call_carries_every_attachment_and_fences_the_subject():
     client = MagicMock()
     client.converse.return_value = _converse_answer(
@@ -47,12 +53,14 @@ def test_one_converse_call_carries_every_attachment_and_fences_the_subject():
 
 
 @pytest.mark.parametrize('answer', ['no json here', '[not json', '{"index": 1}'])
+@pytest.mark.usefixtures('empty_deployment_tables')
 def test_an_unusable_summary_answer_lists_names_only(answer):
     client = MagicMock()
     client.converse.return_value = _converse_answer(answer)
     assert _REAL_SUMMARISE(client, 's', _attachments()) == {}
 
 
+@pytest.mark.usefixtures('empty_deployment_tables')
 def test_a_failed_summary_call_does_not_raise():
     client = MagicMock()
     client.converse.side_effect = ClientError({'Error': {'Code': 'ValidationException', 'Message': 'bad'}}, 'Converse')
@@ -164,3 +172,42 @@ def test_handler_defers_past_the_daily_cap_with_a_metric(aws, handler_env, lambd
     metrics.add_metric.assert_any_call(name='EmailDailyCapHit', unit='Count', value=1)
     assert second in [obj['Key'] for obj in aws['s3'].list_objects_v2(Bucket=BUCKET)['Contents']]
     assert aws['aggregates'].get_item(Key=stats_key(DAY))['Item']['deferred'] == 1
+
+
+def test_the_relevance_gate_is_refused_only_when_the_check_fails_its_own_surfaces_walk(monkeypatch):
+
+    def failing(*model_ids: str) -> dict:
+        return {'models': {model_id: {'family': 'claude', 'status': 'no_access', 'read': 'no_access'}
+                           for model_id in model_ids}}
+    every = [m['id'] for m in model_config.ALLOWED_MODELS]
+    monkeypatch.delenv('AGGREGATES_TABLE', raising=False)  # (no table: the walk below reads no settings row)
+    model_config.clear_model_cache()
+    walk = model_config.fallback_chain(model_config.resolved_model_id(model_calls.SURFACE), model_calls.SURFACE,
+                                       verdicts=None)
+    own = {*walk, *line_mates(model_config.surface_default(model_calls.SURFACE), model_config.RANKED)}
+    others = [m for m in every if m not in own]
+    assert others  # (the gate's walk and line are not every model: another line's surface still runs)
+    with stored_model_config(monkeypatch, {}, check=failing(*own)):
+        refused = model_calls.relevance_runs()
+    model_config.clear_model_cache()
+    with stored_model_config(monkeypatch, {}, check=failing(*others)):
+        runs = model_calls.relevance_runs()
+    model_config.clear_model_cache()
+    assert (refused, runs) == (False, True)
+
+
+def test_the_summaries_call_walks_the_data_paths_order():
+    # (ingestion: never refused by the check, only re-ordered and counted, by its own walk)
+    with patch.object(model_calls, 'converse_blocks', return_value={'output': {'message': {'content': []}}}) as call:
+        _REAL_SUMMARISE(object(), 'Hello', _attachments())
+    assert call.call_args.kwargs.get('never_refused') is True
+
+
+def test_a_refused_gate_counts_one_refusal_for_the_call_it_skips_and_no_fall(monkeypatch, capsys):
+    every = {'models': {m['id']: {'family': 'claude', 'status': 'no_access', 'read': 'no_access'}
+                        for m in model_config.ALLOWED_MODELS}}
+    with stored_model_config(monkeypatch, {}, check=every):
+        assert model_calls.relevance_runs() is False
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if '"CloudWatchMetrics"' in line]
+    assert [(line['_aws']['CloudWatchMetrics'][0]['Metrics'][0]['Name'], line['Surface']) for line in lines] == [
+        (model_config.MODEL_REFUSED_METRIC, model_calls.SURFACE)]

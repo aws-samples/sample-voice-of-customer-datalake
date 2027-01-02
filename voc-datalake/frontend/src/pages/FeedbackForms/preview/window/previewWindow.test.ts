@@ -5,10 +5,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeBroadcastChannel, listen } from '../../test/fakeBroadcastChannel'
-import { widget } from '../../test/widgetScriptStub'
 import { readPreviewMessage } from '../previewChannel'
 import { bootPreviewWindow, presetOfViewport } from './previewWindow'
 import { fill, windowLanguage } from './windowWords'
+import { widget } from '../../test/widgetScriptStub'
 
 vi.mock('../widgetScript', () => import('../../test/widgetScriptStub'))
 
@@ -111,6 +111,30 @@ describe('the preview window', () => {
     // (the first session hears the window leave it)
     expect([actions(first.heard), actions(second.heard)]).toStrictEqual([['ready', 'closed'], ['ready']])
     expect(FakeBroadcastChannel.named(`voc-form-preview:${SESSION}`)).toStrictEqual([first.channel])
+  })
+
+  it('leaves no timer behind when it is torn down while a resize settles', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    await boot(`#s=${SESSION}&ui=en&p=phone`)
+    // A new address in the same window resizes it, and the resize is checked once the window has settled.
+    window.location.hash = `#s=${SESSION}&ui=en&p=tablet`
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    for (const teardown of teardowns.splice(0)) teardown()
+    // (a timer left pending fires after the page, or a spec's environment, is gone: `window` undefined)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps only the latest resize check when a second resize starts before the first settles', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    await boot(`#s=${SESSION}&ui=en&p=phone`)
+    // Two new addresses inside the settle time: the second resize clears the first one's check, and the teardown
+    // the second's, so nothing is left behind.
+    for (const preset of ['tablet', 'desktop']) {
+      window.location.hash = `#s=${SESSION}&ui=en&p=${preset}`
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    }
+    for (const teardown of teardowns.splice(0)) teardown()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('says where it opens from when its address has no session', async () => {

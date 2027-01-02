@@ -25,20 +25,29 @@ Every answer is a ``next`` directive for the state machine::
 from __future__ import annotations
 
 import json
-from typing import Any
+from collections.abc import Callable, Mapping
+from functools import partial
+from typing import Any, Final
 
 from agents import notices, pins, principal, run_memory, run_methodology, store
-from agents.conductor import plan_decide, plan_execution, planning, resume
+from agents.conductor import gates, plan_decide, plan_execution, plan_state, planning, resume
+from agents.decision_mail import request as decision_mail
 from agents.failure_reason import VERIFICATION_FAILURE, document_label, failure_summary
 from agents.fields import dict_field, list_field
 from agents.graph import FAILING_OUTCOMES, Node, WorkflowError, WorkflowGraph
 from agents.runtime import load_agent_and_run, load_graph, resolve_workflow
 from shared import agent_run_decisions as decisions
+from shared import gate_decider
+from shared import plans_store as ps
+from shared.agent_runs_scope import run_scope
 from shared.aws import get_dynamodb_resource
+from shared.dynamo_values import string_list
+from shared.e2e_tag import with_test_run_tag
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.model_profile import model_profile_scope, profile_from_payload
 from shared.warm_init import warm_at_init
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, event_scope
 
 ENVELOPE_PREFIX = '[sent by conductor]'
 WAIT_SECONDS = 30
@@ -64,14 +73,20 @@ class _Finish(Exception):
 # Directives and finishing
 # ---------------------------------------------------------------------------
 
-def _finish(agent_id: str, run_id: str, status: str, message: str, needs_human: dict | None = None) -> dict:
+def _finish(agent_id: str, run_id: str, status: str, message: str, needs_human: dict | None = None,
+            decision: dict | None = None) -> dict:
     payload = needs_human if status == store.RUN_NEEDS_HUMAN else None
-    extra = {'needs_human': payload} if payload is not None else {}
+    extra: dict[str, Any] = {'needs_human': payload} if payload is not None else {}
+    if decision is not None and payload is None:
+        extra['decision'] = decision
     if store.finish_run(agent_id, run_id, status, None if status == store.RUN_COMPLETED else message, **extra):
         kind = 'message' if status == store.RUN_COMPLETED else 'decision'
         store.append_event(agent_id, run_id, kind, message)
         run_memory.enqueue_finished_run(agent_id, run_id, status)
         notices.run_changed(agent_id, run_id, status)
+        if status == store.RUN_NEEDS_HUMAN:
+            # (G258) the people it waits for who asked, by email, with -c emailFrom only; never raises
+            decision_mail.hand_off(agent_id, run_id, store.bound_scope())
     else:
         _settle_left_running(agent_id, run_id)
     return {'kind': 'finish', 'status': status}
@@ -129,9 +144,10 @@ def _dispatch(agent: dict, run: dict, node: Node, loop_rounds: dict, fan_out: di
     agent_id, run_id = agent['agent_id'], run['run_id']
     if node.type == 'end':
         if node.params.get('status') == store.RUN_NEEDS_HUMAN:
-            return _finish(agent_id, run_id, store.RUN_NEEDS_HUMAN, f'{node.title}: the workflow asks for a human.',
-                           resume.payload(decisions.REASON_END_NODE, node))
-        return _finish(agent_id, run_id, store.RUN_COMPLETED, 'Workflow completed.')
+            # (8.00.00) a gate like the others: `_guarded` meets the AI judge there (`_at_gate`) before a person
+            raise _Finish(store.RUN_NEEDS_HUMAN, f'{node.title}: the workflow asks for a human.',
+                          resume.payload(decisions.REASON_END_NODE, node))
+        return _finish(agent_id, run_id, store.RUN_COMPLETED, _completed_message(run))
     if node.type == 'start':
         raise _Finish(store.RUN_FAILED, 'The workflow loops back to its start node.')
     steps = int(run.get('steps') or 0) + 1
@@ -143,8 +159,8 @@ def _dispatch(agent: dict, run: dict, node: Node, loop_rounds: dict, fan_out: di
     if node.type in REVISION_TYPES:
         context = dict_field(run, 'context')
         brief = _revision_brief(agent, run, node, context)
-        if resume.HUMAN_NOTE_KEY in context:
-            sets['context'] = {k: v for k, v in context.items() if k != resume.HUMAN_NOTE_KEY}
+        if any(key in context for key in resume.NOTE_KEYS):
+            sets['context'] = {k: v for k, v in context.items() if k not in resume.NOTE_KEYS}
     envelope = _envelope(run, agent, node, steps, brief)
     mate_seq = store.append_mate(agent_id, run_id, node.role, node.id, 'to_mate', envelope)
     stale = tuple(a for a in RESUME_ATTRIBUTES if a in run)
@@ -154,6 +170,74 @@ def _dispatch(agent: dict, run: dict, node: Node, loop_rounds: dict, fan_out: di
     }, **({'remove': stale} if stale else {}))
     store.append_event(agent_id, run_id, 'node_started', node.title, node_id=node.id, role=node.role)
     return {'kind': 'execute', 'node_id': node.id, 'node_type': node.type, 'mate_seq': mate_seq}
+
+
+def _completed_message(run: dict) -> str:
+    """The run's final line; it names the AI judge's decisions when it took any (tenet 2: never silent)."""
+    decided = int(run.get('judge_decisions') or 0)
+    if not decided:
+        return 'Workflow completed.'
+    return f"Workflow completed; the AI judge decided at {decided} gate{'s' if decided > 1 else ''}."
+
+
+# ---------------------------------------------------------------------------
+# A gate: a person, or the AI judge (agents/conductor/gates.py, 8.00.00)
+# ---------------------------------------------------------------------------
+
+def _open_one_more_round(graph: WorkflowGraph, gate: Node, loop_rounds: dict) -> None:
+    """Another round of the loop that gates ``gate``, by a person or the AI judge: its round count set one below its
+    maximum in ``loop_rounds``. A gate inside no loop fails the run."""
+    loop = graph.gating_loop(gate)
+    if loop is None:
+        raise _Finish(store.RUN_FAILED, f'{gate.title} is not inside a loop; another round cannot run.')
+    loop_rounds[str(loop.index)] = loop.max_rounds - 1
+
+
+def _judge_decision(record: dict) -> dict:
+    """The run's ``decision`` when the AI judge closed it (as a person's: ``shared.agent_run_resume``)."""
+    return {'decision': record.get('decision'), 'note': record.get('rationale'), 'by': gate_decider.JUDGE_BY,
+            'by_username': gate_decider.JUDGE_USERNAME, 'at': record.get('at')}
+
+
+def _at_gate(agent_id: str, run_id: str, stop: _Finish) -> dict:
+    """Where the run would wait for a person: wait, or carry out the AI judge's decision (``gates.consult``)."""
+    payload = stop.needs_human
+    if stop.status != store.RUN_NEEDS_HUMAN or payload is None or payload.get('reason') not in gate_decider.JUDGED_REASONS:
+        return _finish(agent_id, run_id, stop.status, stop.message, payload)
+    agent, run = store.get_agent(agent_id), store.get_run(agent_id, run_id)
+    if not agent or not run or run.get('status') != store.RUN_RUNNING:
+        return _finish(agent_id, run_id, stop.status, stop.message, payload)
+    graph = load_graph(agent, run)
+    call = gates.consult(agent, run, graph, payload)
+    if call.action == gates.WAIT or call.record is None:
+        return _finish(agent_id, run_id, stop.status, stop.message, call.payload)
+    return _carry_out(agent, run, graph, call)
+
+
+def _carry_out(agent: dict, run: dict, graph: WorkflowGraph, call: gates.GateCall) -> dict:
+    """The AI judge's decision, as a person's would be carried out on a resume (``_resume``), in this execution."""
+    agent_id, run_id, record = agent['agent_id'], run['run_id'], call.record or {}
+    decided = int(run.get('judge_decisions') or 0) + 1
+    rounds = int(run.get('judge_rounds') or 0)
+    if call.action == decisions.DECISION_STOP or call.payload.get('reason') in gates.CLOSING_REASONS:
+        # A spent budget ends here whatever it accepts: the judge never grants more budget; an end step has no next.
+        store.update_running(agent_id, run_id, {'judge': record, 'judge_decisions': decided})
+        return _finish(agent_id, run_id, store.RUN_COMPLETED, gates.closing_line(call.action, record),
+                       decision=_judge_decision(record))
+    gate = graph.node(str(call.payload.get('node_id') or ''))
+    context = dict_field(run, 'context')
+    loop_rounds = dict(run.get('loop_rounds') or {})
+    if call.action == decisions.DECISION_ANOTHER_ROUND:
+        _open_one_more_round(graph, gate, loop_rounds)
+        context = {**context, resume.JUDGE_NOTE_KEY: str(record.get('rationale') or '')}
+        rounds += 1
+        outcome = resume.failing_outcome(gate)
+    else:
+        outcome = resume.passing_outcome(gate)
+    store.update_running(agent_id, run_id, {'context': context, 'loop_rounds': loop_rounds, 'judge': record,
+                                            'judge_decisions': decided, 'judge_rounds': rounds})
+    run = {**run, 'context': context, 'loop_rounds': loop_rounds, 'judge_decisions': decided, 'judge_rounds': rounds}
+    return _next_after(agent, run, graph, gate, outcome, count_round=False)
 
 
 # ---------------------------------------------------------------------------
@@ -230,10 +314,6 @@ def _record_result(agent_id: str, run_id: str, node: Node, result: dict) -> None
             )
 
 
-def _ordered_ids(value: Any) -> list[str]:
-    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
-
-
 def _pick_next(graph: WorkflowGraph, queue: list[str], done: set[str]) -> Node | None:
     """The next queued node to run: one whose forward predecessors all ran.
 
@@ -271,8 +351,8 @@ def _next_after(agent: dict, run: dict, graph: WorkflowGraph, node: Node, outcom
     loop_rounds = dict(run.get('loop_rounds') or {})
     if outcome in FAILING_OUTCOMES and count_round:
         _count_round(agent, run, graph, node, loop_rounds)
-    done = {*_ordered_ids(run.get('done_nodes')), node.id}
-    queue = [n for n in _ordered_ids(run.get('pending_nodes')) if n != node.id]
+    done = {*string_list(run.get('done_nodes')), node.id}
+    queue = [n for n in string_list(run.get('pending_nodes')) if n != node.id]
     successors = graph.next_nodes(node.id, outcome)
     if not successors and outcome in FAILING_OUTCOMES:
         # No fail path, so "another round" could not run: the payload names no loop.
@@ -295,7 +375,8 @@ def _resolve_reviewed_pins(agent: dict, run_id: str, node: Node, outcome: Any, c
     """
     if not pins.addressed_groups(context) or not pins.passed_prototype_review(node.type, outcome, context):
         return context
-    remaining, resolved = pins.resolve_addressed(principal.agent_claims(agent), context)
+    remaining, resolved = pins.resolve_addressed(principal.agent_claims(agent, workspace=store.bound_scope()),
+                                                 context)
     if resolved:
         store.append_event(agent['agent_id'], run_id, 'decision',
                            f'{node.title} passed: {resolved} tester pin(s) resolved.', node_id=node.id)
@@ -324,7 +405,7 @@ def _advance(agent: dict, run: dict, graph: WorkflowGraph, result: dict) -> dict
             raise _Finish(store.RUN_NEEDS_HUMAN, 'The run spent its model-call budget.',
                           resume.payload(decisions.REASON_BUDGET, node))
         raise _Finish(store.RUN_FAILED, failure_summary(node.title, result.get('summary')))
-    problem = verify(result, principal.agent_claims(agent))
+    problem = verify(result, principal.agent_claims(agent, workspace=store.bound_scope()))
     if problem:
         store.append_event(agent_id, run_id, 'node_failed', VERIFICATION_FAILURE,
                            node_id=node.id, role=node.role, detail=f'Verification failed: {problem}')
@@ -363,10 +444,7 @@ def _resume(agent: dict, run: dict, graph: WorkflowGraph, revision: int) -> dict
         context = {**context, resume.HUMAN_NOTE_KEY: note.strip()}
     loop_rounds = dict(run.get('loop_rounds') or {})
     if decision == decisions.DECISION_ANOTHER_ROUND:
-        loop = graph.gating_loop(gate)
-        if loop is None:
-            raise _Finish(store.RUN_FAILED, f'{gate.title} is not inside a loop; another round cannot run.')
-        loop_rounds[str(loop.index)] = loop.max_rounds - 1
+        _open_one_more_round(graph, gate, loop_rounds)
         outcome = resume.failing_outcome(gate)
     elif decision == decisions.DECISION_ACCEPT:
         outcome = resume.passing_outcome(gate)
@@ -416,25 +494,91 @@ def fail(event: dict) -> dict:
 
 
 def _plan_fail(event: dict) -> dict:
-    """The plan branch's catch-all. Records the error NAME only (a Cause may hold content)."""
+    """The plan branch's catch-all. Records the error NAME only (a Cause may hold content). The plan's META is read
+    first so the failure's lines carry an e2e plan's ``test_run`` (one GetItem, on this failure path only)."""
+    plan = plan_at(event)
     name = str(dict_field(event, 'error').get('Error') or 'Error')[:100]
-    return plan_decide.stop(str(event.get('plan_id') or ''), f'The plan stopped on an internal error ({name}).')
+    plan_state.tag_lines(ps.get_meta(plan_state.table(), plan))
+    return plan_decide.stop(plan, f'The plan stopped on an internal error ({name}).')
 
 
-# Plan runs (``{run_kind: 'plan', plan_id}``, docs/assistant-plan-mode.md): the state machine's plan branch.
+def plan_at(event: Mapping[str, Any]) -> ps.PlanAt:
+    """(8.00.00, review cdk-08 #2) Where the plan a state names is: in the workspace its ``run_scope`` names
+    (shared/plans_store.py ``launch_plan`` names a workspace's plan's workspace in its execution input), so a state can
+    reach no other workspace's plan; at ``PLAN#{id}`` for one naming none (the deployment's plans, and an execution a
+    workspace started before 8.00.00, whose plan is keyed there). ValueError for a malformed ``run_scope``, as
+    ``_scope_gate`` refuses it."""
+    scope = event_scope(event)
+    return ps.PlanAt(str(event.get('plan_id') or ''), None if scope is None else scope.ws)
+
+
+# Plan runs (``{run_kind: 'plan', plan_id, workspace_id?}``, docs/assistant-plan-mode.md): the state machine's plan
+# branch.
 _PLAN_ACTIONS = {
-    'plan_decide': lambda event: plan_decide.decide(str(event.get('plan_id') or '')),
-    'plan_prepare': lambda event: plan_execution.prepare(str(event.get('plan_id') or ''),
-                                                         str(event.get('step_id') or '')),
-    'plan_record': lambda event: plan_execution.record(str(event.get('plan_id') or ''),
-                                                       str(event.get('step_id') or ''),
+    'plan_decide': lambda event: plan_decide.decide(plan_at(event)),
+    'plan_prepare': lambda event: plan_execution.prepare(plan_at(event), str(event.get('step_id') or '')),
+    'plan_record': lambda event: plan_execution.record(plan_at(event), str(event.get('step_id') or ''),
                                                        event.get('result'), event.get('error')),
     'plan_fail': _plan_fail,
 }
 _ACTIONS = {'init': init, 'advance': advance, 'fail': fail}
+#: The actions of the two failure states (RecordFailure, PlanRecordFailure: no Catch), which ``_scope_gate`` lets
+#: record a failure on the run's or the plan's own row.
+_FAILURE_RECORDERS = frozenset({'fail', 'plan_fail'})
+#: What a failure recorder answers when it records nothing (the state goes on to ``Failed`` whatever it answers).
+_NOT_RECORDED: Final = {'kind': 'finish', 'status': store.RUN_FAILED}
+
+
+def _row_workspace(event: dict, action: str) -> object:
+    """The workspace the failing row names: a plan's META ``workspace_id``; an agent run's own row's (written by
+    shared/agents_store.py ``start_run`` in a workspace, 3g3-r2a), read in the bound scope."""
+    if action == 'plan_fail':
+        row = ps.get_meta(plan_state.table(), plan_at(event))
+    else:
+        row = store.get_run(str(event.get('agent_id') or ''), str(event.get('run_id') or ''))
+    return (row or {}).get(WORKSPACE_FIELD)
+
+
+def _recorder_scope(event: dict) -> tuple[bool, WorkspaceScope | None]:
+    """``(named, scope)`` of a failure state's ``run_scope``, parsed once: ``named`` False when it names no scope."""
+    try:
+        return True, event_scope(event)
+    except ValueError:
+        return False, None
+
+
+def _recorder_binding(workspace: WorkspaceScope | None) -> WorkspaceScope | None:
+    """The scope a failure recorder reads its run's row in: the run's own (W1: any workspace's, or the deployment's);
+    a row of another workspace is never read there, so its ``workspace_id`` cannot match and nothing is recorded."""
+    return run_scope(workspace)
+
+
+def _scope_gate(event: dict, action: str) -> bool:
+    """Whether ``handle`` may go on (since 7.29.00; the run's workspace is its state's ``run_scope``).
+
+    Every action but the failure recorders refuses a state whose ``run_scope`` names no scope (``ValueError``) before
+    anything is read, and binds the run's scope (W1: the deployment's or the workspace it names) for the runtime
+    store (``store.bind_scope``); a plan takes its workspace from its own META. A failure recorder records only on a row of the run's own scope: in
+    a workspace, a row whose ``workspace_id`` is that workspace's; for the deployment, as before. Otherwise, and for a
+    malformed ``run_scope`` (no scope to compare), it logs and records nothing, and the execution ends at ``Failed``:
+    an agent run left ``running`` is failed by the heartbeat's stale-run rule (agents/heartbeat, ``STALE_RUN_HOURS``),
+    and a plan's states carry its workspace as their ``run_scope`` since 8.00.00 (shared/plans_store.py
+    ``launch_plan``; ``{}`` for the deployment's and for an execution started before), whose rows ``plan_at`` reads
+    there."""
+    if action not in _FAILURE_RECORDERS:
+        store.bind_scope(run_scope(event_scope(event)))
+        return True
+    named, workspace = _recorder_scope(event)
+    store.bind_scope(_recorder_binding(workspace))
+    if named and (workspace is None or _row_workspace(event, action) == workspace.ws):
+        return True
+    logger.error('A failure state of another or no scope is not recorded', extra={'action': action, 'named': named})
+    return False
 
 
 def handle(event: dict) -> dict:
+    if not _scope_gate(event, str(event.get('action') or '')):
+        return dict(_NOT_RECORDED)
     plan_action = _PLAN_ACTIONS.get(str(event.get('action') or ''))
     if plan_action is not None:
         return store.plain(plan_action(event))
@@ -442,16 +586,24 @@ def handle(event: dict) -> dict:
     if action is None:
         raise ValueError('unknown conductor action')
     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
+    return _guarded(agent_id, run_id, partial(action, event))
+
+
+def _guarded(agent_id: str, run_id: str, step: Callable[[], dict]) -> dict:
+    """``step()``'s directive; a stop it raises ends the run, or meets the AI judge at a gate (``_at_gate``), whose
+    decision may go on and raise again: bounded, since each judge call takes one of the run's few
+    (``gate_decider.MAX_JUDGE_CALLS_PER_RUN``) and a spent allowance waits for a person."""
     try:
-        return store.plain(action(event))
+        return store.plain(step())
     except _Finish as stop:
-        return _finish(agent_id, run_id, stop.status, stop.message, stop.needs_human)
+        return _guarded(agent_id, run_id, partial(_at_gate, agent_id, run_id, stop))
     except store.RunNotRunning:
         return _settle_left_running(agent_id, run_id)
     except store.BudgetExhausted:
         node_id = str((store.get_run(agent_id, run_id) or {}).get('current_node_id') or '')
-        return _finish(agent_id, run_id, store.RUN_NEEDS_HUMAN, 'The run spent its model-call budget.',
-                       resume.bare_payload(decisions.REASON_BUDGET, node_id))
+        spent = _Finish(store.RUN_NEEDS_HUMAN, 'The run spent its model-call budget.',
+                        resume.bare_payload(decisions.REASON_BUDGET, node_id))
+        return _guarded(agent_id, run_id, partial(_at_gate, agent_id, run_id, spent))
     except WorkflowError as exc:
         return _finish(agent_id, run_id, store.RUN_FAILED, f'Workflow error: {exc}')
 
@@ -460,6 +612,9 @@ def handle(event: dict) -> dict:
 warm_at_init(get_dynamodb_resource)
 
 
+# Outermost: `test_run` reset for each invocation (it has no User-Agent); an e2e plan's lines get it from its META
+# (plan_state.tag_lines), as an API Lambda's from its request (shared/e2e_tag.py).
+@with_test_run_tag(logger)
 @instrumented_handler
 def lambda_handler(event: object, context: Any) -> dict:
     directive = handle(event if isinstance(event, dict) else {})

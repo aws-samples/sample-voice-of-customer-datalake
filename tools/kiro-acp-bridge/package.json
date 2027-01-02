@@ -13,7 +13,7 @@
     "e2e:kiro": "node test/e2e-kiro.mjs"
   },
   "engines": {
-    "node": ">=26.13.0"
+    "node": ">=26.13.0 <27"
   },
   "dependencies": {
     "ws": "8.23.4",

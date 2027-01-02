@@ -6,7 +6,9 @@
  * this, so a prototype matches the company's look. Everyone may view it; admins
  * edit (every write is admin-gated server-side). "Use as design system" on a
  * reference loads a merged draft here with a change banner, "Use this logo" puts the
- * reference's logo into the same draft; only Save stores either.
+ * reference's logo into the same draft; only Save stores either. While a reference is read the section re-reads at
+ * once on the read's `design_reference` job notice to whoever started it (8.00.00, docs/realtime.md), and polls as
+ * the fallback (every 5 s without push, every 10 s with it).
  *
  * @module pages/Company/DesignSystemSection
  */
@@ -26,9 +28,13 @@ import { LogoUpload } from './LogoUpload'
 import { GroupLabel, MarkdownField, MarkdownView, SectionHeader, ViewOnlyBadge } from './ContextParts'
 import { DraftSaveRow, LoadedSection } from './SectionParts'
 import { useDraft, useDraftGuard } from './useDraft'
+import { adminPath } from '../Settings/adminPaths'
+import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
 
 const MAX_GUIDELINES_CHARS = 20_000
 const READING_POLL_MS = 5_000
+/** A reference read's end notice (lambda/shared/design_references.py `DESIGN_REFERENCE_JOB_TYPE`). */
+export const DESIGN_REFERENCE_JOB_TYPE = 'design_reference'
 
 const EMPTY: DesignSystemBody = { tokens: { colors: [], typography: [], spacing: [], radius: [] }, guidelines: '', components: [] }
 
@@ -43,8 +49,11 @@ export default function DesignSystemSection({ isAdmin }: Readonly<{ isAdmin: boo
   const query = useQuery({
     queryKey: designSystemKey(),
     queryFn: designSystemApi.get,
-    refetchInterval: (current) => (current.state.data?.references.some((r) => r.status === 'pending') ? READING_POLL_MS : false),
+    refetchInterval: (current) => (current.state.data?.references.some((r) => r.status === 'pending')
+      ? realtimePollInterval(READING_POLL_MS) : false),
   })
+  const reading = query.data?.references.some((r) => r.status === 'pending') === true
+  useRealtimeJobRefresh({ jobType: DESIGN_REFERENCE_JOB_TYPE }, [designSystemKey()], reading)
   // Dirty compares what Save would send, so an empty hover/focus or a trailing space is not a change.
   const draft = useDraft<DesignSystemBody>(editable(query.data) ?? EMPTY, designSystemBody)
   const data = query.data
@@ -146,7 +155,7 @@ export default function DesignSystemSection({ isAdmin }: Readonly<{ isAdmin: boo
           {isAdmin ? (
             <p className="text-xs text-muted">
               {t('designSystem.integrationsMoved')}{' '}
-              <Link to="/admin?tab=sources&section=integrations" className="link">{t('designSystem.integrationsLink')}</Link>
+              <Link to={adminPath({ tab: 'sources', section: 'integrations' })} className="link">{t('designSystem.integrationsLink')}</Link>
             </p>
           ) : null}
         </div>

@@ -5,16 +5,17 @@
  * The widget's <script> runs in the jsdom window's own realm (`document.defaultView`), which is not the test's
  * `globalThis`, so its stubs (fetch, the browser's languages, matchMedia) are defined inside the script itself
  * and read their knobs from `<body data-*>`, which both realms share:
- * - `data-browser-language` / `data-browser-languages` (comma list): the browser's languages (default en-GB, an English browser);
+ * - `data-browser-language` / `data-browser-languages` (comma list): the browser's languages (default en-US);
  * - `data-media`: words the matchMedia stub matches ('reduce', 'fine', 'dark'); `setDeviceDark` changes 'dark' and
  *   fires the listeners the widget added (a device switching between light and dark);
- * - `data-config-mode="reject"`: the config fetch fails;
+ * - `data-config-mode="reject"`: the config fetch fails; `"reject-once"`: its first call fails, the next ones
+ *   answer; `"busy-once"`: its first call answers 429, the next ones answer;
  * - `data-submit="reject"`: the submission fails at the network; `data-submit-status` / `data-submit-body`: its answer;
  * - `data-beacon="refuse"`: navigator.sendBeacon refuses (returns false), so the widget falls back to a keepalive fetch.
  * Every fetch is recorded on `<body data-calls>` (URL, method, parsed body), and every navigator.sendBeacon on
  * `<body data-sent-beacons>` (URL, parsed body).
  *
- * The widget draws in an open shadow root of its container (7.04.00): `widgetRoot(container)` is its inner root
+ * The widget draws in an open shadow root of its container (7.55.01): `widgetRoot(container)` is its inner root
  * there, which every helper below queries, and `focused(container)` the element with the focus inside it.
  */
 import { readFileSync } from 'node:fs'
@@ -66,15 +67,15 @@ export function en(text: string): Record<string, string> {
   return { en: text }
 }
 
-/** An optional short `open_text` question headed `title` (`extra` overrides any field). */
+/** An optional one-line open text question headed `title` (plus `extra`). */
 export function openText(id: string, title: string, extra: Record<string, unknown> = {}): Question {
   return { id, type: 'open_text', headline: en(title), required: false, long: false, input_type: 'text', ...extra }
 }
 
 function stubs(answer: unknown): string {
   return [
-    "Object.defineProperty(navigator, 'language', { configurable: true, get: function () { var d = document.body.dataset; return 'browserLanguage' in d ? d.browserLanguage : 'en-GB'; } });",
-    "Object.defineProperty(navigator, 'languages', { configurable: true, get: function () { var d = document.body.dataset; if ('browserLanguages' in d) return d.browserLanguages ? d.browserLanguages.split(',') : []; return 'browserLanguage' in d ? [d.browserLanguage] : ['en-GB']; } });",
+    "Object.defineProperty(navigator, 'language', { configurable: true, get: function () { var d = document.body.dataset; return 'browserLanguage' in d ? d.browserLanguage : 'en-US'; } });",
+    "Object.defineProperty(navigator, 'languages', { configurable: true, get: function () { var d = document.body.dataset; if ('browserLanguages' in d) return d.browserLanguages ? d.browserLanguages.split(',') : []; return 'browserLanguage' in d ? [d.browserLanguage] : ['en-US']; } });",
     "Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: function (url, data) { var d = document.body.dataset; if (d.beacon === 'refuse') return false; var sent = JSON.parse(d.sentBeacons || '[]'); sent.push({ url: String(url), body: JSON.parse(String(data)) }); d.sentBeacons = JSON.stringify(sent); return true; } });",
     // The widget adopts a constructed sheet where the engine has them (jsdom 31+): keep the text it was given on the
     // sheet (`__vocCss`), as `widgetCss` reads it; the CSSOM's own serialization reformats every rule.
@@ -88,6 +89,9 @@ function stubs(answer: unknown): string {
     '  d.calls = JSON.stringify(calls);',
     '  if (!(init && init.body)) {',
     "    if (d.configMode === 'reject') return Promise.reject(new TypeError('Failed to fetch'));",
+    "    var first = !d.configAsked; d.configAsked = '1';",
+    "    if (first && d.configMode === 'reject-once') return Promise.reject(new TypeError('Failed to fetch'));",
+    "    if (first && d.configMode === 'busy-once') return Promise.resolve({ ok: false, status: 429, json: function () { return Promise.resolve({ message: 'Too Many Requests' }); } });",
     `    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(${jsLiteral(answer)}); } });`,
     '  }',
     "  if (d.submit === 'reject') return Promise.reject(new TypeError('Failed to fetch'));",
@@ -121,16 +125,31 @@ function runScript(body: string): void {
   document.body.appendChild(script)
 }
 
+function initLiteral(initOptions: Record<string, unknown>): string {
+  return jsLiteral({ container: '#voc-feedback-form', apiEndpoint: 'https://api.example.com', formId: 'f1', ...initOptions })
+}
+
+/** Run the widget with a config route answering `config`, without waiting for it to render; its container. */
+export function startWidget(config: Record<string, unknown>, initOptions: Record<string, unknown> = {},
+  setup: RenderSetup = {}): HTMLElement {
+  document.body.innerHTML = '<main id="voc-feedback-form"></main>'
+  const path = setup.path === undefined ? '' : `history.replaceState(null, '', ${jsLiteral(setup.path)});`
+  runScript([path, stubs(setup.answer ?? { success: true, config }), WIDGET_SOURCE, setup.beforeInit ?? '',
+    EXPOSE(initLiteral(initOptions))].join('\n'))
+  const container = document.querySelector<HTMLElement>('#voc-feedback-form')
+  if (container === null) throw new Error('no container')
+  return container
+}
+
+/** `init` called again on the same container (the page's own second call); its handle is the one `handle()` gives. */
+export function initAgain(initOptions: Record<string, unknown> = {}): void {
+  runScript(EXPOSE(initLiteral(initOptions)))
+}
+
 /** Run the widget with a config route answering `config`; resolves once it rendered something. */
 export async function renderWidget(config: Record<string, unknown>, initOptions: Record<string, unknown> = {},
   setup: RenderSetup = {}): Promise<HTMLElement> {
-  document.body.innerHTML = '<main id="voc-feedback-form"></main>'
-  const init = jsLiteral({ container: '#voc-feedback-form', apiEndpoint: 'https://api.example.com', formId: 'f1', ...initOptions })
-  const path = setup.path === undefined ? '' : `history.replaceState(null, '', ${jsLiteral(setup.path)});`
-  runScript([path, stubs(setup.answer ?? { success: true, config }), WIDGET_SOURCE, setup.beforeInit ?? '',
-    EXPOSE(init)].join('\n'))
-  const container = document.querySelector<HTMLElement>('#voc-feedback-form')
-  if (container === null) throw new Error('no container')
+  const container = startWidget(config, initOptions, setup)
   // In the shadow root, or in the container itself where the page has no Shadow DOM.
   await waitFor(() => expect((container.shadowRoot ?? container).querySelector('.voc-root')?.textContent ?? '').not.toBe(''))
   return container

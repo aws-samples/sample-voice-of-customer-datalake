@@ -33,21 +33,29 @@ from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event
 
 PARTITION = 'PRIORITIZATION'
+#: (8.00.00, G164) The board's ballots' own partition, where every ballot is written.
+BALLOTS = 'PRIORITIZATION_BALLOTS'
 AXES = {'impact': 4, 'time_to_market': 3, 'confidence': 2, 'strategic_fit': 5}
 
 
 
-def _stored(table, sort_key: str) -> dict:
-    """The stored PRIORITIZATION item at `sort_key`; failing here names the key."""
-    item = table.get_item(Key={'pk': PARTITION, 'sk': sort_key}).get('Item')
+def _stored(table, sort_key: str, partition: str = PARTITION) -> dict:
+    """The stored item at `sort_key` (of the PRIORITIZATION partition unless named); failing here names the key."""
+    item = table.get_item(Key={'pk': partition, 'sk': sort_key}).get('Item')
     assert item is not None, f'no stored item at {sort_key}'
     return dict(item)
 
 
+def _board_items(table) -> list[dict]:
+    """Every stored item but the projects' row counts (`ROWCOUNT#{project}`, 8.00.00), which outlive a row on
+    purpose: they count what is left."""
+    return [item for item in table.scan()['Items'] if not str(item['sk']).startswith('ROWCOUNT#')]
+
+
 def _stored_sort_keys(table, *, partition: str | None = None) -> list[str]:
-    """Every stored item's sort key, scan order, optionally one partition's only."""
+    """Every stored item's sort key but the row counts', scan order, optionally one partition's only."""
     return [
-        str(item['sk']) for item in table.scan()['Items']
+        str(item['sk']) for item in _board_items(table)
         if partition is None or item['pk'] == partition
     ]
 
@@ -189,7 +197,7 @@ class TestTheRowLifecycleAgainstARealTable:
         row = _stored(aggregates, f'ROW#{row_id}')
         assert row['first_ballot_at']
         assert row['ballot_writes'] == Decimal(1)
-        ballot = _stored(aggregates, f'BALLOT#{row_id}#user:alice')
+        ballot = _stored(aggregates, f'BALLOT#{row_id}#user:alice', BALLOTS)  # (8.00.00, G164) the ballots' partition
         assert ballot['impact'] == Decimal(4)
         assert ballot['notes'] == 'ship it'
 
@@ -267,7 +275,7 @@ class TestTheRowLifecycleAgainstARealTable:
                                  '/projects/prioritization', body)
 
         assert (status, replayed['updated_count']) == (200, 1)
-        ballots = [item for item in aggregates.scan()['Items']
+        ballots = [item for item in _board_items(aggregates)
                    if str(item['sk']).startswith('BALLOT#')]
         assert len(ballots) == 1, 'the replay overwrote the one record, not added one'
         assert (ballots[0]['impact'], ballots[0]['notes']) == (Decimal(4), 'ship it')
@@ -348,7 +356,7 @@ class TestTheRowLifecycleAgainstARealTable:
 
         assert status == 200
         assert body['ballots_deleted'] == 2
-        assert aggregates.scan()['Items'] == [], (
+        assert _board_items(aggregates) == [], (
             'the row and both ballots went together'
         )
 
@@ -387,12 +395,12 @@ class TestTheRowLifecycleAgainstARealTable:
         ]
 
     @mock_aws
-    def test_a_projects_only_default_row_is_refused_by_the_sibling_check(
+    def test_a_projects_only_default_row_is_refused_by_its_row_count(
         self, lambda_context
     ):
-        """The `ConditionCheck` participant, which a real transaction validates the
-        struct of — it takes no `UpdateExpression` and would be rejected outright if
-        one were built for it."""
+        """The project's row count (8.00.00, G232), moved by the create, the compose and
+        the delete in their own real transactions: one row refuses the default row's
+        delete, a second one allows it."""
         aggregates, projects = pk_sk_table('aggr'), _seeded_project(pk_sk_table('projects'))
         _, created = _call(aggregates, projects, lambda_context, 'POST',
                            '/projects/prioritization/rows', {'project_id': 'p1'})
@@ -410,7 +418,10 @@ class TestTheRowLifecycleAgainstARealTable:
                            f'/projects/prioritization/rows/{default_row}')
 
         assert allowed == 200
-        assert [item['sk'] for item in aggregates.scan()['Items']] != []
+        assert [item['sk'] for item in _board_items(aggregates)] != []
+        count = aggregates.get_item(Key={'pk': PARTITION, 'sk': 'ROWCOUNT#p1'}).get('Item')
+        assert count is not None
+        assert count['rows'] == 1
 
     @mock_aws
     def test_a_ballot_on_a_deleted_row_is_refused_rather_than_resurrecting_it(
@@ -427,7 +438,7 @@ class TestTheRowLifecycleAgainstARealTable:
                           '/projects/prioritization', {'scores': {row_id: AXES}})
 
         assert status == 404
-        assert aggregates.scan()['Items'] == [], 'nothing was resurrected'
+        assert _board_items(aggregates) == [], 'nothing was resurrected'
 
     @mock_aws
     def test_the_page_read_answers_with_the_frozen_flag_the_write_set(
@@ -527,7 +538,8 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
         assert raced['done'], 'the race never happened, so this asserts nothing'
         assert status == 409
         assert 'reload' in body['error']
-        stored = sorted(_stored_sort_keys(aggregates, partition=PARTITION))
+        stored = sorted([*_stored_sort_keys(aggregates, partition=PARTITION),
+                         *_stored_sort_keys(aggregates, partition=BALLOTS)])
         assert stored[-1] == f'ROW#{row_id}', 'the row survived'
         assert any(sk.startswith(f'BALLOT#{row_id}#anon:') for sk in stored), (
             "and so did the room's ballot"
@@ -549,8 +561,8 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
 
         assert status == 200
         assert body['ballots_deleted'] == 2, 'the room ballot and the reviewer ballot'
-        assert [item['sk'] for item in aggregates.scan()['Items']
-                if item['pk'] == PARTITION] == []
+        assert [item['sk'] for item in _board_items(aggregates)
+                if item['pk'] in (PARTITION, BALLOTS)] == []
 
     @mock_aws
     def test_a_room_ballot_on_a_deleted_row_is_refused_rather_than_resurrecting_it(
@@ -567,7 +579,7 @@ class TestAnAnonymousBallotCarriesTheSameInvariantsAsASignedInOne:
         status, _ = _room_ballot(aggregates, lambda_context, row_id)
 
         assert status == 410
-        assert [item['sk'] for item in aggregates.scan()['Items']
+        assert [item['sk'] for item in _board_items(aggregates)
                 if item['pk'] == PARTITION] == [], 'nothing was resurrected'
 
     @mock_aws

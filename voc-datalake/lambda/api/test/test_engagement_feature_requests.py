@@ -173,8 +173,8 @@ def test_an_edit_racing_a_delete_never_brings_the_support_back(world, lambda_con
     key = feature_requests_store.support_key(request_id, support_id)
     real_get = feature_requests_store.get_support
 
-    def get_then_lose(table, rid, sid):
-        row = real_get(table, rid, sid)
+    def get_then_lose(table, rid, sid, **scope):
+        row = real_get(table, rid, sid, **scope)
         world.requests.delete_item(Key=key)
         return row
 

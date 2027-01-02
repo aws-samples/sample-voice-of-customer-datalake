@@ -95,5 +95,9 @@
     "removeSubcategory": "Filter {{name}} entfernen"
   },
   "uncategorised": "Ohne Kategorie",
-  "uncategorisedHint": "Bewertungen dieses Zeitraums ohne passende Kategorie"
+  "uncategorisedHint": "Bewertungen dieses Zeitraums ohne passende Kategorie",
+  "urlRange": {
+    "clear": "Zeitraum entfernen",
+    "showing": "Zeitraum {{from}} bis {{to}} (aus einem Link)"
+  }
 }

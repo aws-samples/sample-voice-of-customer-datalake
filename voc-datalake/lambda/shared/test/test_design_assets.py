@@ -29,7 +29,7 @@ class TestPutSvg:
         with mock_aws():
             s3 = boto3.client('s3', region_name='us-east-1')
             s3.create_bucket(Bucket='raw')
-            assert design_assets.put_svg(s3, 'raw', SVG_KEY, '<svg/>') is True
+            assert design_assets.put_svg(s3, 'raw', SVG_KEY, '<svg/>', workspace=None) is True
             head = s3.head_object(Bucket='raw', Key=SVG_KEY)
         assert head['ContentType'] == 'image/svg+xml'
         assert head['ContentDisposition'] == 'attachment; filename="logo.svg"'
@@ -38,7 +38,7 @@ class TestPutSvg:
         ('', SVG_KEY, '<svg/>'), ('raw', 'avatars/x.svg', '<svg/>'), ('raw', PREVIEW, '<svg/>'), ('raw', SVG_KEY, '')])
     def test_nothing_outside_the_design_prefix_or_without_markup_is_stored(self, bucket, key, svg):
         s3 = MagicMock()
-        assert design_assets.put_svg(s3, bucket, key, svg) is False
+        assert design_assets.put_svg(s3, bucket, key, svg, workspace=None) is False
         s3.put_object.assert_not_called()
 
     def test_the_signed_url_of_an_svg_pins_the_attachment_headers(self):

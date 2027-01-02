@@ -9,12 +9,11 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, CircleX, GraduationCap, Info, MessageCircleQuestionMark, RotateCcw } from 'lucide-react'
 import Notice from '../../../components/Notice/Notice'
 import { openAssistant } from '../../../assistant/store/openAssistant'
-import { useIsAdmin } from '../../../store/authStore'
+import { useAuthStore, useIsAdmin } from '../../../store/authStore'
+import { adminPath } from '../../Settings/adminPaths'
 import type { AiRefusal } from './aiRefusal'
 
-/** Administration → AI models, and → Privacy & access → Users (where a person's way of working is set). */
-const AI_MODELS_PATH = '/admin?tab=ai'
-const USERS_PATH = '/admin?tab=access&section=users'
+const AI_MODELS_PATH = adminPath({ tab: 'ai' })
 
 function AdminLink({ to, label }: Readonly<{ to: string; label: string }>) {
   return <Link to={to} className="link text-[13px]">{label}</Link>
@@ -23,6 +22,7 @@ function AdminLink({ to, label }: Readonly<{ to: string; label: string }>) {
 function AiModeNote() {
   const { t } = useTranslation('feedbackForms')
   const isAdmin = useIsAdmin()
+  const username = useAuthStore((state) => state.user?.username ?? '')
   return (
     <div role="note" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg-accent px-3 py-2 text-[13px] text-text">
       <GraduationCap size={16} className="shrink-0 text-accent" aria-hidden="true" />
@@ -31,7 +31,7 @@ function AiModeNote() {
         <MessageCircleQuestionMark size={14} aria-hidden="true" />{t('ai.refusal.coachMe')}
       </button>
       {isAdmin
-        ? <AdminLink to={USERS_PATH} label={t('ai.refusal.changeInPeople')} />
+        ? <AdminLink to={adminPath({ tab: 'access', section: 'users', item: username === '' ? null : username })} label={t('ai.refusal.changeInPeople')} />
         : <span className="text-muted">{t('ai.refusal.askAdminMode')}</span>}
     </div>
   )

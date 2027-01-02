@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from typing import Any, Final
 
 from shared.exceptions import ValidationError
@@ -30,6 +31,8 @@ from shared.exceptions import ValidationError
 #: An opaque id a route takes in its path or body (conversation, scraper, edit, target, project
 #: ids): 1-64 letters, digits, '_' or '-'. Never a '#', so it is safe as half of a sort key.
 OPAQUE_ID_RE: Final = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')
+#: Exactly 32 lowercase hex digits (a 128-bit id or digest).
+HEX32_RE: Final = re.compile(r'\A[0-9a-f]{32}\Z')
 #: The same alphabet up to 128 characters (project and job ids in batch reads, MCP path ids).
 LONG_OPAQUE_ID_RE: Final = re.compile(r'^[A-Za-z0-9_-]{1,128}\Z')
 
@@ -92,3 +95,10 @@ def is_clampable_number(value: Any) -> bool:
     except (ValueError, TypeError, OverflowError):
         return False
     return True
+
+
+def id_check(pattern: re.Pattern[str]) -> Callable[[object], bool]:
+    """A check of an id: whether a value is a string that ``pattern`` matches whole."""
+    def check(value: object) -> bool:
+        return isinstance(value, str) and bool(pattern.fullmatch(value))
+    return check

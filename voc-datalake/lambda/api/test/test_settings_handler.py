@@ -8,8 +8,16 @@ from unittest.mock import patch
 
 import pytest
 from handler_events_fixtures import call_route
+from workspace_fixtures import act_in_workspace
 
+import settings_handler
 from settings_handler import lambda_handler
+
+
+@pytest.fixture(autouse=True)
+def _in_a_workspace(monkeypatch):
+    """The resolved-problems routes act in a workspace (shared/request_workspace.py, stubbed here)."""
+    act_in_workspace(monkeypatch, settings_handler)
 
 
 class TestGetBrandSettings:
@@ -76,7 +84,9 @@ class TestResolvedProblems:
             'Item': {
                 'pk': 'SETTINGS#resolved_problems',
                 'sk': 'config',
-                'resolved': {'delivery|general|late orders': {'resolved_at': '2026-07-01T00:00:00+00:00'}},
+                # A day ago: a fixed date ages past RESOLVED_PROBLEMS_TTL_DAYS (180) and is filtered out (#159).
+                'resolved': {'delivery|general|late orders': {
+                    'resolved_at': (datetime.now(UTC) - timedelta(days=1)).isoformat()}},
             }
         }
 
@@ -250,7 +260,7 @@ class TestGetModelSettings:
         }
         surfaces = {s['key']: s for s in body['surfaces']}
         assert set(surfaces) == {
-            'chat', 'documents', 'prototype', 'enrichment', 'utility',
+            'chat', 'documents', 'product_extract', 'prototype', 'enrichment', 'utility',
             'memory', 'agent_orchestrator', 'agent_worker', 'agent_reviewer', 'agent_persona',
         }
         assert all(s['selected'] is None for s in body['surfaces'])
@@ -260,6 +270,7 @@ class TestGetModelSettings:
         assert surfaces['documents']['default_id'] == 'global.anthropic.claude-sonnet-5-5'
         assert surfaces['prototype']['default_id'] == 'global.anthropic.claude-opus-5-5'
         assert surfaces['enrichment']['default_id'] == 'global.anthropic.claude-haiku-5-5'
+        assert surfaces['product_extract']['default_id'] == 'global.anthropic.claude-sonnet-5-5'
         assert body['model_id'] is None
 
     @patch('settings_handler.aggregates_table')
@@ -303,6 +314,14 @@ class TestGetModelSettings:
         assert response['statusCode'] == 200
 
 
+@pytest.fixture
+def no_workspace(monkeypatch):
+    """The request names no workspace: the deployment's model picks and its ``admins`` group, as before (a workspace's
+    picks: test_settings_model_workspace.py)."""
+    monkeypatch.setattr(settings_handler, 'request_workspace', lambda _event, _public_error, **_options: None)
+
+
+@pytest.mark.usefixtures('no_workspace')
 class TestSaveModelSettings:
     """Tests for PUT /settings/model (admin-gated, per-surface)."""
 
@@ -361,6 +380,7 @@ class TestSaveModelSettings:
         mock_table.put_item.assert_not_called()
 
 
+@pytest.mark.usefixtures('no_workspace')
 class TestModelTestAndCapacityRoutes:
     """POST /settings/model/test and GET /settings/model/capacity (admin-only)."""
 
@@ -381,7 +401,7 @@ class TestModelTestAndCapacityRoutes:
         )
 
         assert (response['statusCode'], body['status']) == (200, 'available')
-        probe.assert_called_once_with(self.OPUS55)
+        probe.assert_called_once_with(self.OPUS55, 'basic')
 
     @pytest.mark.parametrize('body', [{'model_id': 'anthropic.evil-model-v9'}, {'model_id': None}, {}])
     @patch('settings_handler.model_capacity.probe_model')

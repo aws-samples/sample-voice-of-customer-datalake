@@ -13,6 +13,7 @@ import { createTestQueryClient, renderWithQueryClient } from '@test/query-client
 import { expectCancelKeepsDraftGuarded } from '@test/unsavedGuardContract'
 import { resetFetchApi, routeFetchApi as route, stubResizeObserverForSuite } from '@test/fetchApiRoutes'
 import { workflowView } from '@test/workflowFixtures'
+import { findEditorMore } from '@test/workflowEditorMenu'
 import { emptyDefinition } from './model-fixtures'
 import type { RouteHandler as Handler } from '@test/fetchApiRoutes'
 
@@ -50,7 +51,7 @@ const dialogButton = (name: string) =>
 
 /** Rename the workflow in the settings panel shown while nothing is selected. */
 async function renameInSettingsPanel(name: string) {
-  await screen.findByRole('button', { name: 'Export' })
+  await findEditorMore()
   const field = within(panel()).getByLabelText('Workflow name')
   await userEvent.clear(field)
   await userEvent.type(field, name)
@@ -92,7 +93,7 @@ describe('WorkflowEditor — unsaved-changes guard over hand-built edits', () =>
   it('a palette add on the built-in template offers Discard, not Save', async () => {
     const save = vi.fn()
     renderInRouter({ 'GET /workflows/wf_1': () => workflowView(3, STORED, { builtin: true }), 'PUT /workflows/wf_1': save })
-    await screen.findByRole('button', { name: 'Export' })
+    await findEditorMore()
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Steps' })).getByRole('button', { name: 'Write PRD' }))
     await screen.findByText('Unsaved changes')
     await userEvent.click(screen.getByRole('link', { name: 'Back to workflows' }))
@@ -102,6 +103,20 @@ describe('WorkflowEditor — unsaved-changes guard over hand-built edits', () =>
     expect(await screen.findByText('Workflow list page')).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
   })
+
+  it('a shared flow sends the person to the toolbar\'s Save, which names its automations, never a refused Save (frontend-11)',
+    async () => {
+      const save = vi.fn()
+      const sharedBy = { automations: [{ agent_id: 'ag_0123456789ab', name: 'Bug fixer', kind: 'agents', connection: null, language: null }], flows: [] }
+      renderInRouter({ 'GET /workflows/wf_1': () => workflowView(3, STORED, { used_by: sharedBy }), 'PUT /workflows/wf_1': save })
+      await renameInSettingsPanel('Renamed flow')
+      await userEvent.click(screen.getByRole('link', { name: 'Back to workflows' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' })
+      expect(dialogButton('Save')).toBeDisabled()
+      expect(within(dialog).getByText(
+        'Other automations run this flow: save it from the toolbar, which names them first, or discard the changes.')).toBeInTheDocument()
+      expect(save).not.toHaveBeenCalled()
+    })
 })
 
 describe('WorkflowEditor — the shared Cancel-keeps-the-draft contract (3.00.00 R2)', () => {
@@ -111,7 +126,7 @@ describe('WorkflowEditor — the shared Cancel-keeps-the-draft contract (3.00.00
     await expectCancelKeepsDraftGuarded({
       mount: async () => {
         mounted.router = renderInRouter({ 'GET /workflows/wf_1': () => workflowView(3, STORED) }, client)
-        await screen.findByRole('button', { name: 'Export' })
+        await findEditorMore()
       },
       edit: async () => { await renameInSettingsPanel('Renamed flow') },
       expectDraft: () => expect(within(panel()).getByLabelText('Workflow name')).toHaveValue('Renamed flow'),

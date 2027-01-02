@@ -1,0 +1,9 @@
+{
+ "files": {
+  "build.gradle": "plugins { id \"java\" }\n",
+  "src/main/java/com/example/calc/Calculator.java": "package com.example.calc;\n\nimport com.example.util.Helper;\n\n/** Adds. */\npublic class Calculator {\n    public int add(int a, int b) {\n        return Helper.clamp(a + b);\n    }\n\n    private void reset() {}\n}\n",
+  "src/main/java/com/example/util/Helper.java": "package com.example.util;\n\npublic class Helper {\n    public static int clamp(int value) {\n        return Math.max(0, value);\n    }\n}\n",
+  "src/main/kotlin/com/example/shapes/Shapes.kt": "package com.example.shapes\n\nimport com.example.calc.Calculator\n\ninterface Shape {\n    fun area(): Int\n}\n\nclass Square(val side: Int) : Shape {\n    override fun area(): Int = Calculator().add(side, side)\n}\n\nprivate fun hidden() {}\n",
+  "src/test/java/com/example/calc/CalculatorTest.java": "package com.example.calc;\n\npublic class CalculatorTest {\n    public void testAdd() {\n        new Calculator().add(1, 2);\n    }\n}\n"
+ }
+}

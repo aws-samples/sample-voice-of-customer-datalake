@@ -7,8 +7,11 @@
  * and each card reads its waiting run (`agentsKeys.run`) for the reason, the
  * step and the stop time. While that read loads or fails the card still shows,
  * with the generic reason. The link opens the agent's Runs tab, which opens the
- * newest run (the waiting one): "Make the decision" for admins, "Review the run"
- * for everyone else (deciding is admin-only).
+ * newest run (the waiting one): "Make the decision" for the admins of the page's
+ * scope, "Review the run" for everyone else (deciding is admin-only). Since 8.00.00
+ * the admins are the agents API's (pages/Agents/useAgentsAdmin.ts): inside a
+ * workspace its admins by their own membership, the deployment's `admins` group
+ * granting nothing there; outside one the deployment's `admins`.
  *
  * The X closes a card for THAT waiting run (stored per user, `dismiss_decision_run`
  * on `/settings/my-onboarding`); it decides nothing, and a later run that stops
@@ -22,8 +25,10 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Hand } from 'lucide-react'
 import { agentsApi, agentsKeys } from '../../../api/agentsApi'
-import { useIsAdmin } from '../../../store/authStore'
 import { ReasonLine } from '../../Agents/RunDecisionCard'
+import { JudgeLine } from '../../Agents/JudgeLine'
+import { agentPath } from '../../Agents/agentsPaths'
+import { useAgentsAdmin } from '../../Agents/useAgentsAdmin'
 import { formatDateTime } from '../../../utils/dateUtils'
 import CloseCardButton from './CloseCardButton'
 import type { Agent, AgentRun } from '../../../api/agentsApi'
@@ -77,8 +82,10 @@ function DecisionCard({ agent, isAdmin, onClose }: Readonly<CardProps>) {
           {title}
         </h3>
         <ReasonLine needsHuman={run?.needs_human ?? null} />
+        {/* (8.00.00) the AI judge's recommendation, or why a person decides: never silent */}
+        {run?.needs_human?.judge && <JudgeLine judge={run.needs_human.judge} />}
         <RunFacts run={run} />
-        <Link to={`/agents/${encodeURIComponent(agent.agent_id)}?tab=runs`} className="btn btn-primary btn-sm">
+        <Link to={agentPath(agent.agent_id, 'runs')} className="btn btn-primary btn-sm">
           {isAdmin ? t('agents:decision.form.submit') : t('agents:decision.reviewRun')}
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
@@ -89,7 +96,7 @@ function DecisionCard({ agent, isAdmin, onClose }: Readonly<CardProps>) {
 
 export default function AgentDecisionCards({ agents, onClose }: Readonly<{ agents: readonly Agent[]; onClose: OnClose }>) {
   const { t } = useTranslation('briefing')
-  const isAdmin = useIsAdmin()
+  const isAdmin = useAgentsAdmin()
   if (agents.length === 0) return null
   return (
     <section aria-label={t('agentDecision.sectionLabel')}>

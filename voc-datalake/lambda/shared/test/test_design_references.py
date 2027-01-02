@@ -7,11 +7,11 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 from botocore.exceptions import ClientError
-from moto import mock_aws
 
 from shared import design_references as dr
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
-from shared.test.moto_tables import create_pk_sk_table
+from shared.model_pick import NO_MODEL, NoModelAvailable
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 class _Resp(requests.Response):
@@ -49,20 +49,20 @@ def _deps(http: _Http | None = None, secrets=None, s3=None, summary='A summary',
         summarise=MagicMock(return_value=summary),
         summarise_image=summarise_image or MagicMock(return_value='Image summary'),
         http_get=http or _Http({}),
+        workspace=None,
     )
 
 
 def _stored(table, ref_id='ref_0123456789ab') -> dict:
     """The reference as stored now — present, since every test seeded it."""
-    stored = get_reference(table, ref_id)
+    stored = get_reference(table, ref_id, workspace=None)
     assert stored is not None
     return stored
 
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('test-aggregates')
+    yield from moto_pk_sk_table('test-aggregates')
 
 
 def _ref(table, ref_id='ref_0123456789ab', **attrs):
@@ -118,6 +118,15 @@ class TestProcessReference:
         stored = _stored(table)
         assert stored['status'] == 'error'
         assert 'secret' not in stored['error']
+
+    def test_the_model_checks_refusal_is_recorded_in_its_words(self, table):
+        # (8.00.00, G178: converse_blocks refused the image read before any model call; the person reads why)
+        item = _ref(table, kind='screenshot', s3_key='company-context/design/ref_0123456789ab.png')
+        s3 = MagicMock()
+        s3.get_object.return_value = {'ContentType': 'image/png', 'ContentLength': 3, 'Body': io.BytesIO(b'img')}
+        deps = _deps(s3=s3, summarise_image=MagicMock(side_effect=NoModelAvailable()))
+        assert dr.process_reference(table, item, deps)['status'] == 'error'
+        assert _stored(table)['error'] == NO_MODEL
 
     def test_missing_upload(self, table):
         item = _ref(table, kind='screenshot', s3_key='company-context/design/ref_0123456789ab.png')

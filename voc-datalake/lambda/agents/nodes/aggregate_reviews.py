@@ -3,7 +3,9 @@
 Reviews are read through ``GET /feedback`` on the metrics Lambda as the agent
 principal, so the owner's category access bounds what the agent sees; the
 agent's own scope narrows it further (one query per scoped category, read page
-by page until the route's ``total``). The window is the run's review window,
+by page until the route's ``total``; since 8.00.00 a category the scope narrows to some subcategories is read for
+those only, and every query carries the scope's ``sources``: ``GET /feedback`` takes each as a comma list). The window
+is the run's review window,
 ``DEFAULT_REVIEW_DAYS`` (30) unless the step sets ``days`` — the window the persona,
 research and document steps read too (it was 7 here, so a category with 102 reviews
 two weeks ago was reported as "1 reviews"). The worker summarises them into cited
@@ -17,8 +19,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from agents import context_blocks, principal
-from agents.nodes.base import DEFAULT_REVIEW_DAYS, NodeContext, NodeFailure, done, scope_categories
+from agents import context_blocks, principal, store
+from agents.nodes.base import (
+    DEFAULT_REVIEW_DAYS,
+    NodeContext,
+    NodeFailure,
+    done,
+    scope_categories,
+    scope_sources,
+    scope_subcategories,
+)
 from shared.display_labels import humanize_id
 from shared.prompt_labels import PromptLabels
 from shared.prompt_labels_store import load_prompt_labels
@@ -56,13 +66,29 @@ SYSTEM = (
 )
 
 
-def _pages(ctx: NodeContext, days: int, category: str | None) -> list[dict]:
-    """Every review of one category (None = all) in the window, page by page up to ``total``."""
+def _scope_filters(agent: dict) -> list[dict[str, str]]:
+    """One ``GET /feedback`` filter set per scoped category (one without a category for a scope of every category):
+    a category the scope narrows is read for its subcategories only, and each carries the scope's sources."""
+    sources = ','.join(scope_sources(agent))
+    narrowed: dict[str, list[str]] = {}
+    for pair in scope_subcategories(agent):
+        narrowed.setdefault(pair['category'], []).append(pair['name'])
+    filters: list[dict[str, str]] = []
+    for category in scope_categories(agent) or [None]:
+        one: dict[str, str] = {'source': sources} if sources else {}
+        if category:
+            one['category'] = category
+            if category in narrowed:
+                one['subcategory'] = ','.join(narrowed[category])
+        filters.append(one)
+    return filters
+
+
+def _pages(ctx: NodeContext, days: int, filters: dict[str, str]) -> list[dict]:
+    """Every review of one filter set in the window, page by page up to ``total``."""
     items: list[dict] = []
     for page in range(MAX_PAGES_PER_CATEGORY):
-        query: dict[str, Any] = {'days': days, 'limit': PAGE_SIZE, 'offset': page * PAGE_SIZE}
-        if category:
-            query['category'] = category
+        query: dict[str, Any] = {'days': days, 'limit': PAGE_SIZE, 'offset': page * PAGE_SIZE, **filters}
         payload = principal.metrics('GET', '/feedback', ctx.claims, query=query)
         payload = payload if isinstance(payload, dict) else {}
         batch = payload.get('items')
@@ -76,8 +102,8 @@ def _pages(ctx: NodeContext, days: int, category: str | None) -> list[dict]:
 
 def _fetch(ctx: NodeContext, days: int) -> list[dict]:
     seen: dict[str, dict] = {}
-    for category in scope_categories(ctx.agent) or [None]:
-        for item in _pages(ctx, days, category):
+    for filters in _scope_filters(ctx.agent):
+        for item in _pages(ctx, days, filters):
             feedback_id = item.get('feedback_id')
             if isinstance(feedback_id, str) and feedback_id not in seen:
                 seen[feedback_id] = item
@@ -148,7 +174,8 @@ def start(ctx: NodeContext) -> dict:
     if not reviews:
         return done(ctx, f'No reviews in scope in the last {days} days; nothing to do.', halt=True)
     selected = reviews[:MAX_REVIEWS_IN_PROMPT]
-    labels = load_prompt_labels(get_aggregates_table())  # names for the prompt; ids stay in the answer
+    # names for the prompt (the run's own scope's, W1); ids stay in the answer
+    labels = load_prompt_labels(get_aggregates_table(), workspace=store.bound_scope())
     memory_query = ' '.join(
         str(r.get('problem_summary') or r.get('original_text') or '')[:200] for r in selected[:10]
     )

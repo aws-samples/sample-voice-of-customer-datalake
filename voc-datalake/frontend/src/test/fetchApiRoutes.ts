@@ -16,16 +16,21 @@
  */
 import { afterAll, beforeAll, expect, vi } from 'vitest'
 import { useConfigStore } from '../store/configStore'
+import type { HeaderScope } from '../api/baseUrl'
 
 /** One canned endpoint: receives the parsed JSON body, returns the response. */
 export type RouteHandler = (body: unknown) => unknown
 
-/** The mocked `fetchApi(endpoint, options)`. */
-export const fetchApi = vi.fn<(endpoint: string, options?: RequestInit) => Promise<unknown>>()
+/** The mocked `fetchApi(endpoint, options, scope)`. */
+export const fetchApi = vi.fn<(endpoint: string, options?: RequestInit, scope?: HeaderScope) => Promise<unknown>>()
 
-/** An `api/client` module whose `fetchApi` delegates to {@link fetchApi}. */
+/** An `api/client` module whose `fetchApi` delegates to {@link fetchApi} (`scope` passed on only when given). */
 export function fetchApiClientModule() {
-  return { fetchApi: (endpoint: string, options?: RequestInit) => fetchApi(endpoint, options) }
+  return {
+    fetchApi: (endpoint: string, options?: RequestInit, scope?: HeaderScope) => (scope === undefined
+      ? fetchApi(endpoint, options)
+      : fetchApi(endpoint, options, scope)),
+  }
 }
 
 /** The real `api/client` module with only `fetchApi` replaced by {@link fetchApi}. */
@@ -36,10 +41,18 @@ export async function clientWithMockedFetchApi(importOriginal: <T>() => Promise<
 
 /** What the mocked `useIsAdmin()` answers; a spec sets it per test. */
 export const adminFlag = { isAdmin: true }
+/** The signed-in user's Cognito `sub` the mocked `useMySub()` answers. */
+export const SIGNED_IN_SUB = 'admin-sub'
 
-/** A `store/authStore` module whose `useIsAdmin` reads {@link adminFlag}. */
+/** A `store/authStore` module whose `useIsAdmin` reads {@link adminFlag}, and whose `useMySub` is {@link SIGNED_IN_SUB}. */
 export function authStoreModule() {
-  return { useIsAdmin: () => adminFlag.isAdmin }
+  return { useIsAdmin: () => adminFlag.isAdmin, useMySub: () => SIGNED_IN_SUB }
+}
+
+/** The real `store/authStore` module with {@link authStoreModule}'s doubles beside it (code that reads its other parts). */
+export async function authStoreWithOriginal(importOriginal: <T>() => Promise<T>) {
+  const actual = await importOriginal<typeof import('../store/authStore')>()
+  return { ...actual, ...authStoreModule() }
 }
 
 interface RouteOptions {
@@ -68,7 +81,6 @@ export function routeFetchApi(routes: Record<string, RouteHandler>, { missStatus
   })
 }
 
-/** Per-test reset: forget every programmed answer and point the SPA at an API. */
 /**
  * The parsed JSON body of the first `<method> <path>` call to {@link fetchApi}
  * (undefined when it sent none); fails the test when no such call was made.
@@ -80,6 +92,7 @@ export function sentFetchApiBody(path: string, method = 'GET'): unknown {
   return typeof body === 'string' ? JSON.parse(body) : undefined
 }
 
+/** Per-test reset: forget every programmed answer and point the SPA at an API. */
 export function resetFetchApi(): void {
   fetchApi.mockReset()
   useConfigStore.setState((s) => ({ config: { ...s.config, apiEndpoint: 'https://api.example.com' } }))

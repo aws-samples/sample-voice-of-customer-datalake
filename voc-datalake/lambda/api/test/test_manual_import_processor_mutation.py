@@ -97,12 +97,17 @@ class World:
         return [c.args[0] for c in getattr(self.logger, level).call_args_list]
 
 
+def _walked_on(model: str) -> MagicMock:
+    """``run_on_data_path`` stood in for (a person's import walks the data path): ``model`` asked and serving."""
+    return MagicMock(side_effect=lambda _surface, attempt: (model, attempt(model)))
+
+
 @pytest.fixture
 def world() -> Iterator[World]:
     table, bedrock, logger = MagicMock(), MagicMock(), MagicMock()
     with patch.object(p, 'aggregates_table', table), patch.object(p, 'bedrock', bedrock), \
             patch.object(p, 'logger', logger), \
-            patch.object(p, 'get_active_model_id', MagicMock(return_value=ADAPTIVE_MODEL)):
+            patch.object(p, 'run_on_data_path', _walked_on(ADAPTIVE_MODEL)):
         yield World(table, bedrock, logger)
 
 
@@ -169,7 +174,7 @@ class TestTheHandler:
     def test_it_processes_the_job_and_answers_with_its_id(self, lambda_context):
         with patch.object(p, 'process_job') as process:
             assert p.lambda_handler({'job_id': JOB_ID}, lambda_context) == {'success': True, 'job_id': JOB_ID}
-        process.assert_called_once_with(JOB_ID)
+        process.assert_called_once_with(JOB_ID, None)
 
     @pytest.mark.parametrize('event', [{}, {'job_id': ''}, {'job_id': None}])
     def test_an_event_without_a_job_id_is_refused_by_name(self, lambda_context, event):
@@ -255,7 +260,7 @@ class TestTheBedrockRequest:
     def test_the_body_is_the_messages_request_for_the_models_capabilities(self, world, model, thinking):
         world.job(raw_text='x')
         world.answer(_text('{"reviews": []}'))
-        with patch.object(p, 'get_active_model_id', MagicMock(return_value=model)):
+        with patch.object(p, 'run_on_data_path', _walked_on(model)):
             world.run()
         body = world.body()
         assert body == {
@@ -316,7 +321,9 @@ class TestTheCompletedWrite:
 
 
 class TestTheFailurePath:
-    def test_an_error_is_logged_and_stored_on_the_job_word_for_word(self, world):
+    def test_an_aws_error_is_logged_and_the_job_stores_fixed_text_never_its_message(self, world):
+        """8.00.00 review (ingestion-plugins-01): the boto message (account, resource, request id) was stored and
+        returned by GET /scrapers/manual/parse/{job_id}; the handler's own failures already store fixed text (BE-9)."""
         world.job(raw_text='x')
         world.bedrock.invoke_model.side_effect = MODEL_ERROR
         world.run()
@@ -325,7 +332,7 @@ class TestTheFailurePath:
             Key=JOB_KEY,
             UpdateExpression='SET #status = :status, #error = :error',
             ExpressionAttributeNames={'#status': 'status', '#error': 'error'},
-            ExpressionAttributeValues={':status': 'failed', ':error': MODEL_ERROR_TEXT},
+            ExpressionAttributeValues={':status': 'failed', ':error': p.PARSE_FAILED},
         )
 
     def test_no_text_block_fails_the_job_with_the_reason(self, world):

@@ -44,13 +44,13 @@ def executions() -> Iterator[MagicMock]:
 
 def _decide(table, decision: str, note: str | None = None) -> dict:
     """What POST …/decision does for accept / another_round."""
-    agent = agents_store.get_agent(table, AGENT_ID)
-    run = agents_store.get_run(table, AGENT_ID, RUN_ID)
+    agent = agents_store.get_agent(table, AGENT_ID, workspace=None)
+    run = agents_store.get_run(table, AGENT_ID, RUN_ID, workspace=None)
     assert agent is not None
     assert run is not None
     now = agents_store.utc_now()
     record = agent_run_resume.decision_record(decision, note, username='alice', sub='admin-sub', now=now)
-    return agent_run_resume.resume_run(table, agent, run, record, now=now)
+    return agent_run_resume.resume_run(table, agent, run, record, now=now, workspace=None)
 
 
 def _started(table, after_seq: int = 0) -> list[str]:
@@ -83,8 +83,13 @@ class TestThePayload:
 
         assert drive(model)['status'] == 'needs_human'
 
-        assert store.plain(run_row(seeded)['needs_human']) == {
+        # (8.00.00) the end step is a gate: the AI judge is consulted first; the owner's way of working is unreadable
+        # here (no aggregates table), so a person decides, and can only close the run.
+        needs = store.plain(run_row(seeded)['needs_human'])
+        assert isinstance(needs, dict)
+        assert {k: v for k, v in needs.items() if k != 'judge'} == {
             'reason': 'end_node', 'node_id': 'needs_human', 'node_title': 'Needs a human'}
+        assert (needs['judge']['status'], needs['judge']['applied']) == ('not_asked', 'human')
         assert agents_store.run_view(run_row(seeded))['actions'] == ['stop']
 
     def test_a_spent_budget_names_the_step(self, budget_stopped):
@@ -111,7 +116,7 @@ class TestAccept:
         _decide(seeded, 'accept')
         assert drive(model) == {'kind': 'finish', 'status': 'completed'}
 
-        assert _started(seeded, before)[0] == 'prototype'
+        assert _started(seeded, before)[:2] == ['prd', 'prototype']  # the PRD, then the prototype (8.00.00)
         run = run_row(seeded)
         assert 'resume' not in run
         assert 'needs_human' not in run
@@ -132,7 +137,7 @@ class TestAccept:
         assert resumed['execution_arn'] == 'arn:aws:states:x:execution:m:r'
         assert resumed['status'] == 'queued'
         assert int(resumed['resume_count']) == 1
-        agent = agents_store.get_agent(seeded, AGENT_ID)
+        agent = agents_store.get_agent(seeded, AGENT_ID, workspace=None)
         assert agent is not None
         assert agent['active_run_id'] == RUN_ID
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clientToolLookup, fakeContext } from '../tools/test-fixtures.js';
-import { CASE_ENV, UPDATE_SCRAPER_CASE, WEB_REVIEWS_CONNECTOR_CASE, WRITE_REQUEST_CASES } from './write-request-fixtures.js';
+import { CASE_ENV, SHARED_WORKFLOW_CASE, UPDATE_SCRAPER_CASE, WEB_REVIEWS_CONNECTOR_CASE, WRITE_REQUEST_CASES } from './write-request-fixtures.js';
 import { WriteRequestError } from './write-args.js';
 import { preconditionFor, settlePrecondition } from './write-preconditions.js';
 import { storedScraperRecord } from './scraper-records.js';
@@ -36,6 +36,14 @@ describe('buildWriteRequest', () => {
     const c = WEB_REVIEWS_CONNECTOR_CASE;
     expect(tool(c.tool).validate(c.args, admin)).toMatchObject({ ok: true });
     expect(buildWriteRequest(c.tool, c.args, CASE_ENV)).toStrictEqual(c.request);
+  });
+
+  it('sends confirm_shared on an update_workflow the user confirmed for every automation, and only then (7.52.00)', () => {
+    const c = SHARED_WORKFLOW_CASE;
+    expect(tool(c.tool).validate(c.args, admin)).toMatchObject({ ok: true });
+    expect(buildWriteRequest(c.tool, c.args, CASE_ENV)).toStrictEqual(c.request);
+    expect(buildWriteRequest(c.tool, { ...c.args, confirm_shared: false }, CASE_ENV).body)
+      .toStrictEqual({ definition: c.args.definition, expected_revision: 2 });
   });
 
   it('refuses a web_reviews page that is already configured', () => {
@@ -125,6 +133,15 @@ describe('extractOutputs', () => {
     expect(extractOutputs('x', { persona_ids: ['a', 'b', 3] })).toStrictEqual({ persona_ids: 'a,b' });
     expect(extractOutputs('create_scraper', { success: true }, { id: 'acme' })).toStrictEqual({ scraper_id: 'acme' });
     expect(extractOutputs('x', 'not json')).toStrictEqual({});
+  });
+
+  it('outputs the source an app connector’s reviews are stored under, from the save’s answer', () => {
+    const answer = { success: true, app: { id: 'app_1', app_name: 'Example Air' }, source_platform: 'Example Air_iOS' };
+    expect(extractOutputs('create_app_connector', answer)).toStrictEqual({ app_config_id: 'app_1', source_platform: 'Example Air_iOS' });
+  });
+
+  it('takes source_platform from a connector save only, never from another write’s answer', () => {
+    expect(extractOutputs('generate_personas', { success: true, job_id: 'j1', source_platform: 'Other_iOS' })).toStrictEqual({ job_id: 'j1' });
   });
 
   it('caps an output at 500 characters', () => {

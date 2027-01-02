@@ -44,6 +44,25 @@ describe('CategoryAccessModal', () => {
     expect(screen.getByText(/Product owners always see their own categories/)).toBeInTheDocument()
   })
 
+  it("lists the deployment's categories, the ones its save is checked against (not the current workspace's)", async () => {
+    // The app is inside a workspace whose own categories differ.
+    client.getCategoriesConfig.mockResolvedValue({ categories: [{ id: 'cat_billing', name: 'billing', description: 'Billing', subcategories: [] }] })
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(await screen.findByRole('radio', { name: 'Only selected categories' }))
+    expect(await screen.findByRole('checkbox', { name: /Delivery/ })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Billing/ })).not.toBeInTheDocument()
+  })
+
+  it("lists the deployment's sources, the ones its save is checked against", async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(await screen.findByRole('radio', { name: 'Only selected sources' }))
+    // The deployment's read names its scope (`{ method: 'GET' }`, deployment-wide); the workspace's is a bare GET, which
+    // the app's label hook makes anyway (the summary's names), so only the deployment's read is the list's.
+    await waitFor(() => expect(client.fetchApi).toHaveBeenCalledWith('/settings/sources', { method: 'GET' }))
+  })
+
   it('saves the selected categories', async () => {
     const user = userEvent.setup()
     const { onSaved } = renderModal()

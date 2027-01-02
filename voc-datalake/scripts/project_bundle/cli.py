@@ -15,6 +15,7 @@ from project_bundle import bundle
 from project_bundle.deployment import add_deployment_arguments, resolve, session_for
 from project_bundle.exporter import Exporter, ExportError, live_project_ids
 from project_bundle.importer import Importer, ImportOptions
+from project_bundle.target import TargetRefusedError, add_target_arguments, resolve_target
 
 REFUSED = 2
 
@@ -37,6 +38,7 @@ def _import_parser() -> argparse.ArgumentParser:
     parser.add_argument('--new-ids', action='store_true',
                         help='give every project, persona and document a new id (needed when the id exists)')
     parser.add_argument('--dry-run', action='store_true', help='print what would be written; write nothing')
+    add_target_arguments(parser)
     return parser
 
 
@@ -44,7 +46,7 @@ def export_main(argv: list[str] | None = None, session: Any = None) -> int:
     args = _export_parser().parse_args(argv)
     session = session or session_for(args.region)
     deployment = resolve(session, args.prefix)
-    exporter = Exporter(session, deployment)
+    exporter = Exporter(session, deployment, workspace=None)
     project_ids = live_project_ids(exporter.projects) if args.all else list(dict.fromkeys(args.projects))
     try:
         writer = bundle.BundleWriter(args.out.expanduser())
@@ -74,7 +76,15 @@ def import_main(argv: list[str] | None = None, session: Any = None) -> int:
         print(f'REFUSED: {error}', file=sys.stderr)
         return REFUSED
     session = session or session_for(args.region)
-    importer = Importer(session, resolve(session, args.prefix), root, manifest.get('source') or {})
+    deployment = resolve(session, args.prefix)
+    try:
+        target = resolve_target(session, args.prefix, deployment, args.workspace)
+    except TargetRefusedError as error:
+        print(f'REFUSED: {error}', file=sys.stderr)
+        return REFUSED
+    if target.scope is not None:
+        print(f'target: workspace {target.named} ({target.scope.ws})')
+    importer = Importer(session, deployment, root, manifest.get('source') or {}, target)
     options = ImportOptions(owner_email=args.owner_email, new_ids=args.new_ids)
     plans = [importer.plan(project, options) for project in projects]
     for plan in plans:

@@ -105,7 +105,7 @@ class TestRequestedPages:
         session = MagicMock()
         session.get_json.side_effect = [_page([_entry(i)]) for i in range(20)]
         result = _reviews("1", "kr", session, limit=1000)
-        assert itunes_client._MAX_PAGES == 10
+        assert itunes_client.MAX_FEED_PAGES == 10
         assert _requested_paths(session) == [
             f"/kr/rss/customerreviews/page={page}/id=1/sortby=mostrecent/json"
             for page in range(1, 11)

@@ -66,7 +66,7 @@ class TestTheConstantsAreTheContract:
         assert scanner.REENQUEUE_AFTER_MINUTES == 120
         assert scanner.SAFETY_MARGIN_MS == 20_000
         assert scanner.SQS_BATCH == 10
-        assert scanner.USER_PK_PREFIX == 'USER#'
+        assert scanner.USER_PARTITION_PREFIX == 'USER#'
         assert scanner.CONVERSATION_SK_PREFIX == 'CONV#'
         assert scanner.DIRECT_KINDS == ('agent_run', 'project_chat')
         assert scanner.MAX_DIRECT_TEXT_CHARS == 60_000
@@ -300,7 +300,7 @@ class TestScanAndEnqueueWritesOneCursorPerAcceptedSession:
             {'kind': 'session', 'session_id': 's2', 'owner_sub': 'o2'},
         ]
         for session_id, owner in (('s1', 'o1'), ('s2', 'o2')):
-            assert world.memory.get_item(Key=store.cursor_key(session_id))['Item'] == {
+            assert world.memory.get_item(Key=store.cursor_key(session_id, workspace=None))['Item'] == {
                 'pk': 'MEMCURSOR', 'sk': f'SESSION#{session_id}', 'owner_sub': owner,
                 'enqueued_at': NOW_ISO, 'updated_at': NOW_ISO,
             }
@@ -324,8 +324,8 @@ class TestScanAndEnqueueWritesOneCursorPerAcceptedSession:
         monkeypatch.setattr(scanner, '_send_batch', send)
         assert scanner.scan_and_enqueue(NOW, lambda: PLENTY) == {'scanned': 2, 'enqueued': 1}
         assert len(sent) == 1
-        assert 'Item' in world.memory.get_item(Key=store.cursor_key('kept'))
-        assert 'Item' not in world.memory.get_item(Key=store.cursor_key('lost'))
+        assert 'Item' in world.memory.get_item(Key=store.cursor_key('kept', workspace=None))
+        assert 'Item' not in world.memory.get_item(Key=store.cursor_key('lost', workspace=None))
 
     def test_sessions_are_sent_in_batches_of_ten(self, world, monkeypatch):
         for i in range(11):

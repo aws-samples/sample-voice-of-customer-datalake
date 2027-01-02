@@ -1,5 +1,5 @@
 /**
- * Vite plugin: the public feedback widget as a static file of the app, `/widget/feedback-widget.js` (7.04.00).
+ * Vite plugin: the public feedback widget as a static file of the app, `/widget/feedback-widget.js` (7.55.01).
  *
  * A customer's page loads the widget with `<script src="<app origin>/widget/feedback-widget.js">` (the Share tab's
  * script embed, src/pages/FeedbackForms/tabs/snippets.ts). The app's own CloudFront serves it from the SPA bucket like

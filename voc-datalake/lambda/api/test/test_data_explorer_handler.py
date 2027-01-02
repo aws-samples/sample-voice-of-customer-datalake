@@ -16,7 +16,10 @@ import pytest
 from botocore.exceptions import ClientError
 from handler_events_fixtures import call_route, table_behind
 
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.source_profile_fixtures import no_source_profiles
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 # The raw-key writes resolve their source's PII policy strictly; serve "none configured".
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
@@ -25,6 +28,7 @@ _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 class TestSaveFeedback:
     """Tests for PUT /data-explorer/feedback endpoint."""
 
+    @patch('data_explorer_handler.keep_before_edit', MagicMock())  # the version kept first (8.00.00), its own suites' subject
     @patch('data_explorer_handler.dynamodb')
     def test_lookup_queries_the_real_gsi_name(
         self, mock_dynamodb, api_gateway_event, lambda_context
@@ -114,6 +118,7 @@ class TestGeneratedPrototypeStorageBoundary:
         mock_s3.get_object.assert_called_once()
 
     @patch('data_explorer_handler.RAW_DATA_BUCKET', 'test-raw-data')
+    @patch('data_explorer_handler.keep_before_edit', MagicMock())  # the version kept first (8.00.00), its own suites' subject
     @patch('data_explorer_handler.dynamodb')
     @patch('data_explorer_handler.s3_client')
     def test_a_feedback_edit_never_writes_back_to_s3(

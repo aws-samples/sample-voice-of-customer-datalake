@@ -12,7 +12,11 @@ import { MAX_EVIDENCE_BOARDS } from './types'
 import type { ContextConfig } from './types'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 
-/** The non-archived boards this person may use, read only while `enabled` (the box is ticked). */
+/**
+ * The non-archived boards this person may use, read only while `enabled` (the box is ticked): the current scope's,
+ * the board pages' own listing (inside a workspace its own boards, 8.00.00: a workspace's project reads that
+ * workspace's requests as evidence; outside one the deployment's).
+ */
 export function useEvidenceBoards(enabled: boolean): { boards: readonly FeatureBoard[]; isLoading: boolean; isError: boolean } {
   const query = useQuery({
     queryKey: featureRequestKeys.boards('app'),

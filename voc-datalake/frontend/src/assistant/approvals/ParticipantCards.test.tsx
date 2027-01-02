@@ -142,6 +142,23 @@ describe('add_participants card', () => {
     expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toContainEqual(['participants'])
   })
 
+  it('reports a non-administrator’s outcome as how many are on the list now, never who was already there', async () => {
+    const accepted = { accepted: 1, rejected: [{ email: 'ben@acme.example', reason: 'external_not_allowed' }] }
+    routeFetchApi({
+      'GET /participants/lists': () => LISTS,
+      [`POST /participants/lists/${LIST_ID}/members`]: () => accepted,
+    })
+    const { user, onResolve } = card()
+    await approve(user, onResolve)
+    const summary = `Sent 2 people to participant list ${LIST_ID}: 1 on the list now (whether each was already a person `
+      + 'or already on the list is for an administrator to see), 1 rejected. '
+      + 'Not added: ben@acme.example (external_not_allowed). Repeated rows dropped (same address): 1.'
+    expect(outcomeOf(onResolve)).toStrictEqual({
+      status: 'executed', summary,
+      data: { list_id: LIST_ID, sent: 2, duplicates_collapsed: 1, ...accepted },
+    })
+  })
+
   it('reports a failed write without claiming anyone was added', async () => {
     routeFetchApi({ 'GET /participants/lists': () => LISTS })
     const { user, onResolve } = card()

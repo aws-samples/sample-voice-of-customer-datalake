@@ -32,9 +32,9 @@ describe('IntegrationSetupGuide', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
-  it('points data-source credentials to Sources → Source settings', () => {
+  it('points data-source credentials to the source cards of the Sources tab', () => {
     renderGuide()
-    expect(screen.getByText(/each source card in the Sources → Source settings tab/i)).toBeInTheDocument()
+    expect(screen.getByText(/each source card in the Sources tab/i)).toBeInTheDocument()
   })
 
   it('opens a labelled region with the steps, leaving the other provider collapsed', async () => {
@@ -64,7 +64,7 @@ describe('IntegrationSetupGuide', () => {
     const region = screen.getByRole('region', { name: GITHUB })
     expect(within(region).getByText(/paste the token into the "github token" field above and click "save tokens"/i)).toBeInTheDocument()
     expect(within(region).getByText(/choose the type "github repository"/i)).toBeInTheDocument()
-    expect(within(region).getByRole('link', { name: 'Open Company → Design system' })).toHaveAttribute('href', '/company?tab=design')
+    expect(within(region).getByRole('link', { name: 'Open Company → Design system' })).toHaveAttribute('href', '/company/design')
   })
 
   it('links each provider to its official pages in a new tab, without an opener', async () => {

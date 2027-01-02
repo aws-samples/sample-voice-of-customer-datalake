@@ -19,6 +19,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
+from shared import feedback_sampling
 from shared.category_access import CategoryScope, scope_to_config
 from shared.channel_index import CHANNEL_INDEX_FIELDS
 from shared.feedback import feedback_context_exists, get_feedback_context, query_feedback_by_date
@@ -28,12 +29,14 @@ from shared.feedback_sampling import (
     fetch_full,
     input_feedback_fields,
     input_feedback_ids,
+    read_channel_pool,
     received_input_feedback_ids,
     sample_evenly,
     spread_order,
 )
 from shared.test.walk_fixtures import day as walk_day
 from shared.test.walk_fixtures import unhurried_walks
+from shared.time_budget import WalkBudget
 
 BIG_DAY = 1_500     # the bulk import, today
 SMALL_DAY = 50      # each of the six older days
@@ -55,6 +58,7 @@ def _review(n: int, offset: int) -> dict:
         'pk': 'SOURCE#web' if n % 4 else 'SOURCE#app_store', 'sk': f'FEEDBACK#r{offset}-{n:05d}',
         'feedback_id': f'r{offset}-{n:05d}', 'date': day, 'source_created_at': f'{day}T09:00:00Z',
         'source_platform': 'web' if n % 4 else 'app_store', 'source_channel': 'email' if n % 5 == 0 else 'chat',
+        'gsi5pk': 'CHANNEL#email' if n % 5 == 0 else 'CHANNEL#chat',
         'category': category, 'sentiment_label': sentiment, 'rating': Decimal(n % 5 + 1),
         'gsi1pk': f'DATE#{day}', 'gsi1sk': f'{day}T09:{n % 60:02d}:00+00:00#r{n}',
         'gsi2pk': f'CATEGORY#{category}', 'gsi2sk': f'-0.5#{day}#{n:05d}',
@@ -65,7 +69,7 @@ def _review(n: int, offset: int) -> dict:
 _INDEXES = (  # (name, hash key, range key, INCLUDE fields or None for ALL), as in core-stack.ts
     ('gsi1-by-date', 'gsi1pk', 'gsi1sk', None),
     ('gsi2-by-category', 'gsi2pk', 'gsi2sk', None),
-    ('gsi5-by-channel', 'source_channel', 'gsi1sk', CHANNEL_INDEX_FIELDS),
+    ('gsi5-by-channel', 'gsi5pk', 'gsi1sk', CHANNEL_INDEX_FIELDS),
 )
 
 
@@ -78,14 +82,14 @@ def _projection(fields) -> dict:
         'ProjectionType': 'INCLUDE', 'NonKeyAttributes': list(fields)}
 
 
-def _feedback_table():
+def _feedback_table(table_name: str = 'feedback'):
     keys = sorted({'pk', 'sk', *(k for _, h, r, _ in _INDEXES for k in (h, r))})
     indexes: list[Any] = [
         {'IndexName': name, 'KeySchema': _key(h, r), 'Projection': _projection(fields)}
         for name, h, r, fields in _INDEXES
     ]
     return boto3.resource('dynamodb', region_name='us-east-1').create_table(
-        TableName='feedback', BillingMode='PAY_PER_REQUEST', KeySchema=_key('pk', 'sk'),
+        TableName=table_name, BillingMode='PAY_PER_REQUEST', KeySchema=_key('pk', 'sk'),
         AttributeDefinitions=[{'AttributeName': k, 'AttributeType': 'S'} for k in keys],
         GlobalSecondaryIndexes=indexes,
     )
@@ -110,7 +114,7 @@ def _days(items: list[dict]) -> Counter:
 
 class TestTheSampleCoversTheWholeWindow:
     def test_every_day_is_sampled_in_proportion(self, table):
-        items = query_feedback_by_date(table, days=7, limit=LIMIT)
+        items = query_feedback_by_date(table, days=7, limit=LIMIT, workspace=None)
         total = BIG_DAY + OLDER_DAYS * SMALL_DAY
         assert len(items) == LIMIT
         per_day = _days(items)
@@ -124,51 +128,52 @@ class TestTheSampleCoversTheWholeWindow:
         """Regression (live, 5.25.00 pre-release): 872 reviews were sampled over 7 days, the model
         read the first 500 and all 500 were from today, because the sample was in date order and the
         token budget trims its tail. Any prefix must be an even sample of the whole window."""
-        items = get_feedback_context(table, {'days': 7}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7}, limit=LIMIT, workspace=None)
         # Half the sample still holds every day (each small day expects ~1.7 of the 60).
         assert len(_days(items[:LIMIT // 2])) == OLDER_DAYS + 1
 
     def test_the_sample_is_full_and_deterministic(self, table):
-        items = get_feedback_context(table, {'days': 7}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7}, limit=LIMIT, workspace=None)
         assert all(item['original_text'].startswith('Full review text') for item in items)
         assert len({item['feedback_id'] for item in items}) == LIMIT
-        assert items == get_feedback_context(table, {'days': 7}, limit=LIMIT)
+        assert items == get_feedback_context(table, {'days': 7}, limit=LIMIT, workspace=None)
 
     def test_a_shorter_window_samples_only_its_days(self, table):
-        assert set(_days(query_feedback_by_date(table, days=2, limit=LIMIT))) == {walk_day(0), walk_day(1)}
+        assert set(_days(query_feedback_by_date(table, days=2, limit=LIMIT, workspace=None))) == \
+            {walk_day(0), walk_day(1)}
 
 
 class TestFiltersAndScopeStillApply:
     def test_sources_and_sentiments(self, table):
         items = get_feedback_context(
-            table, {'days': 7, 'sources': ['app_store'], 'sentiments': ['negative']}, limit=LIMIT)
+            table, {'days': 7, 'sources': ['app_store'], 'sentiments': ['negative']}, limit=LIMIT, workspace=None)
         assert items
         assert {(i['source_platform'], i['sentiment_label']) for i in items} == {('app_store', 'negative')}
         assert len(_days(items)) == OLDER_DAYS + 1
 
     def test_a_restricted_category_scope_reads_only_its_categories(self, table):
         scope = scope_to_config(CategoryScope(all=False, categories=frozenset({'delivery'})))
-        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT, workspace=None)
         assert len(items) == LIMIT
         assert {i['category'] for i in items} == {'delivery'}
         assert len(_days(items)) == OLDER_DAYS + 1
 
     def test_a_denied_source_never_reaches_the_sample(self, table):
         scope = scope_to_config(CategoryScope(all=True, source_deny=frozenset({'app_store'})))
-        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT, workspace=None)
         assert items
         assert {i['source_platform'] for i in items} == {'web'}
 
     def test_a_channel_reads_through_its_index_across_the_window(self, table):
-        items = get_feedback_context(table, {'days': 7, 'channel': 'email'}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7, 'channel': 'email'}, limit=LIMIT, workspace=None)
         assert items
         assert {i['source_channel'] for i in items} == {'email'}
         assert len(_days(items)) == OLDER_DAYS + 1
         assert all('original_text' in i for i in items)
 
     def test_dims_tag_and_review_basis_filter_in_memory(self, table):
-        assert get_feedback_context(table, {'days': 7, 'tag': 'vip'}, limit=LIMIT) == []
-        items = get_feedback_context(table, {'days': 3, 'date_basis': 'review'}, limit=LIMIT)
+        assert get_feedback_context(table, {'days': 7, 'tag': 'vip'}, limit=LIMIT, workspace=None) == []
+        items = get_feedback_context(table, {'days': 3, 'date_basis': 'review'}, limit=LIMIT, workspace=None)
         assert set(_days(items)) == {walk_day(0), walk_day(1), walk_day(2)}
 
 
@@ -181,12 +186,13 @@ def _finish_reads_regardless_of_load(monkeypatch) -> None:
 class TestTheExistenceProbe:
     def test_it_answers_without_reading_the_whole_window(self, table, monkeypatch):
         _finish_reads_regardless_of_load(monkeypatch)
-        assert feedback_context_exists(table, {'days': 7}) is True
-        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}) is False
+        assert feedback_context_exists(table, {'days': 7}, workspace=None) is True
+        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}, workspace=None) is False
 
     def test_an_emptied_scope_matches_nothing(self, table):
         scope = scope_to_config(CategoryScope(all=False, categories=frozenset({'delivery'})))
-        assert feedback_context_exists(table, {'days': 7, 'categories': ['billing'], 'category_scope': scope}) is False
+        assert feedback_context_exists(table, {'days': 7, 'categories': ['billing'], 'category_scope': scope},
+                                       workspace=None) is False
 
 
 class TestSampleEvenly:
@@ -256,20 +262,55 @@ class TestUsefulnessTiebreak:
         assert sorted(row['n'] for row in sample_evenly(rows, 10)) == sorted(row['n'] for row in rows)
 
 
+class TestTheChannelPoolCarriesTheBand:
+    """G229: ``gsi5-by-channel`` does not project ``usefulness``, so a channel pool reads each row's band from the
+    table by its key; a channel-filtered sample then breaks its ties like the day walk's."""
+
+    @staticmethod
+    def _emailed(table_name: str, bands: dict[int, str | None]) -> Any:
+        """A fresh table holding one email review per ``n`` (a multiple of 5: ``_review``'s email rows), each with
+        its band (None: unrated). Its own name: a nested ``mock_aws`` shares the module fixture's backend, which
+        holds ``feedback`` already."""
+        table = _feedback_table(table_name)
+        for n, band in bands.items():
+            table.put_item(Item={**_review(n, 0), **({'usefulness': band} if band else {})})
+        return table
+
+    def test_each_rows_stored_band_reaches_the_pool_and_an_unrated_one_stays_unrated(self):
+        with mock_aws():
+            table = self._emailed('channel-bands', {0: 'high', 5: 'low', 10: None})
+            pool = read_channel_pool(table, 'email', walk_day(0), admit=lambda _row: True, budget=WalkBudget(),
+                                     scope=None)
+        assert pool is not None
+        assert {row['feedback_id']: row.get('usefulness') for row in pool.rows} == {
+            'r0-00000': 'high', 'r0-00005': 'low', 'r0-00010': None}
+
+    def test_a_pool_past_the_band_cap_keeps_no_band_at_all(self, monkeypatch):
+        monkeypatch.setattr(feedback_sampling, 'CHANNEL_BAND_MAX_ROWS', 1)
+        with mock_aws():
+            table = self._emailed('channel-bands-capped', {0: 'high', 5: 'low'})
+            pool = read_channel_pool(table, 'email', walk_day(0), admit=lambda _row: True, budget=WalkBudget(),
+                                     scope=None)
+        assert pool is not None
+        assert [row.get('usefulness') for row in pool.rows] == [None, None]
+
+
 class TestPagesTileOneSample:
     """query_feedback_by_date(offset, limit): pages are disjoint slices of ONE even sample."""
 
     def test_consecutive_pages_never_overlap_or_skip(self, table):
-        pages = [query_feedback_by_date(table, days=7, limit=40, offset=offset) for offset in (0, 40, 80)]
+        pages = [query_feedback_by_date(table, days=7, limit=40, offset=offset, workspace=None)
+                 for offset in (0, 40, 80)]
         ids = [[item['feedback_id'] for item in page] for page in pages]
         assert [len(page) for page in ids] == [40, 40, 40]
         assert len({fid for page in ids for fid in page}) == 120
         assert [fid for page in ids for fid in page] == [
-            item['feedback_id'] for item in query_feedback_by_date(table, days=7, limit=120)]
+            item['feedback_id'] for item in query_feedback_by_date(table, days=7, limit=120, workspace=None)]
 
     def test_every_page_spans_the_window(self, table):
         for offset in (0, 60):
-            assert len(_days(query_feedback_by_date(table, days=7, limit=60, offset=offset))) == OLDER_DAYS + 1
+            assert len(_days(query_feedback_by_date(table, days=7, limit=60, offset=offset,
+                                                    workspace=None))) == OLDER_DAYS + 1
 
 
 class TestSpreadOrder:
@@ -325,11 +366,11 @@ class TestTheProbeIsBounded:
     def test_a_read_it_could_not_finish_lets_the_job_decide(self, table, monkeypatch):
         monkeypatch.setattr('shared.feedback.PROBE_MAX_ROWS', 10)
         # Nothing in the window carries this tag, so only an unfinished read can answer True.
-        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}) is True
+        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}, workspace=None) is True
 
     def test_a_finished_read_with_no_match_is_no(self, table, monkeypatch):
         _finish_reads_regardless_of_load(monkeypatch)
-        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}) is False
+        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}, workspace=None) is False
 
 
 class TestTheSampleIsRecheckedOnTheFullItems:
@@ -344,7 +385,7 @@ class TestTheSampleIsRecheckedOnTheFullItems:
             return [{**item, 'category': 'billing'} if i == 0 else item for i, item in enumerate(items)]
 
         monkeypatch.setattr(feedback, 'fetch_full', moved)
-        items = get_feedback_context(table, {'days': 7, 'categories': ['delivery']}, limit=20)
+        items = get_feedback_context(table, {'days': 7, 'categories': ['delivery']}, limit=20, workspace=None)
         assert items
         assert {i['category'] for i in items} == {'delivery'}
         assert len(items) == 19

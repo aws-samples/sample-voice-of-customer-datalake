@@ -247,7 +247,7 @@ How the checklist maps to the code:
 | S5 policy | Method allowlist; `mcpServers` forced to `[]`; `cwd` realpath-checked; text and image prompt blocks only, images re-validated (see [Images](#images)) with any `uri` stripped; answers only to pending agent request ids with an offered `optionId`; frame cap sized for 4 maximum images (21 MiB); 32 MiB cap per agent output line; binary dropped; one connection (409 for a second) |
 | S6 blast radius | Agent spawned without a shell, in its own process group (killed on disconnect), with only `PATH HOME USER LOGNAME SHELL TMPDIR LANG LC_ALL TERM` from the environment |
 | S7 capabilities | `initialize` is rewritten to `fs: false, terminal: false`; any `fs/*` or `terminal/*` request from the agent is answered `-32601` by the bridge and never reaches the page |
-| S8 UI | CSP `default-src 'none'; script-src 'self'; connect-src 'self' ws://127.0.0.1:<port> ws://localhost:<port>; img-src 'self' blob:; frame-ancestors 'none'` (`blob:` only for local attachment previews), no inline script, no third-party code, agent text written with `textContent` only |
+| S8 UI | CSP `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ws://127.0.0.1:<port> ws://localhost:<port>; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (`blob:` only for local attachment previews), plus `nosniff`, `no-referrer`, same-origin COOP/CORP and `no-store`; no inline script, no third-party code, agent text written with `textContent` only |
 
 Validation run on 4 October 2026 (macOS, Node 24, `kiro-cli 2.27.1`):
 

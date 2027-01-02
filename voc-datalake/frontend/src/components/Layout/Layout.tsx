@@ -8,6 +8,7 @@
  * - Breadcrumb navigation
  * - Account menu (avatar, top right): My profile, Sign out
  * - Urgent feedback count badge
+ * - Steps aside (sidebar, header, launcher) while a document page is in focus view (DocumentCanvas/page/focusView)
  *
  * @module components/Layout
  */
@@ -37,6 +38,7 @@ import {
   Lightbulb,
   Contact,
   Library,
+  ChartColumn,
 } from 'lucide-react'
 import { getDateRangeParams } from '../../api/client'
 import { useBrandName } from '../../hooks/useBrandSettings'
@@ -44,6 +46,8 @@ import { useSummaryQuery } from '../../hooks/useSummaryQuery'
 import { useAgentsNeedingDecision } from '../../hooks/useAgentsNeedingDecision'
 import { useConfigStore } from '../../store/configStore'
 import { useAuthStore, useIsAdmin } from '../../store/authStore'
+import { useLeadershipAccess } from '../../pages/Leadership/useLeadershipAccess'
+import { useManagesParticipants } from '../../pages/Participants/useManagesParticipants'
 import { useSignOut } from '../../hooks/useSignOut'
 import TimeRangeSelector from '../TimeRangeSelector/TimeRangeSelector'
 import ThemeToggle from '../ThemeToggle/ThemeToggle'
@@ -57,7 +61,11 @@ import { isMenuItemEnabled } from '../../config/menuConfig'
 import { useOverlayFocus } from '../../hooks/useOverlayFocus'
 import ProfileMenu from '../ProfileMenu/ProfileMenu'
 import PasskeyPrompt from '../PasskeyPrompt/PasskeyPrompt'
+import TrialBanner from '../../workspace/TrialBanner'
+import WorkspaceMenu from '../../workspace/WorkspaceMenu'
 import { Sidebar, type NavItem } from './SidebarComponents'
+import { useFocusViewActive } from '../DocumentCanvas/page/focusView'
+import { Tooltip } from '../Tooltip/Tooltip'
 
 /**
  * Navigation items (decided 2026-10-04). Home and Dashboard
@@ -76,7 +84,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', icon: Home, labelKey: 'nav.home', menuKey: 'home' },
   { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard', menuKey: 'dashboard' },
   { to: '/scrapers', icon: Globe, labelKey: 'nav.scrapers', menuKey: 'scrapers', section: 'nav.section.listen' },
-  { to: '/data-explorer', icon: Database, labelKey: 'nav.dataExplorer', menuKey: 'data-explorer', adminOnly: true, section: 'nav.section.listen' },
+  // (the scope's admins, 8.00.00: a workspace's admins in one, else the deployment's; components/AdminRoute/ScopeAdminRoute.tsx)
+  { to: '/data-explorer', icon: Database, labelKey: 'nav.dataExplorer', menuKey: 'data-explorer', scopeAdminsOnly: true, section: 'nav.section.listen' },
   { to: '/feature-requests', icon: Lightbulb, labelKey: 'nav.featureRequests', menuKey: 'feature-requests', section: 'nav.section.listen' },
   { to: '/categories', icon: FolderOpen, labelKey: 'nav.categories', menuKey: 'categories', section: 'nav.section.understand' },
   { to: '/problems', icon: SearchX, labelKey: 'nav.problemAnalysis', menuKey: 'problems', section: 'nav.section.understand' },
@@ -86,21 +95,32 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/agents', icon: Workflow, labelKey: 'agents:nav.label', menuKey: 'agents', section: 'nav.section.build' },
   { to: '/feedback-forms', icon: FileText, labelKey: 'nav.feedbackForms', menuKey: 'feedback-forms', section: 'nav.section.validate' },
   { to: '/prioritization', icon: ListOrdered, labelKey: 'nav.prioritization', menuKey: 'prioritization', section: 'nav.section.validate' },
-  { to: '/participants', icon: Contact, labelKey: 'nav.participants', menuKey: 'participants', section: 'nav.section.validate' },
+  // (the scope's administrators': a workspace's admins in one, else the deployment's; the owner's privacy fix, 12-02)
+  { to: '/participants', icon: Contact, labelKey: 'nav.participants', menuKey: 'participants', participantManagersOnly: true, section: 'nav.section.validate' },
   { to: '/company', icon: Compass, labelKey: 'nav.company', menuKey: 'company', section: 'nav.section.knowledge' },
   { to: '/memory', icon: Brain, labelKey: 'nav.memory', menuKey: 'memory', section: 'nav.section.knowledge' },
   { to: '/library', icon: Library, labelKey: 'nav.library', menuKey: 'library', section: 'nav.section.knowledge' },
   { to: '/connect', icon: Plug, labelKey: 'nav.connect', menuKey: 'connect', section: 'nav.section.connect' },
+  // Insights → Leadership (7.70.00, docs/leadership-view.md): the scope's admins only.
+  { to: '/leadership', icon: ChartColumn, labelKey: 'nav.leadership', menuKey: 'leadership', scopeAdminsOnly: true, section: 'nav.section.insights' },
   // menuKey stays `settings` so existing cdk.context.json menuStatus files keep working.
   { to: '/admin', icon: Settings, labelKey: 'nav.admin', menuKey: 'settings', adminOnly: true, section: 'nav.section.admin' },
 ]
 
-function isNavItemVisible(item: NavItem, isAdmin: boolean): boolean {
+/** Who the signed-in user is, for the items gated by role. */
+interface NavViewer {
+  readonly isAdmin: boolean
+  readonly isScopeAdmin: boolean
+  readonly managesParticipants: boolean
+}
+
+function isNavItemVisible(item: NavItem, viewer: NavViewer): boolean {
   // Check if menu item is enabled in config
   if (!isMenuItemEnabled(item.menuKey)) return false
   // Check admin-only restriction
-  if (item.adminOnly === true && !isAdmin) return false
-  return true
+  if (item.adminOnly === true && !viewer.isAdmin) return false
+  if (item.participantManagersOnly === true && !viewer.managesParticipants) return false
+  return item.scopeAdminsOnly !== true || viewer.isScopeAdmin
 }
 
 /**
@@ -141,16 +161,17 @@ function MainHeader({ onOpenMenu, menuButtonRef, showTimeRange, account }: Reado
   return (
     <header className="chrome-glass relative z-10 border-b border-border px-4 sm:px-6 py-3 flex-shrink-0">
       <div className="@container flex flex-wrap items-start gap-2 mb-2 sm:mb-3" data-testid="header-row">
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={onOpenMenu}
-          className="icon-btn header-control w-9 -ml-2 lg:hidden flex-shrink-0"
-          aria-label={t('common:sidebar.openMenu')}
-          title={t('common:sidebar.openMenu')}
-        >
-          <Menu size={20} aria-hidden="true" />
-        </button>
+        <Tooltip kind="label" content={t('common:sidebar.openMenu')}>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            onClick={onOpenMenu}
+            className="icon-btn header-control w-9 -ml-2 lg:hidden flex-shrink-0"
+            aria-label={t('common:sidebar.openMenu')}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+        </Tooltip>
         {/* Narrow row (390 px at 200 % text): the title column next to three 2.25rem
             controls was ~110 px, so "Voice" and "Customer" broke mid-word. Below
             15em the title + time range move to their own full-width line under
@@ -168,6 +189,8 @@ function MainHeader({ onOpenMenu, menuButtonRef, showTimeRange, account }: Reado
           {showTimeRange ? <TimeRangeSelector /> : null}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 ml-auto" data-testid="header-actions">
+          {/* The current workspace (nothing outside one); with several, the menu that switches. */}
+          <WorkspaceMenu />
           <ThemeToggle />
           {account}
         </div>
@@ -180,11 +203,12 @@ function MainHeader({ onOpenMenu, menuButtonRef, showTimeRange, account }: Reado
 /**
  * The page scroller's classes. The launcher floats over the page's bottom-right corner (not on /chat, which has no
  * launcher): reserve room below the content so the last control (e.g. the Categories CSV export) can always scroll
- * clear of it (5.35, E2E 5.34). Nor is there a launcher to keep room for while the page offers the assistant in its
- * own menu (assistant/bubble/launcherYield): the reserve goes too, so the page's sticky save bar pins to the bottom
- * edge, not 80 px above it.
+ * clear of it (5.35, E2E 5.34). A document page in focus view is the window: no padding, no launcher. Nor is there a
+ * launcher to keep room for while the page offers the assistant in its own menu (assistant/bubble/launcherYield): the
+ * reserve goes too, so the page's sticky save bar pins to the bottom edge, not 80 px above it.
  */
-function pageScrollerClass(pathname: string, launcherYielded: boolean): string {
+function pageScrollerClass(focusView: boolean, pathname: string, launcherYielded: boolean): string {
+  if (focusView) return 'relative flex-1 overflow-auto'
   return clsx('relative flex-1 overflow-auto p-4 sm:p-6', !isChatRoute(pathname) && !launcherYielded && LAUNCHER_RESERVE_CLASS)
 }
 
@@ -222,9 +246,12 @@ export default function Layout() {
   const { timeRange, customDays, dateBasis, config } = useConfigStore()
   const { user, isAuthenticated } = useAuthStore()
   const isAdmin = useIsAdmin()
+  const isScopeAdmin = useLeadershipAccess().canRead
+  const managesParticipants = useManagesParticipants()
   const dateParams = getDateRangeParams(timeRange, customDays, dateBasis)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const { mobileMenuOpen, openMenu, closeMenu } = useMobileMenu(location.pathname)
+  const focusView = useFocusViewActive()
   const launcherYielded = useLauncherYielded()
   // Mobile drawer keyboard contract: focus moves into it, Escape closes it, Tab
   // leaving it closes it (it covers the page), and focus returns to the menu
@@ -237,7 +264,7 @@ export default function Layout() {
   const brand = useBrandName(config.apiEndpoint)
 
   // Filter nav items based on menu config and user role
-  const visibleNavItems = NAV_ITEMS.filter(item => isNavItemVisible(item, isAdmin))
+  const visibleNavItems = NAV_ITEMS.filter(item => isNavItemVisible(item, { isAdmin, isScopeAdmin, managesParticipants }))
 
   // Badge count comes from /metrics/summary (exact: it sums the precomputed
   // METRIC#urgent daily aggregates), NOT from /feedback/urgent whose `count`
@@ -247,15 +274,11 @@ export default function Layout() {
   // resolve to one cache entry — see that module for why this is a hook rather
   // than a repeated inline useQuery.
   //
-  // COST NOTE: get_summary in metrics_handler.py walks the window day by day
-  // three times over (daily_total, daily_sentiment_avg and urgent each get their
-  // own sequential get_item loop), so a 90-day window costs ~270 round-trips
-  // against ~1 query for the old list call, now on pages that never needed a
-  // summary. Request *count* is unchanged (one per staleTime window per
-  // dateParams, shared with Dashboard); the single request is heavier.
-  // The fix belongs in the handler, which already shows the right shape in its
-  // sources/personas/entities blocks: build the date set, then one query
-  // filtered in memory. Tracked separately as the per-day fan-out work.
+  // COST NOTE: get_summary in metrics_handler.py reads its three metric
+  // partitions (daily_total, daily_sentiment_avg and urgent) with one window
+  // query each, run concurrently (`_metric_windows`), so the summary is three
+  // queries, one request per staleTime window per dateParams, shared with
+  // Dashboard.
   const { data: summaryData } = useSummaryQuery(dateParams, config.apiEndpoint)
 
   const handleLogout = useSignOut()
@@ -270,48 +293,57 @@ export default function Layout() {
 
   return (
     <div className="app-ambient h-screen flex overflow-hidden bg-bg text-text">
-      {/* Mobile menu overlay */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-overlay backdrop-blur-sm z-40 lg:hidden"
-          onClick={closeMenu}
-          aria-hidden="true"
-        />
-      )}
+      {/* A document page in focus view has the whole window: the overlay, the sidebar, the header, the passkey
+          prompt and the assistant's launcher step aside (in place, so the page under <Outlet /> never remounts). */}
+      {focusView ? null : (
+        <>
+          {/* Mobile menu overlay */}
+          {mobileMenuOpen && (
+            <div
+              className="fixed inset-0 bg-overlay backdrop-blur-sm z-40 lg:hidden"
+              onClick={closeMenu}
+              aria-hidden="true"
+            />
+          )}
 
-      {/* Sidebar */}
-      <Sidebar
-        panelRef={sidebarRef}
-        sidebarCollapsed={sidebarCollapsed}
-        mobileMenuOpen={mobileMenuOpen}
-        brandName={brand.brandName}
-        brandLoading={brand.isLoading}
-        visibleNavItems={visibleNavItems}
-        urgentCount={urgentCount}
-        decisionCount={decisionCount}
-        onClose={closeMenu}
-        onToggleCollapse={toggleSidebar}
-      />
+          {/* Sidebar */}
+          <Sidebar
+            panelRef={sidebarRef}
+            sidebarCollapsed={sidebarCollapsed}
+            mobileMenuOpen={mobileMenuOpen}
+            brandName={brand.brandName}
+            brandLoading={brand.isLoading}
+            visibleNavItems={visibleNavItems}
+            urgentCount={urgentCount}
+            decisionCount={decisionCount}
+            onClose={closeMenu}
+            onToggleCollapse={toggleSidebar}
+          />
+        </>
+      )}
 
       {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
-        <MainHeader
-          onOpenMenu={openMenu}
-          menuButtonRef={menuButtonRef}
-          showTimeRange={isTimeScoped(location.pathname)}
-          account={isAuthenticated && user ? <ProfileMenu user={user} isAdmin={isAdmin} onSignOut={handleLogout} /> : null}
-        />
+        {focusView ? null : (
+          <MainHeader
+            onOpenMenu={openMenu}
+            menuButtonRef={menuButtonRef}
+            showTimeRange={isTimeScoped(location.pathname)}
+            account={isAuthenticated && user ? <ProfileMenu user={user} isAdmin={isAdmin} onSignOut={handleLogout} /> : null}
+          />
+        )}
         {/* `relative`: the page scroller is the containing block of every absolute element inside it
             (e.g. `.sr-only` spans). Without it they resolve against the initial containing block and
             their offset grows the document, so the window shows a second scrollbar (/radar, 5.12.00). */}
-        <div className={pageScrollerClass(location.pathname, launcherYielded)} data-testid="page-scroller">
-          <PasskeyPrompt />
+        <div className={pageScrollerClass(focusView, location.pathname, launcherYielded)} data-testid="page-scroller">
+          {/* The passkey prompt; a trial workspace's end, or its pause, for every member (7.71.00). */}
+          {focusView ? null : <><PasskeyPrompt /><TrialBanner /></>}
           <Outlet />
         </div>
       </main>
 
       {/* The open mobile drawer covers the page: the launcher hides instead of floating over it. */}
-      <AssistantRoot launcherHidden={mobileMenuOpen} />
+      <AssistantRoot launcherHidden={mobileMenuOpen || focusView} />
       {/* After the assistant: the review modal opens over the full-screen assistant too. */}
       <ReviewModalHost />
     </div>

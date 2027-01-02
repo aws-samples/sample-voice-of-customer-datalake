@@ -17,17 +17,6 @@ import { textOf } from './i18nText'
 
 const NO_FIELD = { show: false, required: false }
 
-/** What a new form starts with besides its texts: a test link that is off (tagging), the default theme, and no
- * routing, link, custom fields or labels. */
-export function newFormSettings(): Pick<FormV2, 'settings' | 'theme' | 'category' | 'subcategory' | 'project_id'
-  | 'document_id' | 'custom_fields' | 'dimension_defaults' | 'tags'> {
-  return {
-    settings: { test: { link_enabled: false, record: 'tag' } },
-    theme: { ...DEFAULT_THEME }, category: '', subcategory: '', project_id: '', document_id: '',
-    custom_fields: [], dimension_defaults: {}, tags: [],
-  }
-}
-
 /** A new question of `type` with `id`: required where respondents can't usefully skip it. */
 export function newQuestion(type: QuestionType, id: string): Question {
   const base = { id, headline: {}, required: true }
@@ -50,6 +39,20 @@ export function newQuestion(type: QuestionType, id: string): Question {
         rows: [{ code: 'row', label: {} }, { code: 'row_2', label: {} }],
         columns: ['column', 'column_2', 'column_3', 'column_4'].map((code) => ({ code, label: {} })),
       }
+  }
+}
+
+/**
+ * A new form's settings and kept fields: no test link (responses tagged when one is made), the default theme, and no
+ * routing, linked project, custom field, dimension default or tag.
+ */
+export function unsetFormFields(): Pick<FormV2, 'settings' | 'theme' | 'category' | 'subcategory' | 'project_id'
+  | 'document_id' | 'custom_fields' | 'dimension_defaults' | 'tags'> {
+  return {
+    settings: { test: { link_enabled: false, record: 'tag' } },
+    theme: { ...DEFAULT_THEME },
+    category: '', subcategory: '', project_id: '', document_id: '',
+    custom_fields: [], dimension_defaults: {}, tags: [],
   }
 }
 

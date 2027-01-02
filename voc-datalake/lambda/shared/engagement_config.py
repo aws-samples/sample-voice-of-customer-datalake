@@ -8,8 +8,8 @@
     BOARD_USER_POOL_ID      the board's own pool; '' when it is not deployed
     ENGAGEMENT_FUNCTION     this function's own name (the async send continuation)
 
-AGGREGATES_TABLE (brand name, form configs) and PROJECTS_TABLE (project access) are
-read through ``shared.tables`` like every API Lambda.
+AGGREGATES_TABLE (brand name, form configs, the boards' raw sweep rows: ``aggregates_table``) and PROJECTS_TABLE
+(project access) are read through ``shared.tables`` like every API Lambda.
 """
 from __future__ import annotations
 
@@ -20,9 +20,14 @@ from shared.aws import get_dynamodb_resource
 from shared.exceptions import ConfigurationError
 from shared.tables import cached_table as _table
 from shared.tables import get_aggregates_table
+from shared.workspace_config import get_scoped_item
+from shared.workspace_settings import settings_key
+from shared.ws_repo import WorkspaceScope
 
 PARTICIPANTS_TABLE_ENV: Final = 'PARTICIPANTS_TABLE'
 FEATURE_REQUESTS_TABLE_ENV: Final = 'FEATURE_REQUESTS_TABLE'
+#: The deployment's brand row (a workspace's is its own ``WS#{ws}#SETTINGS#brand``, lambda/api/settings_handler.py,
+#: which ``brand_name`` reads for a request in that workspace).
 BRAND_KEY: Final = {'pk': 'SETTINGS#brand', 'sk': 'config'}
 
 
@@ -61,11 +66,24 @@ def engagement_function() -> str:
     return os.environ.get('ENGAGEMENT_FUNCTION', '')
 
 
-def brand_name() -> str:
-    """The deployment's brand name (Administration -> General), '' when unset or unreadable."""
-    table = get_aggregates_table()
+def aggregates_table() -> Any:
+    """voc-aggregates, None when ``AGGREGATES_TABLE`` is unset: the engagement API's one handle of it (the brand
+    below; shared/feature_requests_raw_gone.py's sweep rows, put through the scope's view)."""
+    return get_aggregates_table()
+
+
+def brand_name(*, workspace: WorkspaceScope | None = None) -> str:
+    """The brand name (Administration -> General), '' when unset or the table is not configured (a read error
+    propagates): the deployment's, or a workspace's
+    own (``WS#{ws}#SETTINGS#brand``, read through the workspace's view; the participants and boards routes pass the
+    request's workspace)."""
+    table = aggregates_table()
     if table is None:
         return ''
-    item = table.get_item(Key=BRAND_KEY).get('Item') or {}
+    if workspace is None:
+        item = table.get_item(Key=BRAND_KEY).get('Item') or {}
+    else:
+        # The kind settings_handler.py writes a workspace's brand under (its BRAND_KIND).
+        item = get_scoped_item(table, settings_key(workspace.ws, 'brand'), workspace)
     name = item.get('brand_name')
     return name.strip() if isinstance(name, str) else ''

@@ -95,7 +95,9 @@ def test_each_partition_is_read_once_however_many_forms_share_it(
 
     partitions = sorted(call.kwargs['KeyConditionExpression'].get_expression()['values'][1]
                         for call in query.call_args_list)
-    assert partitions == ['SOURCE#Acme', 'SOURCE#Beta']
+    # Until the deployment's feedback re-key is done, each brand's partition beside the new SOURCE#feedback_form
+    # (8.00.00, shared/feedback_rekey.py): every partition still read once, however many forms share it.
+    assert partitions == ['SOURCE#Acme', 'SOURCE#Beta', 'SOURCE#feedback_form']
 
 
 @pytest.mark.usefixtures('tables')

@@ -3,16 +3,14 @@
  * but cannot serve now hands the turn to the next model of the chain — only
  * before anything of that turn reached the client.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ConverseStreamOutput } from '@aws-sdk/client-bedrock-runtime';
-import { cooldownUntil, fallbackChain, isCoolingDown } from '../../bedrock/model-fallback.js';
+import { fallbackChain, isCoolingDown } from '../../bedrock/model-fallback.js';
 import { bedrockEvents, failingStream, runBody, streamOf, type ScriptedTurn } from './__fixtures__/fakes.js';
-import { finished, harness, run, silenceConsole, types, type Harness } from './__fixtures__/harness.js';
+import { finished, harness, quietModelRuns, run, types, type Harness } from './__fixtures__/harness.js';
 import { EventType } from '@ag-ui/core';
 
-silenceConsole();
-beforeEach(() => vi.mocked(console.log).mockClear());
-afterEach(() => cooldownUntil.clear());
+quietModelRuns();
 
 const SONNET55 = 'global.anthropic.claude-sonnet-5-5';
 const SONNET5 = 'global.anthropic.claude-sonnet-5';

@@ -1,6 +1,6 @@
 /**
  * @fileoverview Knowledge → Company → Personas (5.60): the company persona library.
- * `?tab=personas` deep-links it; admins (`can_edit`) get generate / import / edit /
+ * `/company/personas` opens it; admins (`can_edit`) get generate / import / edit /
  * delete, everyone else reads; an empty library explains how it is filled.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -11,7 +11,8 @@ import { TestRouter } from '@test/TestRouter'
 import { adminFlag, fetchApi, resetFetchApi, routeFetchApi as route } from '@test/fetchApiRoutes'
 import { FARAH, editableLibraryRoutes } from './company-persona-fixtures'
 
-vi.mock('../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
+vi.mock('../../store/authStore', async (importOriginal) =>
+  (await import('@test/fetchApiRoutes')).authStoreWithOriginal(importOriginal))
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 const { default: Company } = await import('./Company')
@@ -25,7 +26,7 @@ function library(personas: unknown[], canEdit: boolean) {
 }
 
 function renderPersonasTab() {
-  return renderWithQueryClient(<TestRouter initialEntries={['/company?tab=personas']}><Company /></TestRouter>)
+  return renderWithQueryClient(<TestRouter initialEntries={['/company/personas']}><Company /></TestRouter>)
 }
 
 beforeEach(() => {
@@ -34,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('Company → Personas', () => {
-  it('opens on the Personas tab from ?tab=personas', async () => {
+  it('opens on the Personas tab from /company/personas', async () => {
     library([FARAH], true)
     renderPersonasTab()
     expect(screen.getByRole('tab', { name: /Personas/ })).toHaveAttribute('aria-selected', 'true')
@@ -55,8 +56,7 @@ describe('Company → Personas', () => {
     renderPersonasTab()
     await user.click(await screen.findByRole('button', { name: 'Frequent-Flyer Farah' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Frequent-Flyer Farah' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Generate Personas|Import Persona|Edit persona|Delete persona/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Promote to company' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Generate Personas|Import Persona|Edit persona|Delete persona|^More actions for/ })).not.toBeInTheDocument()
   })
 
   it('deletes through the confirmation, on the library route', async () => {
@@ -64,7 +64,9 @@ describe('Company → Personas', () => {
     const user = userEvent.setup()
     renderPersonasTab()
     await user.click(await screen.findByRole('button', { name: 'Frequent-Flyer Farah' }))
-    await user.click(screen.getByRole('button', { name: 'Delete persona' }))
+    // Delete is in the persona header's ⋯ menu (two controls a row, design system rule 10).
+    await user.click(screen.getByRole('button', { name: 'More actions for Frequent-Flyer Farah' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Delete persona' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/company-personas/cpersona_1', expect.objectContaining({ method: 'DELETE' })))
   })

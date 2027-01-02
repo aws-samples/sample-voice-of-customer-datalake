@@ -1,7 +1,7 @@
 """The catalogue, Prioritization and board-write tools on ``/mcp/global`` (shared/mcp_global_tools_work.py).
 
 Each is ONE existing route called as the minter: the route, its arguments and refusals, the
-scope (write tools only for a write token; ``score_prioritization`` never for a project-pinned
+scope (write tools only for a write token; ``prioritization_score`` never for a project-pinned
 token), the project narrowing of the Prioritization read, and the board-route claims of the
 board write (an app-pool viewer, never admin).
 """
@@ -15,10 +15,10 @@ import mcp_global_handler as h
 from shared.mcp_delegate import DomainResult
 from shared.mcp_global_tools import TOOLS_BY_NAME, InvalidToolArgument, MinterIdentity
 
-CATALOGUE = TOOLS_BY_NAME['get_feedback_catalogue']
-PRIORITIZATION = TOOLS_BY_NAME['get_prioritization']
-SCORE = TOOLS_BY_NAME['score_prioritization']
-BOARD_WRITE = TOOLS_BY_NAME['write_feature_request']
+CATALOGUE = TOOLS_BY_NAME['feedback_get_catalogue']
+PRIORITIZATION = TOOLS_BY_NAME['prioritization_get']
+SCORE = TOOLS_BY_NAME['prioritization_score']
+BOARD_WRITE = TOOLS_BY_NAME['feature_requests_write']
 APP_POOL = 'eu-west-1_AppPool1'
 READ_ROW = {'token_id': 'gmt_tok1', 'scope': 'read', 'created_by': 'alice-sub'}
 WRITE_ROW = {**READ_ROW, 'scope': 'write'}
@@ -52,6 +52,18 @@ class TestTheCatalogue:
     def test_a_non_boolean_is_refused(self):
         with pytest.raises(InvalidToolArgument):
             CATALOGUE.build({'sources': 'yes'}, None)
+
+    @pytest.mark.parametrize('dataset', ['projects', 'documents', 'personas', 'aggregates', 'settings', 'jobs',
+                                         'audit'])
+    def test_a_dataset_reads_its_catalogue_on_the_same_route(self, dataset):
+        request = CATALOGUE.build({'dataset': dataset}, None)
+        assert (request.domain, request.method, request.path, request.query) == (
+            'metrics', 'GET', '/feedback/catalogue', {'dataset': dataset})
+
+    @pytest.mark.parametrize('dataset', ['persona', 'catalogue_kit', '', 7])
+    def test_another_dataset_is_refused(self, dataset):
+        with pytest.raises(InvalidToolArgument):
+            CATALOGUE.build({'dataset': dataset}, None)
 
     def test_is_a_read_tool_for_every_token(self):
         assert (CATALOGUE.write, CATALOGUE.admin_only, CATALOGUE.workspace_wide) == (False, False, False)
@@ -186,3 +198,30 @@ def _safe_build(tool):
         return tool.build({'sources': True} if tool is CATALOGUE else {}, 'proj_a')
     except InvalidToolArgument:
         return None
+
+
+ADOPTION = TOOLS_BY_NAME['insights_get_adoption']
+
+
+class TestTheLeadershipView:
+    """insights_get_adoption (7.70.00): the metrics route, an administrator's token only, the cleared claim."""
+
+    def test_is_the_metrics_route_by_month(self):
+        request = ADOPTION.build({'from': '2026-06', 'to': '2026-11'}, None)
+        assert (request.domain, request.method, request.path) == ('metrics', 'GET', '/metrics/adoption')
+        assert request.query == {'from': '2026-06', 'to': '2026-11'}
+
+    @pytest.mark.parametrize('month', ['2026-13', '26-01', '2026-01-05', 7])
+    def test_a_month_that_is_not_one_is_refused(self, month):
+        with pytest.raises(InvalidToolArgument):
+            ADOPTION.build({'from': month}, None)
+
+    def test_is_offered_only_to_a_token_an_administrator_minted_and_not_pinned(self):
+        assert (ADOPTION.write, ADOPTION.admin_only) == (False, True)
+        assert not h._may_offer(ADOPTION, READ_ROW)
+        assert h._may_offer(ADOPTION, {**READ_ROW, 'minted_by_admin': True})
+        assert not h._may_offer(ADOPTION, {**READ_ROW, 'minted_by_admin': True, 'project_id': 'proj_a'})
+
+    def test_its_call_carries_the_claim_the_route_admits_after_the_live_check(self):
+        claims = h._claims_for(h.ToolCall(ADOPTION, {}, None), {**READ_ROW, 'minted_by_admin': True})
+        assert claims[h.MCP_OP_CLAIM] == 'insights_get_adoption'

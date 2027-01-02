@@ -46,9 +46,11 @@
     "prfaq": "起草 PR/FAQ",
     "compare": "与上月比较",
     "openRadar": "打开雷达",
+    "openCategories": "在类别中打开",
     "investigatePrompt": "请调查我晨间简报中的这张卡片：“{{title}}”。{{body}} 背后的原因是什么，影响有多大？",
     "prfaqPrompt": "请根据我晨间简报中的这张卡片，为解决方案起草一份 PR/FAQ:“{{title}}”。{{body}}",
-    "comparePrompt": "请与上月比较：“{{title}}”。有哪些变化，是在变好还是变差？"
+    "comparePrompt": "请与上月比较：“{{title}}”。有哪些变化，是在变好还是变差？",
+    "more": "更多关于“{{title}}”的提问"
   },
   "todo": {
     "title": "待办事项",

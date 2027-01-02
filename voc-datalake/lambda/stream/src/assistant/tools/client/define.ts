@@ -4,19 +4,22 @@
  * The server never executes these. `validate()` checks and normalises the
  * model's arguments (strict: unknown keys are refused), fills `project_id` from
  * the page when the tool is project-scoped and the model omitted it, and
- * refuses admin-only tools for non-admins. The normalised args are what the
+ * refuses an admin-only tool to a caller without the admin it needs (contract.ts `holdsAdminFor`). The normalised args are what the
  * approval card shows and what the SPA executes.
  */
 import { z } from 'zod';
 import {
   ADMIN_ONLY_CLIENT_TOOLS,
   DESTRUCTIVE_CLIENT_TOOLS,
+  adminRightsOf,
+  holdsAdminFor,
   type ClientToolName,
   type PageContext,
   type ToolPack,
 } from '../../contract.js';
 import type { AssistantRunContext, ClientToolDefinition, ClientToolValidation } from '../../types.js';
 import { isRecord } from '../../../lib/is-record.js';
+import { AssistantToolError } from '../errors.js';
 import { clip } from '../format.js';
 import { describeIssues, idSchema, toolSpec, type JsonSchemaProperties } from '../spec.js';
 import { MAX_JOB_SOURCES, MAX_SOURCE_ID_CHARS } from './project-job-schemas.js';
@@ -40,11 +43,18 @@ export interface ClientToolConfig<T extends Record<string, unknown>> {
   feedbackScoped?: boolean;
   /** Fill a missing `agent_id` from `ctx.page.agentId` (the agent on screen). */
   agentScoped?: boolean;
+  /** Fill a missing `document_id` from `ctx.page.documentId` (the prototype on screen). */
+  documentScoped?: boolean;
   summarize(args: T): string;
   /** See `ClientToolDefinition.precheck`; receives the parsed args. */
   precheck?: (args: T, ctx: AssistantRunContext) => Promise<string | undefined>;
+  /** See `ClientToolDefinition.prepare`; receives the parsed args, its answer parsed with `schema` again. */
+  prepare?: (args: T, ctx: AssistantRunContext) => Promise<T>;
   /** See `ClientToolDefinition.describe`; receives the parsed args. */
   describe?: (args: T, ctx: AssistantRunContext) => Promise<string>;
+  /** A direct call's parsed arguments as its card shows them and it runs (the chat's own call, `validate`); a plan
+   *  step's never pass through here: they are checked against `argsSchema` and are what propose_plan approved. */
+  direct?: (args: T) => T;
 }
 
 /** Tool id argument → the page field that defaults it, per scoping flag. */
@@ -52,6 +62,7 @@ const PAGE_DEFAULTS = [
   { flag: 'projectScoped', arg: 'project_id', field: 'projectId' },
   { flag: 'feedbackScoped', arg: 'feedback_id', field: 'feedbackId' },
   { flag: 'agentScoped', arg: 'agent_id', field: 'agentId' },
+  { flag: 'documentScoped', arg: 'document_id', field: 'documentId' },
 ] as const;
 
 type ScopingFlags = Pick<ClientToolConfig<Record<string, unknown>>, (typeof PAGE_DEFAULTS)[number]['flag']>;
@@ -72,8 +83,15 @@ export function q(value: string, max = 80): string {
 
 export function defineClientTool<T extends Record<string, unknown>>(config: ClientToolConfig<T>): ClientToolDefinition {
   const adminOnly = ADMIN_ONLY_CLIENT_TOOLS.includes(config.name);
-  const { precheck, describe } = config;
+  const { precheck, describe, prepare } = config;
   return {
+    ...(prepare === undefined ? {} : {
+      prepare: async (args: Record<string, unknown>, ctx: AssistantRunContext) => {
+        const prepared = config.schema.safeParse(await prepare(config.schema.parse(args), ctx));
+        if (!prepared.success) throw new AssistantToolError('too_large', `the checked arguments are not valid (${describeIssues(prepared.error)})`);
+        return prepared.data;
+      },
+    }),
     ...(describe === undefined ? {} : {
       describe: async (args: Record<string, unknown>, ctx: AssistantRunContext) => describe(config.schema.parse(args), ctx),
     }),
@@ -90,13 +108,13 @@ export function defineClientTool<T extends Record<string, unknown>>(config: Clie
     risk: DESTRUCTIVE_CLIENT_TOOLS.includes(config.name) ? 'destructive' : 'write',
     spec: toolSpec(config.name, config.description + APPROVAL_NOTE, config.properties, config.required),
     validate(input, ctx): ClientToolValidation {
-      if (adminOnly && !ctx.isAdmin) {
+      if (adminOnly && !holdsAdminFor(config.name, adminRightsOf(ctx))) {
         return { ok: false, error: `${config.name} is only available to administrators.` };
       }
       if (!isRecord(input)) return { ok: false, error: 'Arguments must be a JSON object.' };
       const parsed = config.schema.safeParse(withPageDefaults(input, config, ctx.page));
       if (!parsed.success) return { ok: false, error: `Invalid arguments — ${describeIssues(parsed.error)}` };
-      return { ok: true, args: parsed.data };
+      return { ok: true, args: config.direct === undefined ? parsed.data : config.direct(parsed.data) };
     },
     summarize(args) {
       const parsed = config.schema.safeParse(args);

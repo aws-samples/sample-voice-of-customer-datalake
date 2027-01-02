@@ -81,6 +81,27 @@ const RuntimeConfigSchema = z.object({
     email: z.boolean().optional(),
     /** The app user pool allows passkey sign-in (5.65); older deployments omit it and the UI offers none. */
     passkey: z.boolean().optional(),
+    /** The engineering agents module is deployed (the default; off with -c engineeringAgents=false); otherwise no
+     *  "New engineering flow". */
+    engineering: z.boolean().optional(),
+    /** A workspace's admins may delete it (the default; off with -c workspaceHardDelete=false); otherwise Workspace
+     *  settings offers no delete. */
+    workspaceDelete: z.boolean().optional(),
+    /** Talk to the personas by voice (7.69.00; the default in the voice Regions, off with -c voicePersonas=false);
+     *  otherwise no Talk on a persona. */
+    voice: z.boolean().optional(),
+    /**
+     * Projects are per workspace (-c workspacesNative=true: the Lambdas' `PROJECTS_RESOLVE`, docs/multi-workspace.md
+     * "3h, the switch"), so a workspace's pages offer its own projects and none outside a workspace; otherwise, as
+     * before the switch, projects are the deployment's and are offered outside a workspace only.
+     */
+    projectsPerWorkspace: z.boolean().optional(),
+    /**
+     * Review pages may be read with Amazon Bedrock web search (`bedrock_web_search`): false where the deployment
+     * offers no web search models (under `-c inferenceScope=eu` the requests would leave the EU, and the API refuses
+     * the method), so the Data sources page hides it. Absent (an older config.json) = offered, as before.
+     */
+    bedrockWebSearch: z.boolean().optional(),
   }).optional(),
   /**
    * The feature-request board's own Cognito user pool (docs/feature-requests.md), present only when
@@ -146,6 +167,52 @@ export function isConfigLoaded(): boolean {
  */
 export function isWebSearchAvailable(): boolean {
   return configState.config?.features?.webSearch === true
+}
+
+/**
+ * Whether this deployment has the engineering agents module (`features.engineering`), so the workflow library
+ * offers a new engineering flow. Engineering flows already saved are still listed and opened either way.
+ * Safe to call before config load (returns false).
+ */
+export function isEngineeringAvailable(): boolean {
+  return configState.config?.features?.engineering === true
+}
+
+/**
+ * Whether this deployment lets a workspace's admins delete it (`features.workspaceDelete`: on by default, off with
+ * `-c workspaceHardDelete=false`), so Workspace settings offers "Delete workspace". The server refuses the delete
+ * (403) without the hard delete either way. Safe to call before config load (returns false).
+ */
+export function isWorkspaceDeleteAvailable(): boolean {
+  return configState.config?.features?.workspaceDelete === true
+}
+
+/**
+ * Whether this deployment lets people talk to a project's personas by voice (`features.voice`: on by default in the
+ * voice Regions, off with `-c voicePersonas=false`), so a persona offers Talk. The projects API refuses a session
+ * without the voice personas either way.
+ * Safe to call before config load (returns false).
+ */
+export function isVoiceAvailable(): boolean {
+  return configState.config?.features?.voice === true
+}
+
+/**
+ * Whether projects are per workspace (`features.projectsPerWorkspace`, the deployment's `-c workspacesNative=true`):
+ * a workspace's projects are its own. The projects API decides either way (its 409 `workspace_required` outside a
+ * workspace once on). Safe to call before config load (returns false, as an older config.json does).
+ */
+export function isProjectsPerWorkspace(): boolean {
+  return configState.config?.features?.projectsPerWorkspace === true
+}
+
+/**
+ * Whether a review page may be read with Amazon Bedrock web search (`features.bedrockWebSearch`): only `false` hides
+ * it (an older config.json, without the key, and the time before the config loads offer it, as before). The
+ * integrations API refuses the method under the EU inference scope either way.
+ */
+export function isBedrockWebSearchOffered(): boolean {
+  return configState.config?.features?.bedrockWebSearch !== false
 }
 
 /**
@@ -232,6 +299,17 @@ function getEnvConfig(): RuntimeConfig {
     // Local development: VITE_ENABLE_WEB_SEARCH=true surfaces the web search
     // toggles without a deployed config.json.
     webSearch: getEnvString('VITE_ENABLE_WEB_SEARCH') === 'true',
+    // VITE_ENABLE_ENGINEERING=true offers "New engineering flow" against the dev mock.
+    engineering: getEnvString('VITE_ENABLE_ENGINEERING') === 'true',
+    // VITE_ENABLE_WORKSPACE_DELETE=true offers "Delete workspace" against the dev mock (`npm run dev` sets it).
+    workspaceDelete: getEnvString('VITE_ENABLE_WORKSPACE_DELETE') === 'true',
+    // VITE_ENABLE_VOICE=true offers Talk on a persona against the dev mock's fake voice session (mock-voice.js).
+    voice: getEnvString('VITE_ENABLE_VOICE') === 'true',
+    // VITE_PROJECTS_PER_WORKSPACE=true runs the SPA as after the projects' switch against the dev mock (with the
+    // mock's own, `PUT /__mock/workspaces {"enabled": true, "resolve": true}`, mock-workspaces.js).
+    projectsPerWorkspace: getEnvString('VITE_PROJECTS_PER_WORKSPACE') === 'true',
+    // VITE_BEDROCK_WEB_SEARCH=false runs the SPA as under the EU inference scope (no Bedrock web search method).
+    bedrockWebSearch: getEnvString('VITE_BEDROCK_WEB_SEARCH') !== 'false',
   }
   const envConfig = {
     apiEndpoint: getEnvString('VITE_API_ENDPOINT'),

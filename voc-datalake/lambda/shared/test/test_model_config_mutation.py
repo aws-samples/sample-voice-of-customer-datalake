@@ -40,7 +40,7 @@ from shared.model_config import (
     surface_context_window_tokens,
     surface_default,
 )
-from shared.test.model_config_fixtures import stored_model_config
+from shared.test.model_config_fixtures import MODEL_ROWS_READ, picks_reads, stored_model_config
 
 OPUS55 = 'global.anthropic.claude-opus-5-5'
 SONNET55 = 'global.anthropic.claude-sonnet-5-5'
@@ -50,6 +50,7 @@ OPUS5 = 'global.anthropic.claude-opus-5'
 OPUS48 = 'global.anthropic.claude-opus-4-8'
 HAIKU55 = 'global.anthropic.claude-haiku-5-5'
 HAIKU45 = 'global.anthropic.claude-haiku-4-5-20251001-v1:0'
+EVERY_EFFORT = ('low', 'medium', 'high', 'xhigh', 'max')
 
 
 @pytest.fixture(autouse=True)
@@ -64,6 +65,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
         assert ALLOWED_MODELS == [
             {
                 'key': 'opus55',
+                'line': 'opus',
+                'rank': 3,
                 'id': OPUS55,
                 'label': 'Claude Opus 5.5',
                 'description': (
@@ -72,10 +75,13 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
                 'omit_temperature': True,
                 'adaptive_thinking': True,
                 'supports_flex': False,
-                'context_window': 200_000,
+                'effort_levels': EVERY_EFFORT,
+                'context_window': 1_000_000,
             },
             {
                 'key': 'sonnet55',
+                'line': 'sonnet',
+                'rank': 3,
                 'id': SONNET55,
                 'label': 'Claude Sonnet 5.5',
                 'description': (
@@ -84,20 +90,26 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
                 'omit_temperature': True,
                 'adaptive_thinking': True,
                 'supports_flex': False,
+                'effort_levels': EVERY_EFFORT,
                 'context_window': 1_000_000,
             },
             {
                 'key': 'sonnet5',
+                'line': 'sonnet',
+                'rank': 2,
                 'id': SONNET5,
                 'label': 'Claude Sonnet 5',
                 'description': 'Previous-generation Sonnet — strong analysis and generation',
                 'omit_temperature': True,
                 'adaptive_thinking': True,
                 'supports_flex': False,
+                'effort_levels': EVERY_EFFORT,
                 'context_window': 200_000,
             },
             {
                 'key': 'sonnet46',
+                'line': 'sonnet',
+                'rank': 1,
                 'id': SONNET46,
                 'label': 'Claude Sonnet 4.6',
                 'description': (
@@ -106,10 +118,13 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
                 'omit_temperature': False,
                 'adaptive_thinking': False,
                 'supports_flex': False,
+                'effort_levels': ('low', 'medium', 'high', 'max'),
                 'context_window': 200_000,
             },
             {
                 'key': 'opus5',
+                'line': 'opus',
+                'rank': 2,
                 'id': OPUS5,
                 'label': 'Claude Opus 5',
                 'description': (
@@ -118,10 +133,13 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
                 'omit_temperature': True,
                 'adaptive_thinking': True,
                 'supports_flex': False,
+                'effort_levels': EVERY_EFFORT,
                 'context_window': 200_000,
             },
             {
                 'key': 'opus48',
+                'line': 'opus',
+                'rank': 1,
                 'id': OPUS48,
                 'label': 'Claude Opus 4.8',
                 'description': (
@@ -130,26 +148,33 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
                 'omit_temperature': True,
                 'adaptive_thinking': True,
                 'supports_flex': False,
+                'effort_levels': EVERY_EFFORT,
                 'context_window': 200_000,
             },
             {
                 'key': 'haiku55',
+                'line': 'haiku',
+                'rank': 2,
                 'id': HAIKU55,
                 'label': 'Claude Haiku 5.5',
                 'description': 'Fastest and cheapest — default for high-volume enrichment and memory',
                 'omit_temperature': True,
                 'adaptive_thinking': True,
                 'supports_flex': False,
+                'effort_levels': EVERY_EFFORT,
                 'context_window': 200_000,
             },
             {
                 'key': 'haiku45',
+                'line': 'haiku',
+                'rank': 1,
                 'id': HAIKU45,
                 'label': 'Claude Haiku 4.5',
                 'description': 'Previous-generation Haiku — fast and cheap, accepts temperature tuning',
                 'omit_temperature': False,
                 'adaptive_thinking': False,
                 'supports_flex': False,
+                'effort_levels': (),
                 'context_window': 200_000,
             },
         ]
@@ -170,6 +195,8 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
             'agent_worker': SONNET55,
             'agent_reviewer': OPUS55,
             'agent_persona': SONNET55,
+            'product_extract': SONNET55,
+            'web_reviews_search': 'openai.gpt-5.6-luna',
         }
 
     def test_default_surface_is_the_default_bucket(self):
@@ -184,12 +211,14 @@ class TestAllowlistRowsAreTheSettingsApiPayload:
 
 
 class TestContextWindows:
-    @pytest.mark.parametrize('model_id', [OPUS55, SONNET5, SONNET46, OPUS5, OPUS48, HAIKU55, HAIKU45])
-    def test_every_model_but_sonnet55_has_a_200k_window(self, model_id):
+    @pytest.mark.parametrize('model_id', [SONNET5, SONNET46, OPUS5, OPUS48, HAIKU55, HAIKU45])
+    def test_every_model_but_the_5_5_sonnet_and_opus_has_a_200k_window(self, model_id):
         assert context_window_tokens(model_id) == 200_000
 
-    def test_sonnet55_has_a_1m_window(self):
-        assert context_window_tokens(SONNET55) == 1_000_000
+    @pytest.mark.parametrize('model_id', [SONNET55, OPUS55])
+    def test_sonnet55_and_opus55_have_a_1m_window(self, model_id):
+        # Opus 5.5: owner-confirmed 2026-12-30 and the Bedrock model card (8.00.00)
+        assert context_window_tokens(model_id) == 1_000_000
 
     def test_fallback_is_the_narrowest_allowlisted_window(self):
         assert FALLBACK_CONTEXT_WINDOW_TOKENS == 200_000
@@ -198,7 +227,8 @@ class TestContextWindows:
     def test_surface_window_follows_the_resolved_model(self, monkeypatch):
         with stored_model_config(monkeypatch, {'surfaces': {'documents': SONNET55}}):
             assert surface_context_window_tokens('documents') == 1_000_000
-            assert surface_context_window_tokens('prototype') == 200_000
+            assert surface_context_window_tokens('prototype') == 1_000_000  # Opus 5.5, its default (8.00.00)
+            assert surface_context_window_tokens('enrichment') == 200_000  # Haiku 5.5
 
     def test_surface_window_falls_back_and_says_why_when_resolution_raises(self):
         with patch('shared.model_config.get_active_model_id', side_effect=RuntimeError('boom')), \
@@ -217,7 +247,7 @@ class TestSettingsItemKey:
     def test_lookup_reads_the_settings_item_by_pk_and_sk(self, monkeypatch):
         with stored_model_config(monkeypatch, {'surfaces': {'chat': HAIKU45}}) as table:
             get_active_model_id('chat')
-        table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#model', 'sk': 'config'})
+        assert [call.kwargs for call in table.get_item.call_args_list] == MODEL_ROWS_READ
 
     def test_no_table_env_never_builds_a_dynamodb_resource(self, monkeypatch):
         monkeypatch.delenv('AGGREGATES_TABLE', raising=False)
@@ -262,7 +292,7 @@ class TestCacheWindows:
             assert get_active_model_id('chat') == HAIKU45
             now.return_value = second_read_at
             assert get_active_model_id('chat') == HAIKU45
-        assert table.get_item.call_count == reads
+        assert picks_reads(table) == reads
 
     @pytest.mark.parametrize(('second_read_at', 'reads'), [
         (1009.999, 1),   # still inside the 10 s error window
@@ -280,7 +310,7 @@ class TestCacheWindows:
             assert model_config._cache == {'value': {}, 'expires': 1010.0}
             now.return_value = second_read_at
             assert get_active_model_id('chat') == SONNET55
-        assert table.get_item.call_count == reads
+        assert picks_reads(table) == reads
         assert log.warning.call_args_list[0].args == (
             'Model settings lookup failed; using defaults: ThrottlingException',
         )
@@ -293,7 +323,7 @@ class TestCacheWindows:
         with stored_model_config(monkeypatch, {'surfaces': {'chat': HAIKU45}}) as table, \
                 patch('shared.model_config.time.time', return_value=1000.0):
             assert get_active_model_id('chat') == HAIKU45
-        assert table.get_item.call_count == 1
+        assert picks_reads(table) == 1
 
     def test_a_non_dict_item_is_cached_as_empty_settings(self, monkeypatch):
         with stored_model_config(monkeypatch, 'not-a-dict'), \
@@ -325,3 +355,50 @@ class TestRejectedModelWarning:
                 patch('shared.model_config.logger') as log:
             assert get_active_model_id('chat') == SONNET55
         log.warning.assert_not_called()
+
+
+
+class TestTheDeploymentDefault:
+    """SETTINGS#model_default (pinned at deploy, custom_resources/model_pin.py): below every pick, above the built-in
+    surface default; a deployment from before the split keeps its pin in model_id, which still outranks it."""
+
+    def test_it_applies_to_a_surface_nobody_picked(self, monkeypatch):
+        with stored_model_config(monkeypatch, None, default={'model_id': HAIKU45}):
+            assert get_active_model_id('chat') == HAIKU45
+
+    def test_every_pick_outranks_it(self, monkeypatch):
+        with stored_model_config(monkeypatch, {'surfaces': {'chat': OPUS55}, 'model_id': SONNET55},
+                                 default={'model_id': HAIKU45}):
+            assert (get_active_model_id('chat'), get_active_model_id('prototype')) == (OPUS55, SONNET55)
+
+    def test_one_outside_the_allowlist_is_ignored(self, monkeypatch):
+        with stored_model_config(monkeypatch, None, default={'model_id': 'anthropic.unknown'}):
+            assert get_active_model_id('chat') == SONNET55
+
+    def test_a_failed_read_of_it_keeps_the_picks_for_the_error_window(self, monkeypatch):
+        with stored_model_config(monkeypatch, {'surfaces': {'chat': OPUS55}}) as table, \
+                patch('shared.model_config.time.time', return_value=1000.0):
+            picks = table.get_item.side_effect
+
+            def throttled_default(Key: dict, **kwargs: object) -> dict:
+                if Key['pk'] == 'SETTINGS#model_default':
+                    raise Exception('Throttled')  # noqa: TRY002 — the boto error the lookup must absorb
+                return picks(Key=Key, **kwargs)
+
+            table.get_item.side_effect = throttled_default
+            assert get_active_model_id('chat') == OPUS55
+            assert model_config._cache['expires'] == 1010.0
+
+    def test_a_failed_read_of_the_picks_still_applies_it_for_the_error_window(self, monkeypatch):
+        with stored_model_config(monkeypatch, None, default={'model_id': HAIKU45}) as table, \
+                patch('shared.model_config.time.time', return_value=1000.0):
+            rows = table.get_item.side_effect
+
+            def throttled_picks(Key: dict, **kwargs: object) -> dict:
+                if Key['pk'] == 'SETTINGS#model':
+                    raise Exception('Throttled')  # noqa: TRY002 — the boto error the lookup must absorb
+                return rows(Key=Key, **kwargs)
+
+            table.get_item.side_effect = throttled_picks
+            assert get_active_model_id('chat') == HAIKU45
+            assert model_config._cache['expires'] == 1010.0

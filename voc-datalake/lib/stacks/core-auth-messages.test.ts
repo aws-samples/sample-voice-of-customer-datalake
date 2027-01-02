@@ -1,8 +1,9 @@
 /**
  * The app pool's custom-message trigger (core-auth.ts → lambda/auth/user_messages.py):
  * - it is a real, self-contained asset (`auth/user_messages.handler`, only USER_MESSAGES_FILES), no inline code;
- * - it may read exactly the brand and design-system rows (GetItem, LeadingKeys SETTINGS#brand and
- *   SETTINGS#design_system) and decrypt with the table's key;
+ * - it may read exactly the brand and design-system rows, the deployment's and (8.00.00) one workspace id's
+ *   (GetItem, LeadingKeys, for the projected attributes only), and decrypt with the table's key through DynamoDB;
+ * - it signs the logo with the CDN key pair's SSM SecureString (8.00.00), read through SSM for that name alone;
  * - `-c workshop` reaches it as WORKSHOP (default false), and the temporary-password lifetime it states is the
  *   pool's own policy;
  * - the static invitation (Cognito's fallback when the trigger fails) still carries both required placeholders.
@@ -12,9 +13,12 @@ import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { defined, isRecord, itemAt, recordAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { BRAND_SETTINGS_PK, DESIGN_SYSTEM_SETTINGS_PK, TEMPORARY_PASSWORD_DAYS, USER_MESSAGES_FILES } from './core-auth';
+import {
+  INVITATION_READ_ATTRIBUTES, INVITATION_SETTINGS_KEYS, TEMPORARY_PASSWORD_DAYS, USER_MESSAGES_FILES,
+} from './core-auth-messages';
 import { copyStepsFor, onlyTheseFiles } from '../utils/self-contained-trigger';
-import { COMPANY_LOGO_PATH_PATTERN } from './core-cdn';
+import { COMPANY_LOGO_PATH_PATTERN, WORKSPACE_COMPANY_LOGO_PATH_PATTERN } from './core-cdn-logo';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 const HANDLER = 'auth/user_messages.handler';
 const APP_POOL = { UserPoolName: Match.objectLike({ 'Fn::Join': ['', Match.arrayWith(['voc-user-pool-'])] }) };
@@ -64,35 +68,35 @@ describe('app pool custom-message trigger', () => {
 
   it('can sign the logo link: the CDN key pair in its environment and the crypto layer', () => {
     expect(triggerEnvironment(template)).toMatchObject({
-      CDN_SIGNING_SECRET_ARN: { Ref: expect.stringMatching(/^CdnSigningKeySecret/) },
+      CDN_SIGNING_PARAMETER: '/voc/cdn/signing-key',
       CDN_SIGNING_KEY_PAIR_ID: { Ref: expect.stringMatching(/^CdnSigningPublicKey/) },
     });
     const { props } = only(template, 'AWS::Lambda::Function', { Handler: HANDLER });
     expect(props.Layers).toHaveLength(1);
   });
 
-  it('may read the CDN signing key and no other secret', () => {
-    const secretReads = triggerStatements(template).filter((s) => JSON.stringify(s.Action).includes('secretsmanager:'));
-    expect(secretReads).toHaveLength(1);
-    expect(itemAt(secretReads, 0).Action).toBe('secretsmanager:GetSecretValue');
-    expect(JSON.stringify(itemAt(secretReads, 0).Resource)).toContain('CdnSigningKeySecret');
+  it('may read the CDN signing parameter, and no secret or other parameter', () => {
+    const statements = triggerStatements(template);
+    expect(statements.filter((s) => JSON.stringify(s.Action).includes('secretsmanager:'))).toHaveLength(0);
+    const ssm = statements.filter((s) => JSON.stringify(s.Action).includes('ssm:'));
+    expect(ssm).toHaveLength(1);
+    expect(itemAt(ssm, 0)).toMatchObject({ Action: 'ssm:GetParameter' });
+    expect(JSON.stringify(itemAt(ssm, 0).Resource)).toContain(':parameter/voc/cdn/signing-key');
   });
 
-  it('serves the uploaded logo, and nothing else under company-context/, only with a CDN signature', () => {
+  it('serves the uploaded logos, and nothing else under company-context/, only with a CDN signature', () => {
     const distributions = Object.values(template.findResources('AWS::CloudFront::Distribution'));
     const behaviors = distributions.flatMap((d) => {
       const list = recordAt(d, 'Properties', 'DistributionConfig')?.CacheBehaviors;
       return Array.isArray(list) ? list.filter(isRecord) : [];
     });
-    const logo = behaviors.filter((b) => b.PathPattern === COMPANY_LOGO_PATH_PATTERN);
-    expect(logo).toHaveLength(1);
-    expect(itemAt(logo, 0)).toMatchObject({
-      ViewerProtocolPolicy: 'redirect-to-https', AllowedMethods: ['GET', 'HEAD'],
-      TrustedKeyGroups: [{ Ref: expect.stringMatching(/^CdnSigningKeyGroup/) }],
-    });
-    expect(COMPANY_LOGO_PATH_PATTERN).toBe('/company-context/design/logo_????????????.*');
-    // No other behavior reaches the company-context/ prefix (references, previews, product docs stay unserved).
-    expect(behaviors.filter((b) => String(b.PathPattern).startsWith('/company-context/'))).toHaveLength(1);
+    const logos = behaviors.filter((b) => String(b.PathPattern).includes('company-context/'));
+    // No other behavior reaches a company-context/ prefix (references, previews, product docs stay unserved).
+    expect(logos.map((b) => b.PathPattern)).toStrictEqual([COMPANY_LOGO_PATH_PATTERN, WORKSPACE_COMPANY_LOGO_PATH_PATTERN]);
+    expect(logos.every((b) => b.ViewerProtocolPolicy === 'redirect-to-https' && JSON.stringify(b.AllowedMethods)
+      === '["GET","HEAD"]' && /CdnSigningKeyGroup/.test(JSON.stringify(b.TrustedKeyGroups)))).toBe(true);
+    expect([COMPANY_LOGO_PATH_PATTERN, WORKSPACE_COMPANY_LOGO_PATH_PATTERN]).toStrictEqual([
+      '/company-context/design/logo_????????????.*', `/ws/${WORKSPACE_ID_PATTERN}/company-context/design/logo_????????????.*`]);
   });
 
   it('is the pool\'s custom-message trigger', () => {
@@ -101,23 +105,27 @@ describe('app pool custom-message trigger', () => {
     expect(pool.LambdaConfig).toMatchObject({ CustomMessage: { 'Fn::GetAtt': [id, 'Arn'] } });
   });
 
-  it('may read only the brand and design-system rows, and decrypt them', () => {
-    const statements = triggerStatements(template);
-    const dynamo = statements.filter((s) => JSON.stringify(s.Action).includes('dynamodb:'));
+  it('may read only the brand and design-system rows, the deployment\'s and one workspace id\'s, projected', () => {
+    const dynamo = triggerStatements(template).filter((s) => JSON.stringify(s.Action).includes('dynamodb:'));
     expect(dynamo).toHaveLength(1);
     expect(itemAt(dynamo, 0)).toMatchObject({
       Action: 'dynamodb:GetItem',
-      Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [BRAND_SETTINGS_PK, DESIGN_SYSTEM_SETTINGS_PK] } },
+      Condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...INVITATION_SETTINGS_KEYS] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...INVITATION_READ_ATTRIBUTES] },
+        Null: { 'dynamodb:LeadingKeys': 'false', 'dynamodb:Attributes': 'false' },
+      },
     });
-    const decrypt = statements.filter((s) => JSON.stringify(s.Action).includes('kms:'));
-    expect(decrypt).toHaveLength(1);
-    expect(itemAt(decrypt, 0)).toMatchObject({
-      Action: 'kms:Decrypt',
-      Condition: { StringEquals: { 'kms:ViaService': [
-        { 'Fn::Join': ['', expect.arrayContaining([expect.stringMatching(/^dynamodb\./)])] },
-        { 'Fn::Join': ['', expect.arrayContaining([expect.stringMatching(/^secretsmanager\./)])] },
-      ] } },
-    });
+    expect(INVITATION_SETTINGS_KEYS).toStrictEqual(['SETTINGS#brand', 'SETTINGS#design_system',
+      `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#brand`, `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#design_system`]);
+  });
+
+  it('decrypts with the stack key only through DynamoDB, and through SSM for the signing parameter alone', () => {
+    const decrypt = triggerStatements(template).filter((s) => JSON.stringify(s.Action).includes('kms:'));
+    expect(decrypt.map((s) => JSON.stringify(recordAt(s, 'Condition')))).toStrictEqual([
+      expect.stringMatching(/"kms:ViaService":\{"Fn::Join":\["",\["dynamodb\./),
+      expect.stringMatching(/"kms:ViaService":"ssm\..*PARAMETER_ARN/),
+    ]);
   });
 
   it('is not a workshop deployment by default, and states the pool\'s temporary-password lifetime', () => {
@@ -137,7 +145,9 @@ describe('app pool custom-message trigger', () => {
 
 describe('a workshop deployment', () => {
   it('tells the trigger, so an invitation without a brand names the workshop organizer', () => {
-    expect(triggerEnvironment(synthCoreTemplate({ workshop: 'true' }))).toMatchObject({ WORKSHOP: 'true' });
+    // A Workshop Studio deployment is always disposable (lib/utils/fresh-workshop.ts).
+    expect(triggerEnvironment(synthCoreTemplate({ workshop: 'true', protectData: 'false' }))).toMatchObject(
+      { WORKSHOP: 'true' });
   }, SYNTH_TIMEOUT_MS);
 
   it('refuses a misspelt flag at synth', () => {

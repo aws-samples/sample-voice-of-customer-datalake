@@ -46,9 +46,11 @@
     "prfaq": "Redactar un PR/FAQ",
     "compare": "Comparar con el mes pasado",
     "openRadar": "Abrir Radar",
+    "openCategories": "Abrir en Categorías",
     "investigatePrompt": "Investiga esta tarjeta de mi resumen matinal: \"{{title}}\". {{body}} ¿Qué hay detrás y qué alcance tiene?",
     "prfaqPrompt": "Redacta un PR/FAQ para una solución basada en esta tarjeta de mi resumen matinal: \"{{title}}\". {{body}}",
-    "comparePrompt": "Compara esto con el mes pasado: \"{{title}}\". ¿Qué ha cambiado y va a mejor o a peor?"
+    "comparePrompt": "Compara esto con el mes pasado: \"{{title}}\". ¿Qué ha cambiado y va a mejor o a peor?",
+    "more": "Más preguntas sobre «{{title}}»"
   },
   "todo": {
     "title": "Tareas pendientes",

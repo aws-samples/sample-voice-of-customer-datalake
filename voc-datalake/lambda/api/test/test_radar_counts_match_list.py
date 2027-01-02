@@ -7,11 +7,13 @@ review everywhere.
 """
 from datetime import UTC, datetime
 from decimal import Decimal
+from unittest.mock import MagicMock
 
 import pytest
 from test_radar_handler import ADMIN, _call, radar_tables
 
-from shared.radar_store import radar_item, store_item
+from shared import retention
+from shared.radar_store import content_key, counter_pk, is_stored, radar_item, store_item
 
 TEXTS = ('Slow sync', 'Great editor', 'Crashes on save')
 
@@ -28,7 +30,7 @@ def imported_twice():
     with radar_tables() as (radar, aggregates):
         for copy in ('a', 'b'):
             for n, text in enumerate(TEXTS):
-                store_item(radar, 'acme', radar_item(_review(f'{copy}{n}', text, 'negative'), 'acme', 'Acme'))
+                store_item(radar, 'acme', radar_item(_review(f'{copy}{n}', text, 'negative'), 'acme', workspace=None), workspace=None)
         yield radar, aggregates
 
 
@@ -66,3 +68,63 @@ def test_the_compare_volume_counts_each_review_once(imported_twice, lambda_conte
     row = next(row for row in body['categories'] if row['category'] == 'delivery')
     assert row['theirs'] == {'volume': len(TEXTS), 'positive_share': 0.0, 'negative_share': 1.0}
     assert row['theirs']['volume'] == _listed(imported_twice, lambda_context, category='delivery')
+
+
+def _counted(radar, metric: str) -> int:
+    rows = radar.query(KeyConditionExpression='pk = :pk',
+                       ExpressionAttributeValues={':pk': counter_pk('acme', metric)})['Items']
+    return sum(int(row['count']) for row in rows)
+
+
+def test_the_daily_counters_count_each_review_once_too(imported_twice):
+    """G227: past 2,000 stored reviews a window falls back to the daily counters; a second stored copy (same written
+    day and text) fails its content marker and moves no counter, so the fallback counts each review once as well."""
+    radar, _ = imported_twice
+    assert (_counted(radar, 'daily_total'), _counted(radar, 'daily_sentiment#negative'),
+            _counted(radar, 'category_sentiment#delivery#negative')) == (len(TEXTS),) * 3
+
+
+def test_every_stored_copy_is_kept_and_its_id_is_still_stored(imported_twice):
+    radar, _ = imported_twice
+    assert all(is_stored(radar, 'acme', f'{copy}{n}', workspace=None) for copy in 'ab' for n in range(len(TEXTS)))
+    assert all(radar.get_item(Key=content_key('acme', radar_item(_review(f'a{n}', text, 'negative'), 'acme',
+                                                                      workspace=None), workspace=None)).get('Item')
+               for n, text in enumerate(TEXTS))
+
+
+def test_a_review_with_no_text_is_counted_each_time():
+    """A rating-only review has no content marker: two of them on one day are two reviews."""
+    with radar_tables() as (radar, _):
+        for feedback_id in ('r1', 'r2'):
+            store_item(radar, 'acme', radar_item(_review(feedback_id, '', 'positive'), 'acme', workspace=None),
+                       workspace=None)
+        assert _counted(radar, 'daily_total') == 2
+
+
+def test_an_erasure_takes_the_reviews_content_marker_with_it():
+    """The content marker is a hash of the review's text, so the erasure of the review deletes it too (D5)."""
+    with radar_tables() as (radar, _):
+        stored = radar_item(_review('e1', 'Slow sync', 'negative'), 'acme', workspace=None)
+        store_item(radar, 'acme', stored, workspace=None)
+        key = content_key('acme', stored, workspace=None)
+        assert key is not None
+        assert radar.get_item(Key=key).get('Item') is not None
+        retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', stored)
+        assert radar.get_item(Key=key).get('Item') is None
+
+
+def test_erasing_a_not_counted_copy_keeps_the_counted_originals_content_marker():
+    """A second copy of the same text is stored not counted; its erasure leaves the original's content marker (the
+    original's own), so the original's text stays guarded and a next import of it is not counted again."""
+    with radar_tables() as (radar, _):
+        original = radar_item(_review('o1', 'Slow sync', 'negative'), 'acme', workspace=None)
+        copy = radar_item(_review('c1', 'Slow sync', 'negative'), 'acme', workspace=None)
+        for stored in (original, copy):
+            store_item(radar, 'acme', stored, workspace=None)
+        key = content_key('acme', original, workspace=None)
+        assert key is not None
+
+        retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', copy)
+        assert radar.get_item(Key=key).get('Item', {}).get('feedback_id') == 'o1'
+        retention.delete_radar_item(radar, MagicMock(), 'raw-bucket', original)
+        assert radar.get_item(Key=key).get('Item') is None

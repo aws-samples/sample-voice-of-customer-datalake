@@ -18,14 +18,19 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import * as cdk from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { VocApiStack } from './api-stack';
 import { VocCoreStack } from './core-stack';
 import { apiStackDependencyProps, indexedTableFactory } from '../test-support/api-stack-fixture';
-import { allowedActions, roleStatements, type NormalizedStatement } from '../test-support/iam-statements';
+import {
+  allowedActions, MIGRATION_FREEZE_READ_CONDITION, MIGRATION_MARK_READ_CONDITION, roleStatements, statementActions,
+  type NormalizedStatement,
+} from '../test-support/iam-statements';
+import { scheduledRunRecordCondition } from '../test-support/scheduled-run-statements';
+import type { ScheduledJob } from '../utils/scheduled-run-grant';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { EMBEDDING_MODEL_ID } from '../utils/model-allowlist';
@@ -34,6 +39,11 @@ import { itemAt } from '../test-support/guards';
 import { EncryptedTableShape } from '../test-support/core-stack-fixture';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
+import { CONVERSATIONS_BY_SCOPE_KIND_INDEX } from './adoption-rollup-worker';
+import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
+import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
+import { corePolicyStatementsOf, rememberCoreStack } from '../test-support/core-held-policies';
+import { rolePermissionsOf } from '../test-support/api-stack-template';
 
 const ENV = { account: '111111111111', region: 'us-east-1' };
 
@@ -56,8 +66,31 @@ function logicalIdStartingWith(template: Template, type: string, prefix: string)
   return itemAt(ids, 0);
 }
 
+/** The deletes a role of the manifest holds, each in a statement of its own, its key condition pinned elsewhere: the
+ *  brief worker's citation index rows on voc-aggregates (W7b, `BRIEFCITE_PARTITIONS`, briefing-worker.test.ts; a
+ *  brief row is never deleted) and (8.00.00) the agents API's on voc-agents (lib/customer-data-deletes.test.ts).
+ *  Every other role holds no delete. */
+const PINNED_DELETES: Readonly<Record<string, ReadonlyArray<[string[], boolean]>>> = {
+  BriefingWorkerBriefingRole: [[['dynamodb:DeleteItem'], true]],
+  // (8.00.00, G118) A workspace's archived agent or workflow deleted for good, one workspace id's partitions only
+  // (lib/stacks/api-agents-delete.ts).
+  AgentsLambdaRole: [[['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem'], false]],
+};
+
 function statementsOfRole(template: Template, rolePrefix: string): NormalizedStatement[] {
   return roleStatements(template, logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix));
+}
+
+/** An API role's statements with those of its VocCoreStack policies (8.00.00, core-held-policies.ts). A table's ARN is
+ *  local there (`{"Fn::GetAtt":["Projects…","Arn"]}`) and an import in the API template (`…FnGetAttProjects…Arn…`):
+ *  the local form is read as `FnGetAtt<id><attribute>`, so one table filter matches both. */
+function apiRoleGrants(template: Template, rolePrefix: string): NormalizedStatement[] {
+  const asImported = (resource: unknown) => JSON.stringify(resource)
+    .replace(/\{"Fn::GetAtt":\["(\w+)","(\w+)"\]\}/g, '"FnGetAtt$1$2"');
+  const core = corePolicyStatementsOf(template, rolePrefix).map((statement) => ({
+    effect: statement.Effect ?? 'Allow', actions: statementActions(statement), resource: asImported(statement.Resource),
+  }));
+  return [...statementsOfRole(template, rolePrefix), ...core];
 }
 
 const FunctionSchema = z.object({
@@ -75,6 +108,12 @@ function functionProps(template: Template, prefix: string) {
 
 function allActions(statements: NormalizedStatement[]): string[] {
   return statements.filter((s) => s.effect === 'Allow').flatMap((s) => s.actions);
+}
+
+/** The S3 resources of the role `rolePrefix*`'s statements, serialized. */
+function s3Resources(template: Template, rolePrefix: string): string {
+  return statementsOfRole(template, rolePrefix).filter((st) => st.actions.some((a) => a.startsWith('s3:')))
+    .map((st) => st.resource).join(' ');
 }
 
 /** `lambda:InvokeFunction` resources, serialized. */
@@ -107,7 +146,7 @@ function processing(): Template {
 
 describe('memory workers (VocProcessingStack)', () => {
   let template: Template;
-  beforeAll(() => { template = processing(); });
+  beforeAll(() => { template = processing(); }, SYNTH_TIMEOUT_MS);
 
   it('runs each worker from the memory tree with a path-style handler', () => {
     expect(functionProps(template, 'MemoryWorkersMemoryExtractor').Handler).toBe('memory/extractor/handler.lambda_handler');
@@ -147,6 +186,30 @@ describe('memory workers (VocProcessingStack)', () => {
     expect(s.map((st) => st.resource).join(' ')).toContain(`foundation-model/${EMBEDDING_MODEL_ID}`);
   });
 
+  it("extractor: reads a workspace's imported pages under ws/{one id}/memory-imports/ only", () => {
+    const resources = s3Resources(template, 'MemoryWorkersMemoryExtractorRole');
+    expect(resources).toContain(`/${WORKSPACE_MEMORY_IMPORTS_PREFIX}*`);
+    expect(resources).not.toContain('/ws/*');
+  });
+
+  it.each([
+    ['extractor', 'MemoryWorkersMemoryExtractor', [['dynamodb:GetItem']]],
+    // ... and the scanner the migration's freeze row and the cut-over's mark (pinned below).
+    ['scanner', 'MemoryWorkersMemoryScanner', [['dynamodb:GetItem'], ['dynamodb:GetItem'], ['dynamodb:GetItem']]],
+  ])("%s: reads voc-workspaces' WS# rows only (GetItem): a workspace still active, its member's role", (_name, fn, actions) => {
+    const onWorkspaces = statementsOfRole(template, `${fn}Role`)
+      .filter((statement) => statement.resource.includes('Workspaces'));
+    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual(actions);
+    template.hasResourceProperties('AWS::IAM::Policy', Match.objectLike({
+      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+        Action: 'dynamodb:GetItem',
+        Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] } },
+      })]) },
+    }));
+    const env = functionProps(template, fn).Environment.Variables;
+    expect(JSON.stringify(env.WORKSPACES_TABLE)).toContain('Workspaces');
+  });
+
   it('extractor: re-queues the next chunk of a long import on the memory-extract queue only', () => {
     const queueId = logicalIdStartingWith(template, 'AWS::SQS::Queue', 'MemoryWorkersMemoryExtractQueue');
     const sends = statementsOfRole(template, 'MemoryWorkersMemoryExtractorRole').filter((st) => st.actions.includes('sqs:SendMessage'));
@@ -181,6 +244,66 @@ describe('memory workers (VocProcessingStack)', () => {
     expect(allActions(s).filter((a) => a.startsWith('dynamodb:'))).toStrictEqual(
       expect.not.arrayContaining(['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem']),
     );
+  });
+
+  it("retention: reads voc-workspaces' WORKSPACES listing only, to sweep each workspace", () => {
+    const onWorkspaces = statementsOfRole(template, 'MemoryWorkersMemoryRetentionRole')
+      .filter((statement) => statement.resource.includes('Workspaces'));
+    // ... and the migration's freeze row and the cut-over's mark (GetItem, pinned below).
+    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual([['dynamodb:Query'], ['dynamodb:GetItem'],
+      ['dynamodb:GetItem']]);
+    template.hasResourceProperties('AWS::IAM::Policy', Match.objectLike({
+      PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+        Action: 'dynamodb:Query',
+        Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
+      })]) },
+    }));
+  });
+
+  /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only, one of the
+   *  cut-over's mark, its keys and `migrated_to` (7.581.00: the job leaves the deployment's branch once moved), and
+   *  the put of its scheduled run's row in voc-aggregates (3h-M1 item 6, shared/scheduled_runs.py). */
+  function expectFreezeReadOnly(rolePrefix: string, job: ScheduledJob): void {
+    const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
+    const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
+      .map((resource) => z.object({ Properties: z.object({
+        Roles: z.array(z.object({ Ref: z.string() })),
+        PolicyDocument: z.object({ Statement: z.array(z.object({ Action: z.unknown(), Condition: z.unknown().optional() })) }),
+      }) }).parse(resource).Properties)
+      .filter((policy) => policy.Roles.some((role) => role.Ref === roleId))
+      .flatMap((policy) => policy.PolicyDocument.Statement)
+      .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
+    expect(freezeReads).toStrictEqual([
+      { Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION },
+      { Action: 'dynamodb:GetItem', Condition: MIGRATION_MARK_READ_CONDITION },
+      { Action: 'dynamodb:PutItem', Condition: scheduledRunRecordCondition(job) },
+    ]);
+    // ... and the function names the table it reads it from.
+    const env = functionProps(template, rolePrefix.replace(/Role$/, '')).Environment.Variables;
+    expect(JSON.stringify(env.WORKSPACES_TABLE)).toContain('Workspaces');
+  }
+
+  // One test per role, each with its own title.
+  it("scanner: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
+    expectFreezeReadOnly('MemoryWorkersMemoryScannerRole', 'memory_scanner');
+  });
+
+  it("retention: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
+    expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole', 'memory_retention');
+  });
+
+  it("the agents' heartbeat (3h-M3s-5): reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
+    expectFreezeReadOnly('AgentRuntimeAgentHeartbeatRole', 'agent_heartbeat');
+  });
+
+  it('names its schedules as the migration\'s dry run counts their deployment skips', () => {
+    // scripts/workspaces/migration_quiet.py SCHEDULE_SKIPS (LOCKSTEP): each rule's exact id and its suffix.
+    const ids = Object.keys(template.findResources('AWS::Events::Rule'))
+      .filter((id) => id.startsWith('MemoryWorkers') || id.startsWith('AgentRuntime'));
+    const named = /^(MemoryWorkersMemory(?:Scanner|Retention)Schedule|AgentRuntimeAgentHeartbeatSchedule)[0-9A-F]{8}$/;
+    expect(ids.map((id) => named.exec(id)?.[1] ?? id).sort(byCodeUnit)).toStrictEqual([
+      'AgentRuntimeAgentHeartbeatSchedule', 'MemoryWorkersMemoryRetentionSchedule', 'MemoryWorkersMemoryScannerSchedule',
+    ]);
   });
 });
 
@@ -275,6 +398,17 @@ describe('agent runtime (VocProcessingStack)', () => {
     }
   });
 
+  it('lets the nodes, the persona panel and the conductor read a workspace\'s prototypes beside the deployment\'s (W1)', () => {
+    // (7.617.00: a workspace's run judges its own prototype, under `ws/{one id}/prototypes/*`; never another prefix.
+    // 8.00.00: the conductor's AI judge reads the prototype under review at a gate.)
+    for (const role of ['AgentRuntimeAgentNodesRole', 'AgentRuntimeAgentPersonaPanelRole', 'AgentRuntimeAgentConductorRole']) {
+      const resources = s3Resources(template, role);
+      expect(resources, role).toContain(`/ws/ws_${'?'.repeat(26)}/prototypes/*`);
+      expect(resources, role).toContain('/prototypes/*');
+      expect(resources, role).not.toMatch(/\/ws\/\*/);
+    }
+  });
+
   it('keeps every new role policy under 70% of the inline IAM quota', () => {
     for (const prefix of [
       'MemoryWorkersMemoryExtractorRole', 'MemoryWorkersMemoryScannerRole', 'MemoryWorkersMemoryRetentionRole',
@@ -290,7 +424,7 @@ describe('agent runtime (VocProcessingStack)', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function synthApi(): Template {
-  const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [], skipFrontendBuildCheck: true } });
+  const app = new cdk.App({ context: { ...committedFeatureFlags(), 'aws:cdk:bundling-stacks': [], skipFrontendBuildCheck: true } });
   const deps = new cdk.Stack(app, 'TestDeps', { env: ENV });
   const table = indexedTableFactory(deps);
   const dependencies = apiStackDependencyProps(deps, ENV, table);
@@ -301,7 +435,9 @@ function synthApi(): Template {
     enabledSources: [],
   });
   applyAppAspects(app, { auditRowTables: dependencies }); // the rewrites bin/voc-datalake.ts applies
-  return Template.fromStack(stack);
+  const template = Template.fromStack(stack);
+  rememberCoreStack(template, deps); // the roles' VocCoreStack policies (core-held-policies.ts)
+  return template;
 }
 
 /** One API synth shared by the API suite and the grants manifest suite. */
@@ -336,7 +472,7 @@ function routeAuthorization(template: Template): Map<string, string> {
 
 describe('memory + agents APIs (VocApiStack)', () => {
   let template: Template;
-  beforeAll(() => { template = api(); });
+  beforeAll(() => { template = api(); }, SYNTH_TIMEOUT_MS);
 
   it('serves /memory, /agents and /workflows — collection and proxy — all behind Cognito', () => {
     const routes = routeAuthorization(template);
@@ -363,6 +499,12 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(functionProps(template, 'MemoryApi').Handler).toBe('memory_handler.lambda_handler');
   });
 
+  it("memory API: a workspace's imports under ws/{one id}/memory-imports/ only", () => {
+    const resources = s3Resources(template, 'MemoryLambdaRole');
+    expect(resources).toContain(`/${WORKSPACE_MEMORY_IMPORTS_PREFIX}*`);
+    expect(resources).not.toContain('/ws/*');
+  });
+
   it('agents API: starts + stops voc-agent-run', () => {
     const s = statementsOfRole(template, 'AgentsLambdaRole');
     expect(allActions(s)).toStrictEqual(expect.arrayContaining(['states:StartExecution', 'states:StopExecution', 'states:DescribeExecution']));
@@ -376,10 +518,12 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(itemAt(stop, 0).resource).toContain('FnGetAttAgentRun');
   });
 
-  it('settings API: reads/writes the design-integrations secret and company-context/* (no delete)', () => {
-    const s = statementsOfRole(template, 'SettingsLambdaRole');
-    const secret = s.filter((st) => st.resource.includes('secret:design-integrations'));
-    expect(secret.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue']);
+  it('settings API: reads/writes the deployment\'s design-tool tokens\' SecureString alone, no secret (8.00.00)', () => {
+    // (8.00.00: the grant is in the role's customer-managed policy in VocCoreStack, api-data-lambdas.ts)
+    const s = rolePermissionsOf(template, 'SettingsLambdaRole');
+    const tokens = s.filter((st) => st.resource.includes('parameter/voc/design/integrations'));
+    expect(tokens.flatMap((st) => st.actions).sort(byCodeUnit)).toStrictEqual(['ssm:GetParameter', 'ssm:PutParameter']);
+    expect(s.filter((st) => st.resource.includes('design-integrations'))).toStrictEqual([]);
   });
 
   it('settings API: writes company-context/* without delete, and is told both names', () => {
@@ -388,7 +532,7 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(companyContext.flatMap((st) => st.actions)).toStrictEqual(expect.arrayContaining(['s3:PutObject']));
     expect(companyContext.flatMap((st) => st.actions).filter((a) => a.startsWith('s3:Delete'))).toStrictEqual([]);
     expect(Object.keys(functionProps(template, 'SettingsApi').Environment.Variables)).toStrictEqual(
-      expect.arrayContaining(['DESIGN_INTEGRATIONS_SECRET_ARN', 'RAW_DATA_BUCKET']),
+      expect.arrayContaining(['DESIGN_INTEGRATIONS_PARAMETER', 'DEPLOYMENT_PARAMETER_KEY_ARN', 'RAW_DATA_BUCKET']),
     );
   });
 
@@ -398,8 +542,18 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(deletes.map((st) => st.actions)).toStrictEqual([
       ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucketVersions'],
     ]);
-    expect(itemAt(deletes, 0).resource).toContain('/company-context/design/logo_preview_*');
-    expect(itemAt(deletes, 0).resource).toContain('/company-context/design/icons_*');
+    expect(itemAt(deletes, 0).resource).toContain('"/company-context/design/logo_preview_*"');
+    expect(itemAt(deletes, 0).resource).toContain('"/company-context/design/icons_*"');
+  });
+
+  it("settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)", () => {
+    const [deletes] = statementsOfRole(template, 'SettingsLambdaRole')
+      .filter((st) => st.actions.some((a) => a.startsWith('s3:Delete')));
+    const workspaceDesign = `/${WORKSPACE_DESIGN_PREFIX}`;
+    expect(deletes?.resource).toContain(`"${workspaceDesign}logo_preview_*"`);
+    expect(deletes?.resource).toContain(`"${workspaceDesign}icons_*"`);
+    expect(deletes?.resource).not.toContain(`"${workspaceDesign}*"`);
+    expect(deletes?.resource).not.toContain('"/ws/*');
   });
 
   it('hands the stream assistant the memory and agents function names', () => {
@@ -432,6 +586,24 @@ const grantsManifest = GrantsManifestSchema.parse(JSON.parse(
   fs.readFileSync(path.join(__dirname, 'memory-agents-dynamodb-grants.json'), 'utf8'),
 ));
 
+/** Each memory/agents role's own actions on voc-workspaces (the statements on the role; a managed policy's are not
+ *  counted): GetItem for a workspace's status or member row and for the migration's freeze row (the memory scanner
+ *  and retention, 3h-M3s-3; the brief dispatch, 3h-M3s-4; the agents' heartbeat, 3h-M3s-5); retention's
+ *  Query of the WORKSPACES listing. */
+const WORKSPACES_ACTIONS: Record<string, string[]> = {
+  MemoryWorkersMemoryExtractorRole: ['dynamodb:GetItem'],
+  MemoryWorkersMemoryScannerRole: ['dynamodb:GetItem'],
+  MemoryWorkersMemoryRetentionRole: ['dynamodb:GetItem', 'dynamodb:Query'],
+  AgentRuntimeAgentConductorRole: ['dynamodb:GetItem'],
+  // (8.00.00, G118) and PutItem of a workspace's agent or workflow delete record (AUDIT#WS#* only).
+  AgentsLambdaRole: ['dynamodb:GetItem', 'dynamodb:PutItem'],
+  // The brief dispatch's freeze read (3h-M3s-4); a workspace's brief (3h-S10): its reader's membership and the
+  // platform's listing of the active workspaces.
+  BriefingWorkerBriefingRole: ['dynamodb:GetItem', 'dynamodb:Query'],
+  // The agents' heartbeat's freeze read (3h-M3s-5).
+  AgentRuntimeAgentHeartbeatRole: ['dynamodb:GetItem'],
+};
+
 describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)', () => {
   const roles = Object.entries(grantsManifest.roles);
   const tables = Object.keys(grantsManifest.tables);
@@ -448,15 +620,25 @@ describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)',
   });
 
   it.each(roles)('%s holds exactly the manifest actions on each table', (role, spec) => {
-    const s = statementsOfRole(spec.stack === 'api' ? api() : processing(), role);
+    // (an API role with its VocCoreStack policies: the agents API's PRD check is there, 8.00.00)
+    const s = spec.stack === 'api' ? apiRoleGrants(api(), role) : statementsOfRole(processing(), role);
     for (const table of tables) {
       expect(allowedActions(s, 'dynamodb:', `FnGetAtt${table}`), `${role} on ${table}`)
         .toStrictEqual([...(spec.grants[table] ?? [])].sort(byCodeUnit));
     }
-    // Nothing on a table the manifest does not name, and never a delete.
-    const granted = new Set(Object.values(spec.grants).flat());
-    expect(allActions(s).filter((a) => a.startsWith('dynamodb:') && !granted.has(a))).toStrictEqual([]);
-    expect(allActions(s)).not.toContain('dynamodb:DeleteItem');
+    // voc-workspaces' actions on the role itself, pinned here (not in the manifest: its readers' reads go through
+    // the stack's workspace-resolution policy too, which strict_iam.py cannot see per role).
+    expect(allowedActions(s, 'dynamodb:', 'Workspaces'), `${role} on Workspaces`)
+      .toStrictEqual(WORKSPACES_ACTIONS[role] ?? []);
+    // Nothing on a table the manifest does not name, and never a delete but the pinned ones (PINNED_DELETES). The
+    // engineering agents' own table (on by default; the Agents API's skills, cards and repositories rows there) is
+    // pinned by its own suites (api-engineering-reads.test.ts and its neighbours), not by this manifest.
+    const granted = new Set([...Object.values(spec.grants).flat(), ...(WORKSPACES_ACTIONS[role] ?? [])]);
+    const offEngineering = s.filter((statement) => !/Engineering[0-9A-F]{8}Arn/.test(statement.resource));
+    expect(allActions(offEngineering).filter((a) => a.startsWith('dynamodb:') && !granted.has(a))).toStrictEqual([]);
+    const deletes = s.filter((st) => st.effect === 'Allow' && st.actions.includes('dynamodb:DeleteItem'))
+      .map((st) => [st.actions, /Aggregates/.test(st.resource)]);
+    expect(deletes, `${role} deletes`).toStrictEqual(PINNED_DELETES[role] ?? []);
   });
 
   it('gives both session-cursor readers the BatchGetItem store.get_cursors sends', () => {
@@ -479,7 +661,7 @@ describe('memory + agents storage (VocCoreStack)', () => {
     const stack = new VocCoreStack(app, 'TestCore', { env: ENV });
     applyAppAspects(app, { auditRowTables: stack }); // the rewrites bin/voc-datalake.ts applies
     template = Template.fromStack(stack);
-  });
+  }, SYNTH_TIMEOUT_MS);
 
   const TableSchema = z.object({
     DeletionPolicy: z.string(),
@@ -503,7 +685,7 @@ describe('memory + agents storage (VocCoreStack)', () => {
     expect(t.Properties.GlobalSecondaryIndexes.map((i) => i.IndexName)).toStrictEqual([index]);
   });
 
-  it('indexes voc-conversations by kind + updated_at (keys both writers store; slim projection)', () => {
+  it('indexes voc-conversations by kind + updated_at (keys both writers store; slim projection) and (8.00.00, decision #4) by scope_kind + updated_at, keys only', () => {
     const indexes = z.object({ Properties: z.object({ GlobalSecondaryIndexes: z.array(z.unknown()) }) }).parse(
       template.findResources('AWS::DynamoDB::Table')[logicalIdStartingWith(template, 'AWS::DynamoDB::Table', 'ConversationsTable')],
     ).Properties.GlobalSecondaryIndexes;
@@ -511,6 +693,10 @@ describe('memory + agents storage (VocCoreStack)', () => {
       IndexName: CONVERSATIONS_BY_KIND_INDEX,
       KeySchema: [{ AttributeName: 'kind', KeyType: 'HASH' }, { AttributeName: 'updated_at', KeyType: 'RANGE' }],
       Projection: { ProjectionType: 'INCLUDE', NonKeyAttributes: ['message_count'] },
+    }, {
+      IndexName: CONVERSATIONS_BY_SCOPE_KIND_INDEX,
+      KeySchema: [{ AttributeName: 'scope_kind', KeyType: 'HASH' }, { AttributeName: 'updated_at', KeyType: 'RANGE' }],
+      Projection: { ProjectionType: 'KEYS_ONLY' },
     }]);
   });
 
@@ -521,7 +707,8 @@ describe('memory + agents storage (VocCoreStack)', () => {
     expect(t.Properties.SSESpecification).toStrictEqual({ SSEEnabled: true, SSEType: 'KMS', KMSMasterKeyId: expect.anything() });
   });
 
-  it('creates the voc/design-integrations secret, KMS-encrypted and deleted with the stack', () => {
+  it('keeps the retired voc/design-integrations secret one release, KMS-encrypted, with the data\'s removal policy', () => {
+    // (8.00.00: the tokens are an SSM SecureString; the secret stays only for the deployed VocApiStack's import.)
     const secrets = Object.values(template.findResources('AWS::SecretsManager::Secret'))
       .map((s) => z.object({ DeletionPolicy: z.string().optional(), Properties: z.object({ Name: z.unknown(), KmsKeyId: z.unknown() }) }).parse(s))
       .filter((s) => physicalName(s.Properties.Name).includes('voc/design-integrations-'));

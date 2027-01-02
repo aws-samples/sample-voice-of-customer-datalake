@@ -23,6 +23,22 @@
         "secret": false
       },
       {
+        "key": "lang",
+        "label": "Review Language (optional: reads only reviews written in it, e.g. ko)",
+        "type": "text",
+        "required": false,
+        "placeholder": "en",
+        "secret": false
+      },
+      {
+        "key": "country",
+        "label": "Store Country (optional, e.g. kr)",
+        "type": "text",
+        "required": false,
+        "placeholder": "us",
+        "secret": false
+      },
+      {
         "key": "sort_by",
         "label": "Review Sort Order",
         "type": "select",
@@ -103,7 +119,23 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false,
+      "connectors": {
+        "identityField": "package_name",
+        "kind": "google_play",
+        "sourceSuffix": "_Android"
+      }
+    }
   },
   {
     "id": "app_reviews_ios",
@@ -205,7 +237,23 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false,
+      "connectors": {
+        "identityField": "app_id",
+        "kind": "app_store",
+        "sourceSuffix": "_iOS"
+      }
+    }
   },
   {
     "id": "github_issues",
@@ -224,10 +272,18 @@
       },
       {
         "key": "token",
-        "label": "Fine-grained token (read-only Issues + Metadata)",
+        "label": "Fine-grained token (read-only Issues + Metadata; not needed when signing in with a GitHub App)",
         "type": "password",
-        "required": true,
+        "required": false,
         "secret": true
+      },
+      {
+        "key": "github_app_id",
+        "label": "GitHub App id (optional: sign in with a GitHub App this scope connected instead of a token)",
+        "type": "text",
+        "required": false,
+        "placeholder": "123456",
+        "secret": false
       },
       {
         "key": "labels",
@@ -285,6 +341,7 @@
       "steps": [
         "Create a fine-grained personal access token limited to the repositories you list",
         "Grant it read-only Issues and Metadata permissions and nothing else",
+        "Or, with the engineering agents on, name a GitHub App's id (Agents → Connections) instead of a token: a run signs in with an App its own scope connected, a refused sign-in fails it, and it gets a read-only Issues token revoked when it ends",
         "Paste the token and the repositories above (one owner/name or GitHub URL per line)",
         "Optionally restrict to labels, and name the product so 'Kiro 0.4.2' is read as a version",
         "For a large repository, set a start date and skip maintainer roles: every ingested item costs a model call",
@@ -296,7 +353,18 @@
     "hasWebhook": true,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": true,
+      "issueAnalytics": true,
+      "scraperConfigs": false,
+      "githubAppSignIn": true,
+      "browser": false,
+      "webSearch": false
+    }
   },
   {
     "id": "s3_import",
@@ -345,7 +413,18 @@
     "hasWebhook": false,
     "hasS3Trigger": true,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": false,
+      "s3Trigger": true,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false
+    }
   },
   {
     "id": "synthetic_reviews",
@@ -468,13 +547,24 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": false,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false
+    }
   },
   {
     "id": "web_reviews",
     "name": "Web Reviews",
     "icon": "Web",
-    "description": "Read customer reviews from public review pages (Trustpilot, TripAdvisor, forums) with a managed browser. Each page you add is its own source.",
+    "description": "Read customer reviews from public review pages (Trustpilot, TripAdvisor, forums): with a managed browser, or for a site that blocks it from the Amazon Bedrock web index. Each page you add is its own source.",
     "category": "reviews",
     "config": [
       {
@@ -492,6 +582,27 @@
         "required": true,
         "placeholder": "https://www.trustpilot.com/review/example.com",
         "secret": false
+      },
+      {
+        "key": "method",
+        "label": "Read with",
+        "type": "select",
+        "required": false,
+        "secret": false,
+        "options": [
+          {
+            "value": "auto",
+            "label": "Automatic (recommended)"
+          },
+          {
+            "value": "browser",
+            "label": "Browser only"
+          },
+          {
+            "value": "bedrock_web_search",
+            "label": "Bedrock web index only"
+          }
+        ]
       },
       {
         "key": "max_pages",
@@ -558,14 +669,31 @@
         "Open the public review page you want to follow and copy its https URL",
         "Add it above with a name and how many pages to read per run",
         "Use Run now, or choose a frequency and enable the schedule",
-        "A site that blocks automated browsers is reported as blocked in the run status"
+        "Read with Automatic (the default) tries the signed browser first; when the site blocks it or shows no reviews, the page's copy in the Amazon Bedrock web index (read by the model chosen in Administration → AI models, every review attributed)",
+        "If that finds nothing too, Automatic reads AgentCore web search snippets of the page, stored as excerpts. Each workspace learns which method works for each site and goes straight to it on later runs",
+        "Browser only or Bedrock web index only keeps a page on that one method; a site that no method can read is reported in the run status"
       ]
     },
     "hasIngestor": true,
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": false,
+      "githubAppSignIn": false,
+      "browser": true,
+      "webSearch": true,
+      "connectors": {
+        "identityField": "url",
+        "kind": "review_page"
+      }
+    }
   },
   {
     "id": "webscraper",
@@ -598,6 +726,17 @@
     "hasWebhook": false,
     "hasS3Trigger": false,
     "version": "1.0.0",
-    "enabled": true
+    "enabled": true,
+    "capabilities": {
+      "ingestor": true,
+      "scheduled": true,
+      "s3Trigger": false,
+      "updatesItems": false,
+      "issueAnalytics": false,
+      "scraperConfigs": true,
+      "githubAppSignIn": false,
+      "browser": false,
+      "webSearch": false
+    }
   }
 ]

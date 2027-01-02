@@ -67,13 +67,30 @@ const listRegion = (page: Page) => page.getByRole('region', { name: 'Requests' }
 const SALES_SLUG = 'sales-feature-requests'
 
 /** Does the deployed runtime config carry a board pool (the same check as runtimeConfig.ts's schema)? */
-async function deployedBoardPool(): Promise<boolean> {
+/** The deployed `/config.json`'s `board` block, or null when there is none (or no config). */
+async function deployedBoardConfig(): Promise<Record<string, unknown> | null> {
   const response = await e2eFetch(site('/config.json'), { cache: 'no-store' }).catch(() => null)
-  if (response === null || !response.ok) return false
+  if (response === null || !response.ok) return null
   const body: unknown = await response.json().catch(() => null)
   const board = isRecord(body) ? body['board'] : undefined
-  return isRecord(board) && typeof board['userPoolId'] === 'string' && board['userPoolId'] !== ''
+  return isRecord(board) ? board : null
+}
+
+async function deployedBoardPool(): Promise<boolean> {
+  const board = await deployedBoardConfig()
+  return board !== null && typeof board['userPoolId'] === 'string' && board['userPoolId'] !== ''
     && typeof board['clientId'] === 'string' && board['clientId'] !== ''
+}
+
+/**
+ * Whether the deployed board pool lets a new person sign up (`board.selfSignUp`, read as the SPA reads it,
+ * src/runtimeConfig.ts: absent = true, anything but `true` = false). Off (the default since 7.09.00,
+ * `-c boardSelfSignUp`), sign-in never calls SignUp (services/boardAuth.ts), so no PreSignUp domain refusal can happen.
+ */
+async function deployedBoardSelfSignUp(): Promise<boolean> {
+  const board = await deployedBoardConfig()
+  if (board === null || !('selfSignUp' in board)) return true
+  return board['selfSignUp'] === true
 }
 
 /** The deployment's allowed board domains (admin read; [] when unreadable). */
@@ -179,6 +196,8 @@ test.describe('the public feature-request board', () => {
       })
 
       if (!MOCK) {
+        test.skip(!(await deployedBoardSelfSignUp()),
+          'board self sign-up is off here (/config.json board.selfSignUp false): sign-in never calls SignUp, so no domain is refused at sign-up')
         const domains = await companyDomains()
         test.skip(domains === null, 'the engagement settings are unreadable: cannot prove the domain is refused')
         test.skip(domains?.some((domain) => domain === REFUSED_DOMAIN) === true, `${REFUSED_DOMAIN} is an allowed board domain here`)

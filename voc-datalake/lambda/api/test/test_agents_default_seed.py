@@ -11,7 +11,7 @@ from agents_handler_fixtures import call as _call
 from agents_handler_fixtures import create as _create
 from boto3.dynamodb.conditions import Key
 
-from shared import agent_seed
+from shared import agent_seed, workflow_methodology, workflow_schema
 from shared import agents_store as store
 
 
@@ -22,7 +22,7 @@ def _agent_rows(env) -> list[dict]:
 
 def _marker(env) -> dict:
     """The marker row; {} when there is none."""
-    return env.agents.get_item(Key=agent_seed.SEED_KEY).get('Item') or {}
+    return env.agents.get_item(Key=agent_seed.DEFAULT_SEED.key).get('Item') or {}
 
 
 def _forget_container() -> None:
@@ -53,12 +53,30 @@ class TestFirstAdminListing:
             assert agent['output'] == {'visibility': 'private'}
             assert agent['instructions'] == ''
             assert agent['owner_sub'] == 'admin-sub'
-            workflow = store.get_workflow(env.agents, agent['workflow_id'])
+            workflow = store.get_workflow(env.agents, agent['workflow_id'], workspace=None)
             assert workflow is not None
             assert workflow['derived_from'] == 'wf_default'
             assert workflow['name'] == 'Autonomous Product workflow'
             assert _marker(env).get('state') == 'done'
             assert _marker(env).get('agent_id') == agent['agent_id']
+
+    def test_the_seeded_workflow_writes_the_prfaq_prd_and_prototype_in_the_methodologys_order(self, lambda_context):
+        """8.00.00 live fix: the agent's description says "PR/FAQ, PRD and prototype", and its seeded workflow had no
+        PRD step. The PRD is written once the personas agree on the PR/FAQ, and the prototype is built from it
+        (shared/methodology.py ``UPSTREAM``: PR/FAQ → PRD → prototype); the workflow has no methodology gap."""
+        with _api() as env:
+            _call(lambda_context, 'GET', '/agents')
+            agent = _agent_rows(env)[0]
+            workflow = store.get_workflow(env.agents, agent['workflow_id'], workspace=None)
+            assert workflow is not None
+            definition = workflow_schema.decode_definition(workflow['definition'])
+            assert definition is not None
+            types = {node['id']: node['type'] for node in definition['nodes']}
+            arrows = {(edge['source'], edge['target'], edge.get('label')) for edge in definition['edges']}
+            assert types['prd'] == 'write_prd'
+            assert {('prfaq_review', 'prd', 'agreed'), ('prd', 'prototype', None)} <= arrows
+            assert not any(source == 'prfaq_review' and target == 'prototype' for source, target, _ in arrows)
+            assert workflow_methodology.methodology_warnings(definition) == []
 
     def test_a_second_listing_does_not_seed_again(self, lambda_context):
         with _api() as env:
@@ -80,7 +98,7 @@ class TestFirstAdminListing:
 class TestSeedingIsDecidedOnce:
     def test_a_marker_already_claimed_creates_nothing(self, lambda_context):
         with _api() as env:
-            env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'seeding',
+            env.agents.put_item(Item={**agent_seed.DEFAULT_SEED.key, 'state': 'seeding',
                                       'claimed_at': store.iso(store.utc_now())})
             status, body = _call(lambda_context, 'GET', '/agents')
             assert (status, body['count']) == (200, 0)
@@ -121,7 +139,7 @@ class TestAFailedSeed:
             assert _marker(env).get('state') == 'failed'
             assert _agent_rows(env) == []
             # The workflow copy of the agent that was never created left the library.
-            orphans = [w for w in store.list_workflows(env.agents) if w.get('derived_from') == 'wf_default']
+            orphans = [w for w in store.list_workflows(env.agents, workspace=None) if w.get('derived_from') == 'wf_default']
             assert [w.get('status') for w in orphans] == ['archived']
             # The next admin listing retries and succeeds.
             assert _call(lambda_context, 'GET', '/agents')[1]['count'] == 1

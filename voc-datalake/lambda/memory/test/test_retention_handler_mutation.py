@@ -46,7 +46,7 @@ NOW_ISO = '2026-03-01T12:00:00+00:00'
 OLD = NOW - timedelta(days=200)
 PLENTY = 600_000
 TIME_BUDGET_WARNING = 'Memory retention stopped on its time budget'
-PERSONAL_PK = store.scope_pk(policy.SCOPE_PERSONAL, 'sub-a')
+PERSONAL_PK = store.scope_pk(policy.SCOPE_PERSONAL, 'sub-a', workspace=None)
 
 
 def _write_decay(world, *statements: str, now: datetime = OLD) -> None:
@@ -57,7 +57,7 @@ def _row(world, memory_id: str, *, status: str = 'active', pk: str = store.COMPA
          scope: str = 'company', **stamps: str) -> dict[str, Any]:
     """A minimal memory row written straight to the table (so each stamp can be given alone)."""
     row = {**store.memory_key(pk, memory_id), 'memory_id': memory_id, 'scope': scope, 'status': status,
-           'retention': 'decay', 'gsi1pk': store.status_partition(scope, status), 'gsi1sk': NOW_ISO, **stamps}
+           'retention': 'decay', 'gsi1pk': store.status_partition(scope, status, workspace=None), 'gsi1sk': NOW_ISO, **stamps}
     world.memory.put_item(Item=row)
     return row
 
@@ -232,6 +232,12 @@ class TestTheSweepReadsOnlyWhatTheDecisionNeeds:
 # ============================================
 
 class TestTheHandlerWiring:
+    @pytest.fixture(autouse=True)
+    def _no_workspaces_table(self, monkeypatch):
+        """The deployment's memories only, unless a test names the table: lambda/conftest.py sets WORKSPACES_TABLE
+        for the writers' status checks (4d-1), and a listing of a table that does not exist would count a failure."""
+        monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
+
     def test_a_missing_table_is_a_configuration_error(self, worker_context, monkeypatch):
         monkeypatch.setattr(store, 'get_memory_table', lambda: None)
         with pytest.raises(RuntimeError) as info:
@@ -241,15 +247,34 @@ class TestTheHandlerWiring:
     @pytest.mark.usefixtures('world')
     def test_the_handler_passes_now_and_the_contexts_clock_to_the_sweep(self, worker_context, monkeypatch):
         seen: list[tuple] = []
-        monkeypatch.setattr(retention, 'sweep', lambda table, now, clock: seen.append((table, now, clock)) or {
-            'checked': 0, 'expired': 0, 'decayed': 0})
+        # (`frozen`, the freeze's read: test_freeze_skips.py.)
+        monkeypatch.setattr(retention, 'sweep', lambda table, now, clock, workspaces, **_options: seen.append(
+            (table, now, clock, workspaces)) or {'checked': 0, 'expired': 0, 'decayed': 0})
+        monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
         before = datetime.now(UTC)
         assert retention.lambda_handler({}, worker_context) == {'checked': 0, 'expired': 0, 'decayed': 0}
-        [(table, now, clock)] = seen
+        [(table, now, clock, workspaces)] = seen
+        assert workspaces() == []  # no workspaces table configured: the deployment's memories only
         assert table is store.get_memory_table()
         assert before <= now <= datetime.now(UTC)
         assert now.tzinfo is UTC
         assert clock is worker_context.get_remaining_time_in_millis
+
+    @pytest.mark.usefixtures('world')
+    def test_with_the_workspaces_table_the_sweep_lists_the_active_workspaces(self, worker_context, monkeypatch):
+        from api.test.moto_helpers import pk_sk_table
+
+        ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+        listing = pk_sk_table('workspaces')
+        listing.put_item(Item={'pk': 'WORKSPACES', 'sk': f'acme#{ws}', 'workspace_id': ws, 'name': 'Acme',
+                               'slug': 'acme', 'status': 'active'})
+        monkeypatch.setenv('WORKSPACES_TABLE', 'workspaces')
+        seen: list = []
+        monkeypatch.setattr(retention, 'sweep', lambda _table, _now, _clock, workspaces, **_options: seen.append(workspaces) or {
+            'checked': 0, 'expired': 0, 'decayed': 0})
+        retention.lambda_handler({}, worker_context)
+        [workspaces] = seen
+        assert [scope.ws for scope in workspaces()] == [ws]
 
     def test_the_metric_is_the_sum_of_both_reasons(self, world, worker_context):
         _seed_two_decayed_one_expired(world)

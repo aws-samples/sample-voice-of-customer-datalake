@@ -41,7 +41,7 @@ def _categories(cards: list[BriefCard]) -> set[str]:
 class TestCountersPath:
     def test_a_hidden_category_is_never_counted(self, world):
         _busy_week(world)
-        signals = read_signals(world.tables.feedback, world.tables.aggregates, SHIPPING_ONLY, NOW)
+        signals = read_signals(world.tables.feedback, world.tables.aggregates, SHIPPING_ONLY, NOW, workspace=None)
         assert set(signals.categories) == {'shipping'}
         assert signals.totals().current == 12 + 6
 
@@ -64,7 +64,7 @@ class TestItemsPath:
     def test_a_hidden_source_is_not_counted(self, world):
         world.review('f1', category='shipping', day=_day(0))
         world.review('f2', category='shipping', day=_day(1), source='partner')
-        signals = read_signals(world.tables.feedback, world.tables.aggregates, NO_PARTNER_SOURCE, NOW)
+        signals = read_signals(world.tables.feedback, world.tables.aggregates, NO_PARTNER_SOURCE, NOW, workspace=None)
         assert signals.categories['shipping'].current == 1
 
     def test_urgent_reviews_follow_the_scope(self, world):
@@ -90,13 +90,13 @@ class TestQuotes:
     def test_quotes_are_redacted_and_scoped(self, world):
         world.review('q1', category='shipping', day=_day(0), text='Late again, mail me at user@example.com')
         world.review('q2', category='billing', day=_day(0), text='Billing quote')
-        quotes = recent_quotes(world.tables.feedback, SHIPPING_ONLY, 'shipping', NOW)
+        quotes = recent_quotes(world.tables.feedback, SHIPPING_ONLY, 'shipping', NOW, workspace=None)
         assert [q['feedback_id'] for q in quotes] == ['q1']
         assert 'user@example.com' not in quotes[0]['text']
 
     def test_no_quote_from_a_hidden_category(self, world):
         world.review('q2', category='billing', day=_day(0))
-        assert recent_quotes(world.tables.feedback, SHIPPING_ONLY, 'billing', NOW) == []
+        assert recent_quotes(world.tables.feedback, SHIPPING_ONLY, 'billing', NOW, workspace=None) == []
 
 
 class TestTrendingAndSentiment:
@@ -171,11 +171,33 @@ class TestBatchGet:
         items = {s: {'pk': 'p', 'sk': s, 'feedback_id': s} for s in ('a', 'b', 'c')}
         client = _FlakyBatchClient('feedback', items)
         keys = [{'pk': 'p', 'sk': s} for s in ('c', 'a', 'b')]
-        got = signals._batch_get(self._table(client), keys)
+        got = signals._batch_get(self._table(client), keys, None)
         assert [i['sk'] for i in got] == ['c', 'a', 'b']
         assert client.calls == 2
 
     def test_returns_nothing_for_no_keys_without_calling(self):
         client = _FlakyBatchClient('feedback', {})
-        assert signals._batch_get(self._table(client), []) == []
+        assert signals._batch_get(self._table(client), [], None) == []
         assert client.calls == 0
+
+
+class TestTheAppFeedbackIsNoSignal:
+    """The VoC app's own micro-feedback (tagged ``voc_app``, 7.66.00) is never a customer's signal in the brief:
+    neither counted on the items path, nor urgent, nor quoted (shared/item_filters.py)."""
+
+    def test_it_is_not_counted_on_the_items_path(self, world):
+        world.review('f1', category='shipping', day=_day(0))
+        world.review('app1', category='shipping', day=_day(0), source='feedback_form', tags=('voc_app',))
+        signals = read_signals(world.tables.feedback, world.tables.aggregates, NO_PARTNER_SOURCE, NOW, workspace=None)
+        assert signals.categories['shipping'].current == 1
+
+    def test_it_is_never_urgent(self, world):
+        world.review('u1', category='shipping', day=_day(0), urgency='high')
+        world.review('app1', category='shipping', day=_day(0), urgency='high', tags=('VOC_APP',))
+        signals = read_signals(world.tables.feedback, world.tables.aggregates, SHIPPING_ONLY, NOW, workspace=None)
+        assert [item['feedback_id'] for item in signals.urgent_current] == ['u1']
+
+    def test_it_is_never_quoted(self, world):
+        world.review('q1', category='shipping', day=_day(0), text='Late again')
+        world.review('app1', category='shipping', day=_day(0), text='The tool is slow', tags=('voc_app',))
+        assert [q['feedback_id'] for q in recent_quotes(world.tables.feedback, SHIPPING_ONLY, 'shipping', NOW, workspace=None)] == ['q1']

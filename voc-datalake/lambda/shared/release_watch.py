@@ -33,15 +33,16 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from boto3.dynamodb.conditions import Key
-
 from shared import category_access
 from shared.brief_cards import BriefCard, BriefContext, CardAction, card_id
-from shared.dynamo_paging import iter_query
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
-from shared.github_metrics import GITHUB_SOURCE, item_version, version_sort_key
+from shared.feedback_partitions import date_partition
+from shared.github_metrics import ISSUE_SOURCE, item_version, version_sort_key
 from shared.indexes import FEEDBACK_BY_DATE_INDEX
+from shared.item_filters import NO_ITEM_FILTERS
+from shared.scoped_query import iter_partition
 from shared.time_budget import WalkBudget, budgeted_days
+from shared.ws_repo import WorkspaceScope
 
 SENTIMENT_DROP_THRESHOLD = 0.15
 NEGATIVE_RISE_THRESHOLD = 0.5
@@ -110,7 +111,7 @@ def github_releases(items: Iterable[Mapping[str, Any]], *, since: str, limit: in
     """The latest ``limit`` GitHub versions first seen on or after ``since``, in release order."""
     first_seen: dict[str, str] = {}
     for item in items:
-        if item.get('source_platform') != GITHUB_SOURCE:
+        if item.get('source_platform') != ISSUE_SOURCE:
             continue
         version = item_version(dict(item))
         day = item_day(item)
@@ -253,23 +254,26 @@ def thresholds() -> dict[str, float | int]:
 # ── The morning brief's card provider ────────────────────────────────────────
 
 def read_recent_items(table: Any, days: int, *, now: datetime, budget: WalkBudget,
-                      max_items: int = CARD_MAX_ITEMS) -> tuple[list[dict[str, Any]], bool]:
-    """Items imported in the last ``days`` days, newest day first, bounded by count and time.
+                      workspace: WorkspaceScope | None, max_items: int = CARD_MAX_ITEMS) -> tuple[list[dict[str, Any]], bool]:
+    """Items imported in the last ``days`` days, newest day first, bounded by count and time: ``workspace``'s own day
+    partitions (``WS#{ws}#DATE#…``, D8), or the deployment's when None.
 
     Returns ``(items, is_partial)``; partial when either bound cut the walk short.
     """
     items: list[dict[str, Any]] = []
     for day in budgeted_days(days, budget, today=now):
-        kwargs: dict[str, Any] = {'IndexName': FEEDBACK_BY_DATE_INDEX, 'Limit': _PAGE_LIMIT,
-                                  'KeyConditionExpression': Key('gsi1pk').eq(f'DATE#{day}')}
-        items.extend(iter_query(table, kwargs, max_items=max_items - len(items)))
+        # (never the VoC app's own micro-feedback: no customer's reaction to a release, shared/item_filters.py)
+        found = iter_partition(workspace, table, 'gsi1pk', date_partition(workspace, day),
+                               max_items=max_items - len(items), IndexName=FEEDBACK_BY_DATE_INDEX, Limit=_PAGE_LIMIT)
+        items.extend(NO_ITEM_FILTERS.filter(list(found)))
         if len(items) >= max_items:
             return items, True
     return items, budget.stopped
 
 
 def _launches(extra: Mapping[str, Any]) -> list[Release]:
-    """Dated launches the brief worker passes in ``ctx.extra['launches']`` ({id, label, day})."""
+    """Dated launches the brief worker passes in ``ctx.extra['launches']`` ({id, label, day}): its scope's public
+    projects' launched decisions (briefing/launches.py ``scope_launches``, 8.00.00)."""
     raw = extra.get('launches')
     if not isinstance(raw, list):
         return []
@@ -295,6 +299,14 @@ def _dynamo_number(value: float | None) -> Decimal | None:
     return None if value is None else Decimal(str(value))
 
 
+def release_window(release_day: str, window_days: int, after_days: int) -> dict[str, str]:
+    """``{window_from, window_to}``: the first day before a release its watch reads and the last day after it
+    (``watch_release``'s sides, the after side cut at today)."""
+    start = date.fromisoformat(release_day)
+    return {'window_from': (start - timedelta(days=window_days)).isoformat(),
+            'window_to': (start + timedelta(days=max(after_days, 1) - 1)).isoformat()}
+
+
 def _card(watch: Mapping[str, Any], day: str, window_days: int) -> BriefCard:
     before, after = watch['before'], watch['after']
     label = watch['label']
@@ -311,6 +323,8 @@ def _card(watch: Mapping[str, Any], day: str, window_days: int) -> BriefCard:
         facts={
             'release': label, 'release_kind': watch['kind'], 'release_date': watch['date'],
             'window_days': window_days, 'after_days': after['days'],
+            # The import days both sides cover (8.00.00, G231): Categories opens them as its range (`?from=&to=`).
+            **release_window(watch['date'], window_days, after['days']),
             'before_count': before['count'], 'after_count': after['count'],
             'before_negative': before['negative'], 'after_negative': after['negative'],
             'before_sentiment': _dynamo_number(before['avg_sentiment']),
@@ -332,7 +346,8 @@ def release_watch_cards(ctx: BriefContext) -> list[BriefCard]:
     window = DEFAULT_WINDOW_DAYS
     today = ctx.now.date()
     budget = WalkBudget(seconds=CARD_WALK_SECONDS)
-    items, _ = read_recent_items(ctx.feedback_table, CARD_RECENT_DAYS + window, now=ctx.now, budget=budget)
+    items, _ = read_recent_items(ctx.feedback_table, CARD_RECENT_DAYS + window, now=ctx.now, budget=budget,
+                                 workspace=ctx.workspace)
     items = category_access.filter_items(ctx.scope, items)
     since = (today - timedelta(days=CARD_RECENT_DAYS - 1)).isoformat()
     releases = github_releases(items, since=since) + [r for r in _launches(ctx.extra) if r.day >= since]

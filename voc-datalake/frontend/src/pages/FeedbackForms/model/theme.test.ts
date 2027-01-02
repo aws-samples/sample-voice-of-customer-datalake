@@ -1,5 +1,5 @@
 /**
- * The theme in the editor's model (7.04.00): read with every field (a stored theme's missing or unusable ones as
+ * The theme in the editor's model (7.55.01): read with every field (a stored theme's missing or unusable ones as
  * their defaults, as the server reads it), sent whole, and judged by validateForm with the server's rules: text under
  * 3:1 blocks only Publish and Update live form, the other pairs below their minimum are warnings.
  */
@@ -15,7 +15,7 @@ const withTheme = (theme: Partial<FormTheme>) => sampleForm({ theme: { ...DEFAUL
 const themeProblems = (theme: Partial<FormTheme>) => validateForm(withTheme(theme)).filter((problem) => problem.at.kind === 'theme')
 
 describe('reading and writing the theme', () => {
-  it('reads a theme stored before 7.04.00 with the defaults of its new fields', () => {
+  it('reads a theme stored before 7.55.01 with the defaults of its new fields', () => {
     const stored = { primary_color: '#123456', background_color: '#fafafa', text_color: '#111', border_radius: '0px' }
     expect(parseFormV2({ ...toWireForm(sampleForm()), theme: stored })?.theme).toStrictEqual({ ...DEFAULT_THEME, ...stored })
   })

@@ -12,6 +12,8 @@ from __future__ import annotations
 import hashlib
 from typing import Final
 
+from shared.feedback_partitions import source_partition
+
 __all__ = ['FEEDBACK_ID_LENGTH', 'feedback_item_id', 'feedback_item_key']
 
 #: Hex characters of the stored ``feedback_id``.
@@ -25,8 +27,9 @@ def feedback_item_id(source_platform: str, source_id: str) -> str:
 
 
 def feedback_item_key(source_platform: str, source_id: str) -> dict[str, str]:
-    """``{pk, sk}`` of that item (``source_platform`` is also the ``SOURCE#`` partition when no brand is sent)."""
+    """``{pk, sk}`` of that item: since 8.00.00 ``SOURCE#{source_platform}`` for every item (deployment-wide; a
+    workspace's through shared/feedback_partitions.py ``item_key``), as the processor keys it."""
     return {
-        'pk': f"SOURCE#{source_platform}",
+        'pk': source_partition(None, source_platform),
         'sk': f"FEEDBACK#{feedback_item_id(source_platform, source_id)}",
     }

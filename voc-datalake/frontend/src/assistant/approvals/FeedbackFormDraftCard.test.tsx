@@ -25,6 +25,9 @@ import { ApprovalDeclineContext, ApprovalHoldContext, ShownContext, createShownR
 import type { ShownRecord } from './shown'
 import { getWriteTool } from './registry'
 import { readHandoff } from '../../pages/FeedbackForms/builder/newFormHandoff'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { workspacesApi, type ServerWorkspace } from '../../api/workspacesApi'
+import { ACME } from '../../test/workspaceFixtures'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'
 
 const question = (id: string, headline: string, extra: Record<string, unknown> = {}) => ({
@@ -97,12 +100,18 @@ function renderCard(args: DraftFeedbackFormArgs = ARGS): Card {
 
 const tickAddress = async (user: Card['user']) => user.click(screen.getByRole('checkbox', { name: "I've checked this address" }))
 
+/** ACME as `GET /me/workspaces/current` serves it, with the role the server acts with there. */
+const servedAs = (role: ServerWorkspace['role']): ServerWorkspace => ({ ...ACME, role, trial: null, playbook: null, projects_shared: false })
+
 beforeEach(() => {
   stubElementScrollIntoView()
+  setCurrentWorkspace(null)
 })
 
 afterEach(() => {
   createForm.mockReset()
+  setCurrentWorkspace(null)
+  vi.restoreAllMocks()
 })
 
 describe('the draft_feedback_form args', () => {
@@ -120,9 +129,29 @@ describe('the draft_feedback_form args', () => {
     expect(parsed.error?.issues.map((issue) => issue.message)).toStrictEqual(['Q1: Write the question.'])
   })
 
+  it("names an ending's problem by its title, a recall placeholder as [id] (F7, 7.71.04)", () => {
+    const ending = { id: 'end_thanks', title: { en: 'Thanks, {{ user_id | friend }}!' }, button: { label: {}, url: 'https://example.com/help' } }
+    const parsed = draftFeedbackFormArgs.safeParse({ ...RAW, form: { ...RAW.form, endings: [ending] } })
+    expect(parsed.error?.issues.map((issue) => issue.message)).toStrictEqual(["Ending “Thanks, [user_id]!”: Write the button's label."])
+  })
+
   it('refuses args that are not a form at all, and unknown keys', () => {
     expect(draftFeedbackFormArgs.safeParse({ form: 'a form' }).success).toBe(false)
     expect(draftFeedbackFormArgs.safeParse({ ...RAW, extra: 1 }).success).toBe(false)
+  })
+
+  it('reads a drafted matrix question (8.00.00: the assistant drafts one too), its rows and scored columns kept', () => {
+    const matrix = {
+      id: 'q_grid', type: 'matrix', headline: { en: 'How do these work for you?' }, required: false, display: 'grid',
+      rows: [{ code: 'speed', label: { en: 'Speed' } }, { code: 'price', label: { en: 'Price' } }],
+      columns: [{ code: 'bad', label: { en: 'Poorly' }, score: -1 }, { code: 'good', label: { en: 'Well' }, score: 1 }],
+      shuffle_rows: false,
+    }
+    const parsed = draftFeedbackFormArgs.safeParse({ ...RAW, form: { ...RAW.form, questions: [...RAW.form.questions, matrix] } })
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true)
+    const read = parsed.data?.form.questions.at(-1)
+    expect(read?.type === 'matrix' ? [read.rows.map((row) => row.code), read.columns.map((column) => column.score)] : null)
+      .toStrictEqual([['speed', 'price'], [-1, 1]])
   })
 })
 
@@ -185,6 +214,25 @@ describe('the draft_feedback_form card', () => {
     expect(decline).toHaveBeenCalledWith(OPENED_IN_BUILDER_REASON)
   })
 
+  it('tells a workspace viewer they cannot create forms, and keeps Approve held', async () => {
+    setCurrentWorkspace({ ...ACME, role: 'viewer' })
+    vi.spyOn(workspacesApi, 'current').mockResolvedValue(servedAs('viewer'))
+    const { hold, user } = renderCard()
+    await tickAddress(user)
+    expect(await screen.findByText('Only editors and administrators can create forms. You can still decline it.')).toBeInTheDocument()
+    expect(hold).toHaveBeenLastCalledWith(true)
+    expect(screen.queryByRole('button', { name: 'Open in builder' })).not.toBeInTheDocument()
+  })
+
+  it('lets a platform admin who holds a viewer membership create, as the server acts with admin (frontend-04)', async () => {
+    setCurrentWorkspace({ ...ACME, role: 'viewer' })
+    vi.spyOn(workspacesApi, 'current').mockResolvedValue(servedAs('admin'))
+    const { hold, user } = renderCard()
+    await tickAddress(user)
+    expect(await screen.findByRole('button', { name: 'Open in builder' })).toBeInTheDocument()
+    expect(hold).toHaveBeenLastCalledWith(false)
+    expect(screen.queryByText('Only editors and administrators can create forms. You can still decline it.')).not.toBeInTheDocument()
+  })
 })
 
 describe('the draft_feedback_form executor', () => {

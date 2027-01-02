@@ -97,6 +97,21 @@ export function wrapStreamWithHeaders(responseStream: NodeJS.WritableStream): No
 }
 
 /**
+ * Answer the whole request with one JSON body and `statusCode` instead of an event stream (M3's freeze refusal,
+ * assistant/runtime/deployment-freeze.ts), the CORS headers and `headers` beside it, and close the stream.
+ */
+export function writeJsonResponse(
+  responseStream: NodeJS.WritableStream, statusCode: number, headers: Record<string, string>, body: string,
+): void {
+  const stream = getAwsLambda().HttpResponseStream.from(responseStream, {
+    statusCode,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...corsHeaders(), ...headers },
+  });
+  stream.write(body);
+  stream.end();
+}
+
+/**
  * Write one SSE frame: `data: <json>\n\n`. AG-UI events are serialised as-is.
  */
 export function writeSSE(stream: NodeJS.WritableStream, payload: unknown): void {

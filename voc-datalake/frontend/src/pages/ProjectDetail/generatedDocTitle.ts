@@ -38,13 +38,23 @@ export interface SeriesDocument {
   readonly base_title?: string
 }
 
-/** NFKC, collapsed whitespace, and a terminal ` (vN)` removed (split_versioned_title). */
+/** `title` without one terminal ` (vN)`, else null. */
+function withoutVersionSuffix(title: string): string | null {
+  const start = title.toLowerCase().lastIndexOf(' (v')
+  const isVersioned = start >= 0 && title.endsWith(')')
+    && POSITIVE_INTEGER.test(title.slice(start + 3, -1))
+  return isVersioned ? title.slice(0, start) : null
+}
+
+/** `title` with every terminal ` (vN)` removed, the last first. */
+function withoutVersionSuffixes(title: string): string {
+  const shorter = withoutVersionSuffix(title)
+  return shorter === null ? title : withoutVersionSuffixes(shorter)
+}
+
+/** NFKC, collapsed whitespace, and every terminal ` (vN)` removed (split_versioned_title). */
 function unversionedTitle(title: string): string {
-  const clean = title.normalize('NFKC').split(/\s+/).filter(Boolean).join(' ')
-  const start = clean.toLowerCase().lastIndexOf(' (v')
-  const isVersioned = start >= 0 && clean.endsWith(')')
-    && POSITIVE_INTEGER.test(clean.slice(start + 3, -1))
-  return isVersioned ? clean.slice(0, start) : clean
+  return withoutVersionSuffixes(title.normalize('NFKC').split(/\s+/).filter(Boolean).join(' '))
 }
 
 /** `title` without a trailing ` — <label>` (whitespace, separator, label), else null. */

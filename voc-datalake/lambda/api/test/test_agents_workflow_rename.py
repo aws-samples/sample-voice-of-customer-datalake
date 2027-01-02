@@ -17,7 +17,7 @@ def _rename(lambda_context, workflow_id: str, name: object, **kwargs) -> tuple[i
 
 
 def _stored(env, workflow_id: str) -> dict:
-    return store.get_workflow(env.agents, workflow_id) or {}
+    return store.get_workflow(env.agents, workflow_id, workspace=None) or {}
 
 
 def test_rename_saves_a_revision_with_only_the_name_changed(lambda_context):
@@ -50,7 +50,7 @@ def test_a_workflow_saved_before_a_newer_rule_can_still_be_renamed(lambda_contex
         for edge in definition['edges']:
             edge.pop('label', None)
         assert not workflow_schema.validate_definition(definition).valid
-        env.agents.update_item(Key=store.workflow_current_key(workflow_id), UpdateExpression='SET #d = :d', ExpressionAttributeNames={'#d': 'definition'},
+        env.agents.update_item(Key=store.workflow_current_key(workflow_id, workspace=None), UpdateExpression='SET #d = :d', ExpressionAttributeNames={'#d': 'definition'},
                                ExpressionAttributeValues={':d': workflow_schema.encode_definition(definition)})
         status, body = _rename(lambda_context, workflow_id, 'Old flow')
         assert (status, body['workflow']['name']) == (200, 'Old flow')

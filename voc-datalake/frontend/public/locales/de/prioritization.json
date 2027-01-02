@@ -34,6 +34,7 @@
     },
     "done": {
       "description": "Ihre Stimme zählt für die Teambewertung dieses Dokuments. Sie können diese Seite vom selben Telefon erneut öffnen und die Stimme ändern, solange die Abstimmung offen ist.",
+      "erasureId": "Ihre Stimmzettel-ID: {{id}}. Bewahren Sie sie auf: Auf Ihren Wunsch löscht ein Administrator diese Stimme damit.",
       "title": "Stimme erfasst"
     },
     "loading": "Diese Abstimmung wird geladen...",
@@ -58,6 +59,7 @@
   },
   "composition": {
     "addRow": "Zeile hinzufügen",
+    "addFresherRow": "Zeile mit den neueren Dokumenten hinzufügen",
     "addRowHint": "Wählen Sie die Dokumente, die die neue Zeile enthalten soll. Sie erhält eigene Stimmzettel, sodass dieses Projekt in mehreren Kombinationen bewertet werden kann.",
     "cancel": "Abbrechen",
     "delete": {

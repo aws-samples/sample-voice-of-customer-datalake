@@ -99,5 +99,9 @@
     "removeSubcategory": "{{name}} 필터 제거"
   },
   "uncategorised": "미분류",
-  "uncategorisedHint": "이 기간 중 어느 카테고리에도 해당하지 않은 리뷰"
+  "uncategorisedHint": "이 기간 중 어느 카테고리에도 해당하지 않은 리뷰",
+  "urlRange": {
+    "clear": "기간 지우기",
+    "showing": "{{from}}부터 {{to}}까지 표시 중(링크에서)"
+  }
 }

@@ -7,7 +7,7 @@ import type { IncomingMessage } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 import { WIDGET_FILE_NAME, WIDGET_SOURCE, serveWidget, widgetAssetPlugin, widgetBanner } from '../../widgetAssetPlugin.ts'
 
-const OPTIONS = { version: '7.04.00', commit: 'abc1234' }
+const OPTIONS = { version: '7.55.01', commit: 'abc1234' }
 
 interface Answer {
   status: number
@@ -39,7 +39,7 @@ function generateBundle(emitFile: (file: unknown) => void): void {
 describe('widgetAssetPlugin', () => {
   it('names the release in the banner', () => {
     expect(widgetBanner(OPTIONS)).toBe(
-      '/*! VoC feedback widget 7.04.00 (abc1234), served at /widget/feedback-widget.js. See docs/feedback-forms.md. */\n')
+      '/*! VoC feedback widget 7.55.01 (abc1234), served at /widget/feedback-widget.js. See docs/feedback-forms.md. */\n')
   })
 
   it('emits the widget source, under its banner, as widget/feedback-widget.js in the build', () => {

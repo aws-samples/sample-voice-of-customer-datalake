@@ -3,11 +3,10 @@ from decimal import Decimal
 from typing import Any, ClassVar
 
 import pytest
-from moto import mock_aws
 
 from shared import prioritization_axes as axes_mod
 from shared.exceptions import ConflictError, ValidationError
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import moto_pk_sk_table
 
 
 def _axis(axis_id: str, weight: Any = 10, *, direction='higher_better', archived=False, label=None):
@@ -203,20 +202,19 @@ class TestPublicAxes:
 
 @pytest.fixture
 def table():
-    with mock_aws():
-        yield create_pk_sk_table('aggregates')
+    yield from moto_pk_sk_table('aggregates')
 
 
 class TestWriteConfig:
     def test_the_first_write_is_version_one(self, table):
-        written = axes_mod.write_config(table, axes_mod.default_axes(), 0, now='T', updated_by='ana')
-        assert (written['config_version'], axes_mod.read_config(table)['updated_by']) == (1, 'ana')
+        written = axes_mod.write_config(table, axes_mod.default_axes(), 0, workspace=None, now='T', updated_by='ana')
+        assert (written['config_version'], axes_mod.read_config(table, workspace=None)['updated_by']) == (1, 'ana')
 
     def test_a_stale_base_version_is_a_409(self, table):
-        axes_mod.write_config(table, axes_mod.default_axes(), 0, now='T', updated_by='ana')
+        axes_mod.write_config(table, axes_mod.default_axes(), 0, workspace=None, now='T', updated_by='ana')
         with pytest.raises(ConflictError):
-            axes_mod.write_config(table, axes_mod.default_axes(), 0, now='T', updated_by='bo')
+            axes_mod.write_config(table, axes_mod.default_axes(), 0, workspace=None, now='T', updated_by='bo')
 
     def test_the_current_base_version_wins(self, table):
-        axes_mod.write_config(table, axes_mod.default_axes(), 0, now='T', updated_by='ana')
-        assert axes_mod.write_config(table, axes_mod.default_axes(), 1, now='T', updated_by='bo')['config_version'] == 2
+        axes_mod.write_config(table, axes_mod.default_axes(), 0, workspace=None, now='T', updated_by='ana')
+        assert axes_mod.write_config(table, axes_mod.default_axes(), 1, workspace=None, now='T', updated_by='bo')['config_version'] == 2

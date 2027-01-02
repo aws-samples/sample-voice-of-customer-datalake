@@ -2,21 +2,28 @@
 Memory extractor — SQS consumer (``voc-memory-extractor``).
 
 Turns finished conversations, agent runs and pasted pages into memories, on the
-``memory`` model surface (Claude Haiku 4.5) with ``service_tier='flex'``. When
+``memory`` model surface (Claude Haiku 5.5) with ``service_tier='flex'``. When
 the model refuses Flex, ``shared.converse`` retries on the default tier and emits
 ``FlexFallback``; the resolved tier is recorded on the session cursor / import
 record here, so a fallback is never silent.
 
 Message kinds (JSON body):
 
-* ``{"kind": "session", "session_id", "owner_sub"}`` — from the scanner: an
-  assistant session in ``voc-conversations`` idle > 30 min with messages past
-  its cursor. Only the new messages are read.
-* ``{"kind": "project_chat" | "agent_run", "ref", "text", "owner_sub"?, "agent_id"?}``
-  — forwarded by the scanner from direct enqueues.
-* ``{"kind": "import", "import_id", "chunk"}`` — one chunk of a pasted page
-  (≤ 200k chars, chunked deterministically); the next chunk is re-enqueued, so no
-  single invocation carries a whole page.
+* ``{"kind": "session", "session_id", "owner_sub", "workspace_id"?}`` — from the
+  scanner: an assistant session in ``voc-conversations`` idle > 30 min with
+  messages past its cursor. Only the new messages are read.
+* ``{"kind": "project_chat" | "agent_run", "ref", "text", "owner_sub"?, "agent_id"?, "workspace_id"?}``
+  — an agent run queued by the conductor (agents/run_memory.py, naming the run's
+  workspace when it has one), or forwarded by the scanner from direct enqueues.
+* ``{"kind": "import", "import_id", "chunk", "notify"?, "workspace_id"?}`` — one
+  chunk of a pasted page (≤ 200k chars, chunked deterministically); the next
+  chunk is re-enqueued, so no single invocation carries a whole page.
+* ``{"kind": "reembed", "pk", "sk", "workspace_id"?}`` (8.00.00) — a memory whose
+  statement an erasure redacted, embedded again (shared/memory_reembed.py).
+
+``workspace_id`` (shared/memory_store.py ``session_message``, ``import_message``):
+the workspace the conversation or the import is in; everything is read and
+written there. One that is not a workspace id drops the message.
 
 Everything the model reads is a DATA block in the USER message; the system
 prompt holds only our rules. Every candidate is then screened again in code
@@ -30,7 +37,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -39,25 +46,32 @@ from aws_lambda_powertools.utilities.batch import BatchProcessor, EventType, pro
 from aws_lambda_powertools.utilities.batch.types import PartialItemFailureResponse
 from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
 
-from shared import job_notices
+from shared import job_notices, memory_reembed
 from shared import memory_policy as policy
 from shared import memory_store as store
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client
 from shared.category_access import WILDCARD, access_key
-from shared.conversations import ASSISTANT_KIND
+from shared.conversations import ASSISTANT_KIND, conversation_partition
+from shared.ingest_tables import table_view
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics, tracer
 from shared.memory_categories import category_guide, category_ids, config_entries
-from shared.memory_store import IMPORT_PREFIX, KIND_AGENT_RUN
+from shared.memory_store import KIND_AGENT_RUN
 from shared.prompt_safety import neutralise_tags
+from shared.review_copies import index_memory
+from shared.review_quotes import cited_ids
 from shared.timestamps import now_iso
+from shared.workspace import EDITING_ROLES, is_active, stored_role
+from shared.ws_repo import WorkspaceScope, message_scope
 
 CONVERSATIONS_TABLE = os.environ.get('CONVERSATIONS_TABLE', '')
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
 RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
 # The CDK names the variable MEMORY_EXTRACT_QUEUE_URL (lib/stacks/memory-workers.ts).
 MEMORY_QUEUE_URL = os.environ.get('MEMORY_EXTRACT_QUEUE_URL', '')
+# voc-workspaces: whether a workspace is active and a session's owner still writes there (shared/workspace.py).
+WORKSPACES_TABLE = os.environ.get('WORKSPACES_TABLE', '')
 
 MAX_MESSAGE_CHARS: Final = 4_000
 MAX_TRANSCRIPT_CHARS: Final = 40_000
@@ -119,13 +133,19 @@ def get_conversations_table():
     return _table(CONVERSATIONS_TABLE)
 
 
+def get_workspaces_table():
+    return _table(WORKSPACES_TABLE)
+
+
 def get_aggregates_table():
     return _table(AGGREGATES_TABLE)
 
 
-def categories_config() -> tuple[Mapping[str, Any], ...]:
-    """The configured feedback categories (5-minute cache in ``shared.api``); () when none."""
-    return config_entries(get_raw_categories_config(get_aggregates_table()))
+def categories_config(*, workspace: WorkspaceScope | None) -> tuple[Mapping[str, Any], ...]:
+    """The configured feedback categories of ``workspace`` (the deployment's without one; 5-minute cache per workspace
+    in ``shared.api``); () when none. A workspace's memories are tagged with its own categories (D8), never the
+    deployment's."""
+    return config_entries(get_raw_categories_config(get_aggregates_table(), workspace=workspace))
 
 
 # ── Prompt + parsing ─────────────────────────────────────────────────────────
@@ -148,6 +168,12 @@ class ExtractionSource:
     owner_sub: str | None = None    # personal memories go to this owner
     allow_personal: bool = False
     restricted: bool = False        # category-restricted source: general, unquoted
+    #: The workspace the memories are learned in (None: the deployment's). Required, keyword-only (S1c-b), as the
+    #: store's ``Candidate.workspace``: the guard cannot read a dataclass's generated ``__init__``.
+    workspace: WorkspaceScope | None = field(kw_only=True)
+    #: (8.00.00, W7b) The reviews the source cites (shared/review_quotes.py ``cited_ids``): every memory written or
+    #: reinforced from it is indexed by them, so an erasure reaches it (shared/review_citations.py).
+    cited: tuple[str, ...] = ()
 
 
 def candidates_from_reply(
@@ -189,13 +215,14 @@ def _candidate(
         owner_sub=origin.owner_sub if scope == policy.SCOPE_PERSONAL else None,
         retention=retention, expires_at=expires_at,
         categories=category_ids(entry.get('categories'), categories, cleaned.statement),
+        workspace=origin.workspace,
     )
 
 
 def extract_and_write(body: str, origin: ExtractionSource, now: datetime) -> tuple[store.WriteOutcome, store.ModelReply]:
     """One extraction call + the write path. Returns ``(outcome, the model reply)``."""
     # Category labels for the statements, ids for the access tags (shared/memory_categories.py).
-    categories = categories_config()
+    categories = categories_config(workspace=origin.workspace)
     reply = store.call_memory_model(
         build_prompt(origin.block, body, today=now.date().isoformat(), restricted=origin.restricted,
                      categories_guide=category_guide(categories)),
@@ -206,8 +233,23 @@ def extract_and_write(body: str, origin: ExtractionSource, now: datetime) -> tup
         store.get_memory_table(), candidates, aggregates_table=get_aggregates_table(), now=now,
     ) if candidates else store.WriteOutcome()
     outcome.dropped += refused
+    index_learned(outcome, origin)
     _emit_metrics(outcome)
     return outcome, reply
+
+
+def index_learned(outcome: store.WriteOutcome, origin: ExtractionSource) -> None:
+    """Index each memory the batch wrote or reinforced by the reviews its source cites (none: marked indexed all the
+    same, so voc-retention's walk passes it by), in its own scope, then take
+    out of it any review an erasure marked meanwhile (shared/review_copies.py ``settle``; the marked review's index row
+    is left: this role deletes nothing). A failure raises, so the message is retried and the memory indexed then
+    (reinforcing it again counts nobody twice)."""
+    aggregates = get_aggregates_table()
+    if not outcome.memory_keys or aggregates is None:
+        return
+    memory_table = store.get_memory_table()
+    for key in outcome.memory_keys:
+        index_memory(aggregates, memory_table, key, origin.cited, scope=origin.workspace, drop_marked=False)
 
 
 def _emit_metrics(outcome: store.WriteOutcome) -> None:
@@ -256,8 +298,10 @@ def has_user_turn(messages: list[Any]) -> bool:
     return any(isinstance(m, dict) and m.get('role') == 'user' and _message_text(m).strip() for m in messages)
 
 
-def is_restricted(owner_sub: str) -> bool:
-    """True when the owner's category access is restricted (no row = all categories).
+def is_restricted(owner_sub: str, *, workspace: WorkspaceScope | None) -> bool:
+    """True when the owner's category access is restricted (no row = all categories), read in ``workspace`` (the
+    deployment's when None: a text source, which never names one): a workspace's session by that workspace's row
+    only, never the deployment's (shared/category_access.py ``access_key``).
 
     Unknown (no table, failed read) counts as restricted: statements then stay
     general, which costs detail, never confidentiality.
@@ -266,7 +310,7 @@ def is_restricted(owner_sub: str) -> bool:
     if aggregates is None:
         return True
     try:
-        row = aggregates.get_item(Key=access_key(owner_sub)).get('Item')
+        row = aggregates.get_item(Key=access_key(owner_sub, workspace=workspace)).get('Item')
     except Exception:  # noqa: BLE001 - see fail-safe above
         logger.warning('Category access read failed; treating the source as restricted')
         return True
@@ -276,11 +320,13 @@ def is_restricted(owner_sub: str) -> bool:
     return not (isinstance(categories, list) and WILDCARD in categories)
 
 
-def _load_messages(owner_sub: str, session_id: str) -> list[Any] | None:
+def _load_messages(owner_sub: str, session_id: str, workspace: WorkspaceScope | None) -> list[Any] | None:
     table = get_conversations_table()
     if table is None:
         raise RuntimeError('CONVERSATIONS_TABLE is not configured')
-    item = table.get_item(Key={'pk': f'USER#{owner_sub}', 'sk': f'CONV#{session_id}'}).get('Item')
+    # The owner's own conversation, inside the workspace the message names (shared/conversations.py).
+    key = {'pk': conversation_partition(owner_sub, workspace), 'sk': f'CONV#{session_id}'}
+    item = table_view(workspace, table).get_item(key).get('Item')
     if not isinstance(item, dict) or item.get('kind') != ASSISTANT_KIND:
         return None
     raw = item.get('messages_json') or '[]'
@@ -294,18 +340,32 @@ def _load_messages(owner_sub: str, session_id: str) -> list[Any] | None:
     return messages if isinstance(messages, list) else None
 
 
-def process_session(message: Mapping[str, Any], now: datetime) -> None:
+def process_session(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
     session_id, owner_sub = message.get('session_id'), message.get('owner_sub')
     if not (isinstance(session_id, str) and session_id and isinstance(owner_sub, str) and owner_sub):
         logger.warning('Session message without ids; skipping')
         return
     memory_table = store.get_memory_table()
-    messages = _load_messages(owner_sub, session_id)
+    if workspace is not None and not is_active(_workspaces_table(), workspace.ws):
+        # Being deleted: nothing is written there again, not even a cursor (its rows are being swept).
+        logger.info('A workspace session whose workspace is no longer active; dropped')
+        return
+    messages = _load_messages(owner_sub, session_id, workspace)
+    if (messages is not None and workspace is not None
+            and stored_role(_workspaces_table(), workspace.ws, owner_sub) not in EDITING_ROLES):
+        # Removed since, or a viewer (who adds no memories there either, api/memory_handler.py): nothing is learned
+        # from the conversation, and its cursor is advanced so it is not queued again.
+        logger.info('A workspace session whose owner no longer writes there; not extracted')
+        store.save_cursor(memory_table, session_id, {'owner_sub': owner_sub, 'extracted_count': len(messages),
+                                                     'extracted_at': now_iso(now)},
+                          now=now, workspace=workspace)
+        return
     if messages is None:
         store.save_cursor(memory_table, session_id,
-                          {'owner_sub': owner_sub, 'missing': True, 'extracted_at': now_iso(now)}, now=now)
+                          {'owner_sub': owner_sub, 'missing': True, 'extracted_at': now_iso(now)}, now=now,
+                          workspace=workspace)
         return
-    cursor = store.get_cursors(memory_table, [session_id]).get(session_id) or {}
+    cursor = store.get_cursors(memory_table, [session_id], workspace=workspace).get(session_id) or {}
     done = int(cursor.get('extracted_count') or 0)
     # A cursor past the end means the thread was trimmed client-side: start over on what is there.
     fresh = messages[done:] if done <= len(messages) else messages
@@ -316,20 +376,45 @@ def process_session(message: Mapping[str, Any], now: datetime) -> None:
             block='transcript', source_kind=policy.SOURCE_EXTRACTED,
             source={'type': 'session', 'ref': session_id, 'at': now_iso(now)},
             supporter=store.supporter_hash(owner_sub), owner_sub=owner_sub, allow_personal=True,
-            restricted=is_restricted(owner_sub),
+            restricted=is_restricted(owner_sub, workspace=workspace), workspace=workspace,
+            cited=tuple(cited_ids(fresh)),
         ), now)
         fields.update(last_outcome=outcome.to_dict(), **_tier_fields(reply))
-    store.save_cursor(memory_table, session_id, fields, now=now)
+    store.save_cursor(memory_table, session_id, fields, now=now, workspace=workspace)
+
+
+def _workspaces_table() -> Any:
+    table = get_workspaces_table()
+    if table is None:
+        raise RuntimeError('WORKSPACES_TABLE is not configured')
+    return table
 
 
 # ── Project chats + agent runs ───────────────────────────────────────────────
-def process_text_source(message: Mapping[str, Any], now: datetime) -> None:
+def _learns_in_workspace(workspace: WorkspaceScope, owner: str | None) -> bool:
+    """Whether a text source that names ``workspace`` is learned there: only while the workspace is active (being
+    deleted: nothing is written there again), and, for one with an owner, while that owner still writes there (an
+    editor or an admin, as a session's). An agent run names no owner: its run was bound to the workspace."""
+    if not is_active(_workspaces_table(), workspace.ws):
+        logger.info('A workspace text source whose workspace is no longer active; dropped')
+        return False
+    if owner is not None and stored_role(_workspaces_table(), workspace.ws, owner) not in EDITING_ROLES:
+        logger.info('A workspace text source whose owner no longer writes there; not extracted')
+        return False
+    return True
+
+
+def process_text_source(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
+    """An agent run's journal or a project chat, learned in the scope its message names: a workspace's run
+    (agents/run_memory.py) in that workspace's company memory (``WS#{ws}#MEM#company``), never the deployment's."""
     kind = message.get('kind')
     ref, text = message.get('ref'), message.get('text')
     if not (isinstance(ref, str) and ref and isinstance(text, str) and text.strip()):
         logger.warning('Text-source message without ref or text; skipping')
         return
     owner = message.get('owner_sub') if isinstance(message.get('owner_sub'), str) else None
+    if workspace is not None and not _learns_in_workspace(workspace, owner):
+        return
     agent_id = message.get('agent_id') if isinstance(message.get('agent_id'), str) else None
     is_agent = kind == KIND_AGENT_RUN
     supporter_subject = owner or (f'agent:{agent_id}' if agent_id else f'{kind}:{ref}')
@@ -340,17 +425,16 @@ def process_text_source(message: Mapping[str, Any], now: datetime) -> None:
         supporter=store.supporter_hash(supporter_subject), owner_sub=owner,
         # An agent run produces company knowledge; its owner's personal memory is not its to write.
         allow_personal=not is_agent and owner is not None,
-        restricted=True if owner is None else is_restricted(owner),
+        restricted=True if owner is None else is_restricted(owner, workspace=workspace),
+        workspace=workspace,
+        cited=tuple(cited_ids(text)),
     ), now)
 
 
 # ── Imports ──────────────────────────────────────────────────────────────────
-def import_object_key(import_id: str) -> str:
-    return f'{IMPORT_PREFIX}{import_id}.json'
-
-
-def _read_import_content(import_id: str) -> str:
-    body = get_s3_client().get_object(Bucket=RAW_DATA_BUCKET, Key=import_object_key(import_id))['Body'].read()
+def _read_import_content(import_id: str, workspace: WorkspaceScope | None) -> str:
+    key = store.import_object_key(import_id, workspace=workspace)
+    body = get_s3_client().get_object(Bucket=RAW_DATA_BUCKET, Key=key)['Body'].read()
     payload = json.loads(body)
     content = payload.get('content') if isinstance(payload, dict) else None
     return content if isinstance(content, str) else ''
@@ -362,34 +446,39 @@ def _enqueue(payload: Mapping[str, Any]) -> None:
     get_sqs_client().send_message(QueueUrl=MEMORY_QUEUE_URL, MessageBody=json.dumps(payload))
 
 
-def process_import(message: Mapping[str, Any], now: datetime) -> None:
+def process_import(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
     import_id, chunk = message.get('import_id'), message.get('chunk', 0)
     memory_table = store.get_memory_table()
-    record = store.get_import(memory_table, import_id) if isinstance(import_id, str) else None
+    record = store.get_import(memory_table, import_id, workspace=workspace) if isinstance(import_id, str) else None
     if record is None or not isinstance(import_id, str) or isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0:
         logger.warning('Import message for an unknown import; skipping')
         return
     if int(record.get('chunks_done') or 0) > chunk or record.get('status') in ('completed', 'failed'):
         return  # a re-delivered chunk: already counted
-    chunks = policy.chunk_text(_read_import_content(import_id))
+    if workspace is not None and not is_active(_workspaces_table(), workspace.ws):
+        # Being deleted: no chunk writes there again, and none is queued (its rows are being swept).
+        logger.info('A workspace import whose workspace is no longer active; stopped')
+        return
+    chunks = policy.chunk_text(_read_import_content(import_id, workspace))
     if chunk >= len(chunks):
         store.add_import_counts(memory_table, import_id, {}, {'status': 'completed', 'chunks_total': len(chunks)},
-                                now=now)
+                                now=now, workspace=workspace)
         _notify_import_end(message, import_id)
         return
     outcome, reply = extract_and_write(chunks[chunk], ExtractionSource(
         block='document', source_kind=policy.SOURCE_IMPORT,
         source={'type': 'import', 'ref': import_id, 'at': now_iso(now)},
         supporter=str(record.get('created_by_hash') or store.supporter_hash(f'import:{import_id}')),
+        workspace=workspace,
     ), now)
     last = chunk + 1 >= len(chunks)
     store.add_import_counts(memory_table, import_id, outcome.to_dict(), {
         'status': 'completed' if last else 'processing', 'chunks_total': len(chunks),
         'chunks_done': chunk + 1, **_tier_fields(reply),
-    }, now=now)
+    }, now=now, workspace=workspace)
     if not last:
-        _enqueue({'kind': KIND_IMPORT, 'import_id': import_id, 'chunk': chunk + 1,
-                  **({'notify': message['notify']} if isinstance(message.get('notify'), str) else {})})
+        notify = message['notify'] if isinstance(message.get('notify'), str) else None
+        _enqueue(store.import_message(import_id, chunk + 1, notify, workspace=workspace))
         return
     _notify_import_end(message, import_id)
 
@@ -404,11 +493,16 @@ def _notify_import_end(message: Mapping[str, Any], import_id: str) -> None:
 
 
 # ── Handler ──────────────────────────────────────────────────────────────────
+#: Each kind's processor, called with the message's own workspace by name: each entry is a call that names
+#: ``workspace=``, so the store guard sees every processor get its scope (a bare function as the value would hide it).
 _ROUTES = {
-    KIND_SESSION: process_session,
-    KIND_PROJECT_CHAT: process_text_source,
-    KIND_AGENT_RUN: process_text_source,
-    KIND_IMPORT: process_import,
+    KIND_SESSION: lambda message, now, workspace: process_session(message, now, workspace=workspace),
+    KIND_PROJECT_CHAT: lambda message, now, workspace: process_text_source(message, now, workspace=workspace),
+    KIND_AGENT_RUN: lambda message, now, workspace: process_text_source(message, now, workspace=workspace),
+    KIND_IMPORT: lambda message, now, workspace: process_import(message, now, workspace=workspace),
+    # (8.00.00, G101) a memory whose words an erasure changed, embedded again (shared/memory_reembed.py).
+    memory_reembed.KIND_REEMBED: lambda message, _now, workspace: memory_reembed.process(
+        message, store.get_memory_table(), workspace=workspace),
 }
 
 
@@ -425,7 +519,14 @@ def record_handler(record: SQSRecord) -> None:
     if route is None:
         logger.warning('Memory message of unknown kind; dropping')
         return
-    route(message, datetime.now(UTC))
+    # The workspace the message names (shared/ws_repo.py): one that is there but not a workspace id is refused,
+    # never processed as the deployment's.
+    refused, workspace = message_scope(message)
+    if refused:
+        logger.warning('Memory message names no valid workspace; dropping')
+        metrics.add_metric(name='MemoryMessagesRefused', unit=MetricUnit.Count, value=1)
+        return
+    route(message, datetime.now(UTC), workspace)
 
 
 @instrumented_handler

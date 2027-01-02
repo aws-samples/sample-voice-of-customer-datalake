@@ -43,7 +43,7 @@ from agents.graph import Node, WorkflowError, WorkflowGraph
 from agents.test.document_node_fixtures import AGENT
 from shared.logging import metrics as shared_metrics
 from shared.test.emf_fixtures import cold_start_metric_names
-from shared.test.instrumentation_fixtures import INSTRUMENTED_HANDLER_LAYERS, handler_layers
+from shared.test.instrumentation_fixtures import API_HANDLER_LAYERS, handler_layers
 
 AGENT_ID, RUN_ID = AGENT['agent_id'], 'ar_1'
 IDS = {'agent_id': AGENT_ID, 'run_id': RUN_ID}
@@ -278,9 +278,13 @@ class TestDispatch:
 
     def test_a_needs_human_end_asks_for_a_human(self, seams):
         end = _node('end', title='Escalate', params={'status': 'needs_human'})
-        assert handler._dispatch(AGENT, _run(), end, {}, {}) == _finish_of('needs_human')
-        seams.finished('needs_human', 'Escalate: the workflow asks for a human.',
-                       {'reason': 'end_node', 'node_id': 'a', 'node_title': 'Escalate'})
+        # (8.00.00) a gate: the stop goes to `_guarded`, which meets the AI judge (`_at_gate`) before a person
+        with pytest.raises(handler._Finish) as stop:
+            handler._dispatch(AGENT, _run(), end, {}, {})
+        assert (stop.value.status, stop.value.message, stop.value.needs_human) == (
+            'needs_human', 'Escalate: the workflow asks for a human.',
+            {'reason': 'end_node', 'node_id': 'a', 'node_title': 'Escalate'})
+        seams.append_mate.assert_not_called()
 
     def test_looping_back_to_start_fails(self, seams):
         with pytest.raises(handler._Finish) as stop:
@@ -539,7 +543,7 @@ class TestAdvancingAStep:
         result = {'node_id': 'a', 'status': 'done', 'artifacts': {'project_id': 'p1', 'document_id': 'd9'}}
 
         assert _advance(seams, result) == _finish_of('needs_human')
-        seams.agent_claims.assert_called_with(AGENT)
+        seams.agent_claims.assert_called_with(AGENT, workspace=None)
         seams.get_project.assert_called_once_with('p1', CLAIMS)
         assert seams.append_event.call_args_list[0] == call(
             AGENT_ID, RUN_ID, 'node_failed', VERIFICATION_FAILURE, node_id='a', role='worker',
@@ -619,7 +623,7 @@ class TestResolvingReviewedPins:
 
         assert self._resolve(_node('final_review', title='Final'), 'pass', context) == {
             'project_id': 'p1', 'addressed_pins': []}
-        seams.agent_claims.assert_called_once_with(AGENT)
+        seams.agent_claims.assert_called_once_with(AGENT, workspace=None)
         seams.resolve_addressed.assert_called_once_with(CLAIMS, context)
         seams.append_event.assert_called_once_with(AGENT_ID, RUN_ID, 'decision',
                                                    'Final passed: 2 tester pin(s) resolved.', node_id='a')
@@ -799,8 +803,9 @@ class TestLambdaHandler:
         assert names == {'ColdStart'}
 
     def test_the_handler_wears_the_shared_instrumentation_stack_in_order(self):
-        """`@instrumented_handler`: logger, tracer, metrics, invocation cost, then the function itself."""
-        assert handler_layers(handler.lambda_handler) == INSTRUMENTED_HANDLER_LAYERS
+        """`@with_test_run_tag` outermost (an e2e plan's `test_run`, reset per invocation), then
+        `@instrumented_handler`: logger, tracer, metrics, invocation cost, then the function itself."""
+        assert handler_layers(handler.lambda_handler) == API_HANDLER_LAYERS
 
 
 class TestTheEventIdsReachEveryFinish:

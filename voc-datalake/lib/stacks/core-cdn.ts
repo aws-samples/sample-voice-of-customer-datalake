@@ -1,8 +1,9 @@
 /**
  * VocCoreStack's CloudFront layer: the SPA distribution with its security
- * headers, the CloudFront URL-signing key pair (issue #229), the private
- * /avatars/* and /prototypes/* behaviors, the public /widget/* behavior (the feedback
- * widget customers' pages load), and the design-integrations secret.
+ * headers, the private /avatars/*, /prototypes/* and prototype-draft behaviors
+ * behind the URL-signing trust (issue #229: core-cdn-signing.ts, whose key pair
+ * and the deployment's design-tool tokens are SSM SecureStrings since 8.00.00),
+ * and the public /widget/* behavior (the feedback widget customers' pages load).
  * Created on the stack itself (not a child construct), so logical ids are unchanged.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -10,33 +11,41 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import type * as kms from 'aws-cdk-lib/aws-kms';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as logs from 'aws-cdk-lib/aws-logs';
-import { LOG_RETENTION } from '../utils/log-retention';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
-import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
-import * as cr from 'aws-cdk-lib/custom-resources';
-import * as path from 'path';
-import { acknowledgeNag, acknowledgeNagOnResource } from '../utils/nag-ack';
+import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import {
-  apiSecretsSuppressions,
-  cdkCustomResourceSuppressions,
-  cdnSigningKeySuppressions,
   cloudFrontWafOffSuppressions,
   cloudfrontDefaultCertSuppressions,
 } from '../utils/nag-suppressions';
-import { PROTOTYPE_BASE_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
+import { PROTOTYPE_BASE_CSP, PROTOTYPE_DRAFT_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
 import { realtimeConnectSrc } from '../utils/realtime';
+import { voiceConnectSrc, voicePersonasEnabled } from '../utils/voice-personas';
 import type { DataProtection } from '../utils/data-protection';
+import type { Construct } from 'constructs';
+import { WORKSPACE_AVATAR_OBJECTS } from './core-buckets';
+import { createCdnSigning, type DeploymentParameterNames } from './core-cdn-signing';
+import { addCompanyLogoBehaviors } from './core-cdn-logo';
+import { engineeringAgentsEnabled } from './engineering-broker';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+
+/** The distribution's path patterns for a workspace's prototypes and their drafts (3h-S7), the raw bucket's
+ *  `ws/{ws}/prototypes/…` keys one to one (lambda/shared/prototypes.py `_signed_prototype_path`): exactly one
+ *  workspace id (`WORKSPACE_ID_PATTERN`, 26 `?`), never `*`, which also matches `/` and would reach a path such as
+ *  `/ws/<ws>/raw/prototypes/…` (decision 1, as the grants do). */
+const WORKSPACE_PROTOTYPE_PATH = `/ws/${WORKSPACE_ID_PATTERN}/prototypes/*`;
+const WORKSPACE_PROTOTYPE_DRAFT_PATH = `/ws/${WORKSPACE_ID_PATTERN}/prototypes/*/drafts/*`;
+
+/** The CloudFront path of one workspace id's avatars (3h-S6): `/ws/ws_{26 ?}/avatars/*`, the key pattern itself. */
+export const WORKSPACE_AVATARS_PATH = `/${WORKSPACE_AVATAR_OBJECTS}`;
 
 /**
- * The CDN path of an uploaded company logo, signed-only like `/avatars/*`. It matches the shape of an upload's
- * key, `company-context/design/logo_<12 characters>.<any extension>` (shared/company_logo.py
- * `_UPLOADED_LOGO_KEY_RE`), so a design reference's `logo_preview_*` image is never served. The exact rule
- * (12 hex, png/jpg/webp) is the signer's (lambda/auth/logo_signing.py UPLOADED_LOGO_KEY): only such a key is
- * ever signed.
+ * Where the SPA's forms may post (`form-action`): the app itself and, with the engineering agents on (7.45.00), the one
+ * origin `https://github.com`, the target of the GitHub App manifest form (Agents → Connections: the browser posts the
+ * server's manifest to github.com's "new App" page; no other form leaves the app). Without them, the app alone.
  */
-export const COMPANY_LOGO_PATH_PATTERN = '/company-context/design/logo_????????????.*';
+function spaFormActions(scope: Construct): string {
+  return engineeringAgentsEnabled(scope) ? "'self' https://github.com" : "'self'";
+}
 
 /** The public feedback widget's behavior (`/widget/feedback-widget.js`, frontend/widgetAssetPlugin.ts). */
 export const WIDGET_PATH_PATTERN = '/widget/*';
@@ -62,14 +71,18 @@ export interface CdnInputs {
    * with `-c enableWaf=true` / performanceTier (lib/utils/waf.ts). Absent = no WAF (the default, tenet 7).
    */
   webAclArn?: string;
+  /** The deployment's two SecureStrings' names (core-cdn-signing.ts). */
+  parameterNames: DeploymentParameterNames;
 }
 
 export interface CoreCdn {
   frontendDistribution: cloudfront.Distribution;
   frontendDomainName: string;
-  cdnSigningSecretArn: string;
+  /** The CloudFront URL-signing key pair's SSM SecureString (`/[<prefix>-]voc/cdn/signing-key`). */
+  cdnSigningParameterName: string;
   cdnSigningKeyPairId: string;
-  designIntegrationsSecretArn: string;
+  /** The deployment's design-tool tokens' SSM SecureString (`/[<prefix>-]voc/design/integrations`). */
+  designIntegrationsParameterName: string;
   avatarsCdnUrl: string;
   prototypesCdnUrl: string;
 }
@@ -82,6 +95,11 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   // CLOUDFRONT DISTRIBUTIONS
   // ============================================
   
+  // The voice personas (on by default where Nova Sonic runs, 7.69.00, docs/voice-personas.md): the SPA connects to the AgentCore
+  // Runtime's WebSocket host, named explicitly (CSP3 lets an https: source match wss:, not every older browser does),
+  // and may ask for the microphone on its own origin. Without the flag both headers stay exactly as they were.
+  const voice = voicePersonasEnabled(stack);
+  const voiceConnect = voice ? ` ${voiceConnectSrc(stack.region)}` : '';
   // The SPA's security headers. The public widget's policy (WidgetHeadersPolicy, below) carries them too.
   const spaSecurityHeaders: cloudfront.ResponseSecurityHeadersBehavior = {
     contentSecurityPolicy: {
@@ -93,7 +111,7 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
       // the /prototypes/* behavior's own PrototypeHeadersPolicy (script-src 'unsafe-inline')
       // still governs script execution inside that framed document; this only permits the
       // cross-document load itself.
-      contentSecurityPolicy: `default-src 'none'; font-src 'self' data:; img-src 'self' data:; script-src 'self';manifest-src 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'unsafe-inline' 'self'; object-src 'none'; frame-src 'self'; connect-src 'self' https://*.amazoncognito.com https://*.amazonaws.com ${realtimeConnectSrc(stack.region)}; form-action 'self'; upgrade-insecure-requests; frame-ancestors 'none'; base-uri 'none';`,
+      contentSecurityPolicy: `default-src 'none'; font-src 'self' data:; img-src 'self' data:; script-src 'self';manifest-src 'self'; style-src 'unsafe-inline' 'self'; style-src-elem 'unsafe-inline' 'self'; object-src 'none'; frame-src 'self'; connect-src 'self' https://*.amazoncognito.com https://*.amazonaws.com ${realtimeConnectSrc(stack.region)}${voiceConnect}; form-action ${spaFormActions(stack)}; upgrade-insecure-requests; frame-ancestors 'none'; base-uri 'none';`,
       override: true,
     },
     contentTypeOptions: { override: true },
@@ -111,14 +129,16 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   };
   // Nothing in the app uses these features (passkeys need only publickey-credentials, left at its
   // same-origin default); denying them limits what an injected script or framed page could ask for.
-  const permissionsPolicy: cloudfront.ResponseCustomHeader = {
+  const permissions = (microphone: string): cloudfront.ResponseCustomHeader => ({
     header: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()',
+    value: `camera=(), microphone=${microphone}, geolocation=(), payment=(), usb=(), serial=(), bluetooth=()`,
     override: true,
-  };
+  });
+  // The public widget never asks for the microphone, whatever the flag.
+  const permissionsPolicy = permissions('()');
   const securityHeadersPolicy = new cloudfront.ResponseHeadersPolicy(stack, 'SecurityHeadersPolicy', {
     securityHeadersBehavior: spaSecurityHeaders,
-    customHeadersBehavior: { customHeaders: [permissionsPolicy] },
+    customHeadersBehavior: { customHeaders: [voice ? permissions('(self)') : permissionsPolicy] },
   });
 
   // The SPA bucket's origin: the app's pages (default behavior) and the public widget file (/widget/*) read through
@@ -200,121 +220,9 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   // page. They are now restricted to a trusted key group, so a viewer needs
   // a signature the already-authenticated API mints per request.
   //
-  // The keypair is generated at DEPLOY time by a custom resource which writes
-  // the private half straight to Secrets Manager and returns only the public
-  // half. Generating at SYNTH time would break the deterministic-synth
-  // guarantee that core-stack.test.ts asserts, and a KMS asymmetric key
-  // cannot stand in — kms:Sign has no SHA-1 option and CloudFront requires
-  // RSA-SHA1. CloudFormation still owns the PublicKey and KeyGroup below, so
-  // their create/update/delete ordering is not hand-rolled.
-  const cdnSigningSecret = new secretsmanager.Secret(stack, 'CdnSigningKeySecret', {
-    secretName: ctx.uniqueName('voc-cdn-signing-key'),
-    description: 'RSA private key that signs CloudFront URLs for /avatars/* and /prototypes/*',
-    encryptionKey: kmsKey,
-    removalPolicy: cdk.RemovalPolicy.DESTROY,
-  });
-
-  const cdnSigningKeysLambda = new lambda.Function(stack, 'CdnSigningKeysLambda', {
-    functionName: ctx.uniqueName('voc-cdn-signing-keys'),
-    runtime: lambda.Runtime.NODEJS_26_X,
-    architecture: lambda.Architecture.ARM_64,
-    handler: 'cdn_signing_keys.handler',
-    // Node rather than Python: crypto.generateKeyPairSync is stdlib, so this
-    // needs no layer. Python would need `cryptography`, i.e. Docker bundling
-    // in CoreStack. Real, unit-tested file (lib/stacks/cdn-signing-keys.test.ts).
-    //
-    // fromAsset, NOT fromInline: at ~7KB this handler is comfortably past the
-    // widely-cited 4096-character ceiling for an inline `Code.ZipFile`. In
-    // practice CloudFormation accepted it and aws-cdk-lib 2.261.0 does not
-    // check the limit at all, so the inline version deployed fine — but that
-    // is undocumented tolerance, and this is a sample repo other people deploy
-    // into their own accounts. An asset removes the question, and removes the
-    // trap where adding a comment to the handler breaks a deploy.
-    code: lambda.Code.fromAsset(path.join(__dirname, '../../lambda/custom_resources'), {
-      // Ship only the Node handler. The directory also holds the Python
-      // admin-bootstrap handler and its pytest suite, which would otherwise
-      // be packaged into this function's zip.
-      //
-      // These patterns match AT ANY DEPTH, not just the top level: the default
-      // IgnoreMode.GLOB uses .gitignore semantics, where a pattern containing
-      // no slash matches by basename anywhere in the tree. Verified by staging
-      // a nested `.py` and confirming it was excluded, so `**/*.py` is not
-      // needed. The deployed zip contains exactly one file.
-      exclude: ['*.py', '*.d.ts', 'test', '__pycache__'],
-    }),
-    timeout: cdk.Duration.minutes(1),
-    // 256, not the 128 default: production measured 78.9% of 128 MB and a 4.4 s
-    // run of pure CPU (generateKeyPairSync), over the 70% memory/CPU rule.
-    // Lambda CPU scales with memory, so this also halves the keygen time.
-    memorySize: 256,
-    description: 'Generates the CloudFront URL-signing keypair once, then reuses it',
-    logGroup: new logs.LogGroup(stack, 'CdnSigningKeysLambdaLogs', {
-      retention: LOG_RETENTION,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    }),
-  });
-  // GetSecretValue is what makes the handler idempotent (reuse over rotate);
-  // PutSecretValue writes the generated key.
-  // Safe to use the L2 grants here: this Lambda is in THIS stack, so the
-  // KMS key-policy statement they add names a same-stack role and creates no
-  // cross-stack cycle (unlike the API stack's roles — see cdnSigningSecretArn).
-  cdnSigningSecret.grantRead(cdnSigningKeysLambda);
-  cdnSigningSecret.grantWrite(cdnSigningKeysLambda);
-  const cdnSigningSecretArn = cdnSigningSecret.secretArn;
-
-  // Figma / GitHub tokens for the design system (docs/company-context.md).
-  // Starts as `{}`; PUT /settings/design-integrations writes it, and GET only
-  // ever reports `{figma: bool, github: bool}`. Deleted with the stack like
-  // the rest of the platform's data; an admin re-enters the tokens after a
-  // redeploy.
-  const designIntegrationsSecret = new secretsmanager.Secret(stack, 'DesignIntegrationsSecret', {
-    secretName: ctx.uniqueName('voc/design-integrations'),
-    description: 'Figma and GitHub tokens the design system reads designs and tokens with (write-only via the settings API)',
-    encryptionKey: kmsKey,
-    secretObjectValue: {},
-    removalPolicy: ctx.dataProtection.removalPolicy,
-  });
-  acknowledgeNagOnResource(designIntegrationsSecret, apiSecretsSuppressions);
-  const designIntegrationsSecretArn = designIntegrationsSecret.secretArn;
-
-  const cdnSigningKeysProvider = new cr.Provider(stack, 'CdnSigningKeysProvider', {
-    onEventHandler: cdnSigningKeysLambda,
-    // Same reasoning as AdminBootstrapProvider: at INFO the provider
-    // framework logs the whole custom-resource response to CloudWatch. The
-    // response carries only the PUBLIC key, but keeping this at FATAL means a
-    // future field added to Data cannot leak by default.
-    frameworkLambdaLoggingLevel: lambda.ApplicationLogLevel.FATAL,
-    logGroup: new logs.LogGroup(stack, 'CdnSigningKeysProviderLogs', {
-      retention: LOG_RETENTION,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    }),
-  });
-
-  const cdnSigningKeys = new cdk.CustomResource(stack, 'CdnSigningKeys', {
-    serviceToken: cdnSigningKeysProvider.serviceToken,
-    resourceType: 'Custom::CdnSigningKeys',
-    properties: {
-      SecretId: cdnSigningSecret.secretArn,
-    },
-  });
-
-  acknowledgeNagOnResource(cdnSigningSecret, cdnSigningKeySuppressions);
-  acknowledgeNag(
-    cdnSigningKeysProvider.node.findChild('framework-onEvent'),
-    cdkCustomResourceSuppressions,
-  );
-
-  // The L2 PublicKey validates the PEM prefix only for resolved strings, so
-  // an unresolved custom-resource attribute is accepted here by design.
-  const cdnSigningPublicKey = new cloudfront.PublicKey(stack, 'CdnSigningPublicKey', {
-    encodedKey: cdnSigningKeys.getAttString('PublicKeyPem'),
-    comment: 'Signs /avatars/* and /prototypes/* URLs',
-  });
-  const cdnSigningKeyGroup = new cloudfront.KeyGroup(stack, 'CdnSigningKeyGroup', {
-    items: [cdnSigningPublicKey],
-    comment: 'Viewers must present a signature for the private CDN paths',
-  });
-  const cdnSigningKeyPairId = cdnSigningPublicKey.publicKeyId;
+  // The key pair and the design-tool tokens are SSM SecureStrings (8.00.00, G151; core-cdn-signing.ts), the key pair
+  // minted at deploy time by the CdnSigningKeys custom resource, which also copies the old secrets once.
+  const { keyGroup: cdnSigningKeyGroup, keyPairId: cdnSigningKeyPairId } = createCdnSigning(ctx, kmsKey, inputs.parameterNames);
 
   // Avatars served from the same distribution under /avatars/* path
   // This avoids CSP issues (same-origin) and eliminates the need for a separate distribution
@@ -335,12 +243,17 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
     cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
     trustedKeyGroups: [cdnSigningKeyGroup],
   };
-  frontendDistribution.addBehavior(
-    '/avatars/*',
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
-    signedPathBehavior,
-  );
+  const avatarsOrigin = origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket);
+  frontendDistribution.addBehavior('/avatars/*', avatarsOrigin, signedPathBehavior);
+  // A workspace's avatars (3h-S6, docs/multi-workspace.md): `ws/{ws}/avatars/…` of the same bucket, the path mapping
+  // 1:1 to the key, signed exactly as /avatars/*. One workspace id per pattern (the maintainers' 3h decision 1:
+  // `ws_` and its 26 `?`, each one character, so no other segment matches), never `/ws/*`, which would put every
+  // workspace object behind one behaviour. The signature stays the fence: the API signs only an avatar key of the
+  // reader's own workspace (shared/avatar.py `get_avatar_cdn_url`).
+  frontendDistribution.addBehavior(WORKSPACE_AVATARS_PATH, avatarsOrigin, signedPathBehavior);
   const avatarsCdnUrl = `https://${frontendDomainName}/avatars`;
+  // The uploaded company logos, the deployment's and a workspace's, for the invitation email (core-cdn-logo.ts).
+  addCompanyLogoBehaviors(frontendDistribution, avatarsOrigin, signedPathBehavior);
 
   // Prototypes served from the same distribution under /prototypes/* with their
   // OWN response-headers policy that permits inline <script>/<style>. Bedrock
@@ -384,29 +297,59 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
     runtime: cloudfront.FunctionRuntime.JS_2_0,
     comment: 'Prototype CSP: base policy, plus connect-src for its own pin submit URL',
   });
+  // Prototype DRAFTS (`prototypes/{project}/drafts/{job}.html`, docs/prototype-builder.md
+  // part 2): model HTML no editor has applied yet. Added BEFORE /prototypes/*, because
+  // CloudFront takes the first behaviour whose pattern matches and /prototypes/* matches a
+  // draft too: a draft must never get the live policy. Same origin, key group and cache as
+  // a live prototype (a draft key is write-once too), its own narrower policy
+  // (PROTOTYPE_DRAFT_CSP: no allow-popups, no connect-src), and NO viewer-response function,
+  // so nothing can widen it; `override: true` because no function owns the header here.
+  const prototypeDraftHeadersPolicy = new cloudfront.ResponseHeadersPolicy(stack, 'PrototypeDraftHeadersPolicy', {
+    securityHeadersBehavior: {
+      contentSecurityPolicy: { contentSecurityPolicy: PROTOTYPE_DRAFT_CSP, override: true },
+      contentTypeOptions: { override: true },
+    },
+  });
+  // One origin object for both behaviours: CloudFront binds it once, so a draft is read
+  // through exactly the origin (and origin access control) a live prototype is.
+  const prototypesOrigin = origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket);
+  frontendDistribution.addBehavior(
+    '/prototypes/*/drafts/*',
+    prototypesOrigin,
+    { ...signedPathBehavior, responseHeadersPolicy: prototypeDraftHeadersPolicy },
+  );
   frontendDistribution.addBehavior(
     '/prototypes/*',
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
+    prototypesOrigin,
     {
       ...signedPathBehavior, // prototypes are immutable per doc_id, so the same cache policy fits
       responseHeadersPolicy: prototypeHeadersPolicy,
       functionAssociations: [{ function: prototypeCspFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE }],
     },
   );
+  // A workspace's prototypes and drafts (3h-S7): `ws/{ws}/prototypes/…` in the raw bucket, served on the same domain
+  // under the same path (lambda/shared/prototypes.py signs `/ws/{ws}/prototypes/…`), with exactly the deployment's
+  // options: the signed path (no URL is served unsigned; the projects API signs only its request's own workspace's
+  // keys), the same origin, the same two policies and, on the live one, the same CSP function, which opens a
+  // connect-src only for the form scoped to the workspace and the document in the path (lib/utils/prototype-csp.ts).
+  // The draft's behaviour comes first, as above. One workspace id per pattern, never `/ws/*`.
+  frontendDistribution.addBehavior(
+    WORKSPACE_PROTOTYPE_DRAFT_PATH,
+    prototypesOrigin,
+    { ...signedPathBehavior, responseHeadersPolicy: prototypeDraftHeadersPolicy },
+  );
+  frontendDistribution.addBehavior(
+    WORKSPACE_PROTOTYPE_PATH,
+    prototypesOrigin,
+    {
+      ...signedPathBehavior,
+      responseHeadersPolicy: prototypeHeadersPolicy,
+      functionAssociations: [{ function: prototypeCspFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE }],
+    },
+  );
   const prototypesCdnUrl = `https://${frontendDomainName}/prototypes`;
 
-  // The uploaded company logo (Company → Design system), signed like avatars, so the invitation email
-  // (lambda/auth/user_messages.py) can show it: Cognito's 20,000-character message cap rules out an inline
-  // image, and a presigned S3 URL dies with the trigger's session credentials. The pattern matches the shape
-  // of an upload's key (`logo_<12>.<ext>`; the signer checks 12 hex and png/jpg/webp), never a reference's
-  // `logo_preview_*`; each upload has a new key, so the shared cache policy (no in-place overwrite) holds.
-  frontendDistribution.addBehavior(
-    COMPANY_LOGO_PATH_PATTERN,
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
-    signedPathBehavior,
-  );
-
-  // ── The public feedback widget (7.04.00; docs/feedback-forms.md, "The script embed") ──
+  // ── The public feedback widget (7.55.01; docs/feedback-forms.md, "The script embed") ──
   // `/widget/feedback-widget.js` is the one file of this distribution customers' own pages load
   // (`<script src="https://<this-domain>/widget/feedback-widget.js">`, the Share tab's script embed). It is public
   // BY DESIGN, like the login page: anyone may fetch it anonymously, and no key group or auth goes on it (a gate
@@ -455,7 +398,8 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
   });
 
   return {
-    frontendDistribution, frontendDomainName, cdnSigningSecretArn, cdnSigningKeyPairId,
-    designIntegrationsSecretArn, avatarsCdnUrl, prototypesCdnUrl,
+    frontendDistribution, frontendDomainName, cdnSigningParameterName: inputs.parameterNames.cdnSigningKey,
+    cdnSigningKeyPairId, designIntegrationsParameterName: inputs.parameterNames.designIntegrations, avatarsCdnUrl,
+    prototypesCdnUrl,
   };
 }

@@ -18,6 +18,9 @@ from dynamodb_query_fixtures import partition_of
 from handler_events_fixtures import call_route
 
 from shared.api import clear_categories_cache
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 BARRIER_TIMEOUT_S = 5
 

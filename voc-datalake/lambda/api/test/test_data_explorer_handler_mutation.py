@@ -43,15 +43,21 @@ from moto_helpers import CATEGORY_EDIT_ITEM as ITEM
 from moto_helpers import invoke, rest_event, seeded_category_edit_tables
 
 import data_explorer_handler as h
-from shared.test.clock import frozen_clock
+from shared.exceptions import ServiceError
+from shared.test.clock import frozen_clock, held_now
+from shared.test.deployment_tables import empty_deployment_tables  # noqa: F401 - a fixture, by its name
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 from shared.test.source_profile_fixtures import no_source_profiles
+
+pytestmark = pytest.mark.usefixtures('empty_deployment_tables')
 
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 
 BUCKET = 'test-raw-data-bucket'
 QUEUE_URL = 'https://sqs.us-east-1.amazonaws.com/123456789012/test-queue'
 MIB = 1024 * 1024
+#: (7.604.00) the queued time a save stamps (``shared.queued_stamp.now_iso`` frozen).
+STAMPED = '2026-12-15T12:00:00+00:00'
 
 
 def _get(api_gateway_event, lambda_context, path, **query):
@@ -84,7 +90,7 @@ class TestTheColdStartModuleState:
         assert (h.RAW_DATA_BUCKET, h.FEEDBACK_TABLE, h.PROCESSING_QUEUE_URL) == (
             BUCKET, 'test-feedback', QUEUE_URL)
         assert h.RAW_PREFIX == 'raw/'
-        assert frozenset({'PreconditionFailed', 'ConditionalRequestConflict'}) == h._OBJECT_EXISTS_ERROR_CODES
+        assert frozenset({'PreconditionFailed', 'ConditionalRequestConflict'}) == h.S3_CONDITIONAL_WRITE_CONFLICTS
         assert h._IMAGE_EXTENSIONS == ('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico')
         assert h._MAX_PREVIEW_BYTES == 1048576
         assert h._TRUNCATION_MARKER == '\n\n... [truncated - file too large]'
@@ -154,14 +160,31 @@ class TestReadOnlyPrefixes:
             h._reject_read_only_prefix('prototypes/p1/x.html')
         assert str(info.value) == 'Generated prototypes are read-only in Data Explorer'
 
-    @pytest.mark.parametrize('key', ['raw/prototypes/x', 'prototype/x', 'Prototypes/x', '', 'raw/silver/x', 'silverx/a'])
-    def test_only_the_prototypes_and_silver_prefixes_are_read_only(self, key):
+    @pytest.mark.parametrize('key', ['raw/prototypes/x', 'prototype/x', 'Prototypes/x', '', 'raw/silver/x', 'silverx/a',
+                                     'raw/engineering/x', 'engineeringx/a', 'engineering'])
+    def test_only_the_prototypes_silver_and_engineering_prefixes_are_read_only(self, key):
         assert h._reject_read_only_prefix(key) is None
+
+    @pytest.mark.parametrize('key', ['engineering/cache/c1/' + 'a' * 40 + '/g1/READY', 'engineering/x'])
+    def test_an_engineering_key_is_refused_with_its_own_wording(self, key):
+        with pytest.raises(h.ValidationError) as info:
+            h._reject_read_only_prefix(key)
+        assert str(info.value) == 'Engineering files (engineering/) are read-only in Data Explorer'
 
     def test_a_kept_feedback_version_is_refused_with_its_own_wording(self):
         with pytest.raises(h.ValidationError) as info:
             h._reject_read_only_prefix('silver/web/f1/20261105T000000000000Z-abcd1234.json')
         assert str(info.value) == 'Feedback history (silver/) is read-only in Data Explorer'
+
+    def test_a_quarantined_message_is_refused_with_its_own_wording(self):
+        """8.00.00, G210: shared/quarantine.py's keys are the ingestors' own."""
+        with pytest.raises(h.ValidationError) as info:
+            h._reject_read_only_prefix('quarantine/web/2026/01/01/f1/0123456789abcdef.json')
+        assert str(info.value) == 'Quarantined messages (quarantine/) are read-only in Data Explorer'
+
+    @pytest.mark.parametrize('key', ['raw/quarantine/x', 'quarantinex/a', 'quarantine'])
+    def test_only_the_quarantine_folder_itself_is_read_only(self, key):
+        assert h._reject_read_only_prefix(key) is None
 
     @pytest.mark.parametrize(('key', 'is_raw'), [
         ('raw/a.json', True), ('raw/', True), ('raw', False), ('Raw/a', False), ('imports/raw/a', False),
@@ -505,6 +528,13 @@ class TestSavingAnObject:
         assert body == {'success': False, 'error': 'File key is required'}
         s3.put_object.assert_not_called()
 
+    def test_a_planted_checkout_cache_marker_is_refused_and_never_written(self, s3, api_gateway_event, lambda_context):
+        response, body = _put(api_gateway_event, lambda_context, '/data-explorer/s3',
+                              {'key': 'engineering/cache/c1/' + 'a' * 40 + '/g1/READY', 'content': '{}'})
+        assert response['statusCode'] == 400
+        assert body == {'success': False, 'error': 'Engineering files (engineering/) are read-only in Data Explorer'}
+        s3.put_object.assert_not_called()
+
     def test_an_existing_raw_object_is_a_409_with_the_exact_wording(self, s3, api_gateway_event, lambda_context):
         s3.put_object.side_effect = _client_error('PreconditionFailed')
         response, body = _put(api_gateway_event, lambda_context, '/data-explorer/s3', {'key': 'raw/a', 'content': 'x'})
@@ -536,18 +566,40 @@ class TestSavingAnObject:
 
     @pytest.mark.usefixtures('s3')
     def test_sync_queues_the_parsed_object_stamped_with_its_s3_uri(self, sqs, api_gateway_event, lambda_context):
-        with patch.object(h.logger, 'info') as info:
+        with patch.object(h.logger, 'info') as info, patch('shared.queued_stamp.now_iso', return_value=STAMPED):
             response, body = _put(api_gateway_event, lambda_context, '/data-explorer/s3', {
-                'key': 'raw/webscraper/a.json', 'content': {'feedback_id': 'f1', 'text': 't'}, 'sync_to_dynamo': True,
+                'key': 'raw/webscraper/a.json', 'content': {'feedback_id': 'f1', 'text': 't',
+                                                            'ingested_at': '2026-01-01T00:00:00+00:00'},
+                'sync_to_dynamo': True,
             })
         assert response['statusCode'] == 200
         assert body == {'success': True, 'message': 'File saved', 'key': 'raw/webscraper/a.json', 'synced': True}
-        sqs.send_message.assert_called_once_with(
-            QueueUrl=QUEUE_URL,
-            MessageBody=json.dumps({'feedback_id': 'f1', 'text': 't', 'pii_policy_applied': 'allow',
-                                    's3_raw_uri': f's3://{BUCKET}/raw/webscraper/a.json'}),
-        )
+        ((), sent) = sqs.send_message.call_args
+        queued = json.loads(sent['MessageBody'])
+        # (7.604.00) stamped with its queued time (shared/queued_stamp.py) over the saved file's, for the processor's
+        # erased-item rule
+        stamped = queued.pop('ingested_at')
+        assert stamped == STAMPED
+        # (8.00.00, G208: a field the queue's schema does not declare, here the file's `feedback_id`, is folded into
+        # the metadata before the source policy reads it)
+        assert (sent['QueueUrl'], queued) == (QUEUE_URL, {
+            'text': 't', 'metadata': {'feedback_id': 'f1'}, 'pii_policy_applied': 'allow',
+            's3_raw_uri': f's3://{BUCKET}/raw/webscraper/a.json'})
         info.assert_any_call('Sent new raw object to the processing queue')
+
+    @pytest.mark.usefixtures('s3')
+    @pytest.mark.parametrize('named', ['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', None])
+    def test_the_content_never_chooses_a_workspace(self, sqs, named, api_gateway_event, lambda_context):
+        """A body naming `workspace_id` (a real id, or null) is queued without it: deployment-wide, as every API
+        message is until the API moves onto workspaces (docs/multi-workspace.md)."""
+        response, _ = _put(api_gateway_event, lambda_context, '/data-explorer/s3', {
+            'key': 'raw/webscraper/a.json', 'sync_to_dynamo': True,
+            'content': {'feedback_id': 'f1', 'text': 't', 'workspace_id': named},
+        })
+        assert response['statusCode'] == 200
+        queued = json.loads(sqs.send_message.call_args.kwargs['MessageBody'])
+        assert 'workspace_id' not in queued
+        assert queued['text'] == 't'
 
     @pytest.mark.usefixtures('s3')
     def test_sync_defaults_to_the_raw_data_bucket_when_none_is_named(self, sqs, api_gateway_event, lambda_context):
@@ -634,7 +686,8 @@ def _stamp(at: str, kind: str = 'admin', sub: str | None = None) -> dict:
 class TestTheFeedbackWrite:
     @pytest.fixture
     def table(self):
-        with patch.object(h, 'dynamodb') as resource:
+        # The version kept before each edit stands in here (8.00.00: kept first; its own suites write it to moto).
+        with patch.object(h, 'dynamodb') as resource, patch.object(h, 'keep_before_edit'):
             table = table_behind(resource)
             table.get_item.return_value = {'Item': {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'category': 'delivery'}}
             table.update_item.return_value = {}
@@ -678,14 +731,15 @@ class TestTheFeedbackWrite:
         assert {c.args for c in frozen_now.now.call_args_list} == {(UTC,)}
 
     def test_updated_at_is_an_aware_utc_iso_timestamp(self, table, api_gateway_event, lambda_context):
-        self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 5})
+        with held_now() as now:
+            self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 5})
         stamp = _assigned(table[1].update_item.call_args.kwargs)['updated_at']
         parsed = datetime.fromisoformat(stamp)
         assert parsed.tzinfo is not None
         offset = parsed.utcoffset()
         assert offset is not None
         assert offset.total_seconds() == 0
-        assert abs((datetime.now(UTC) - parsed).total_seconds()) < 60
+        assert stamp == now.isoformat()
 
     @pytest.mark.parametrize(('field', 'value', 'stored'), [
         ('original_text', 'v', 'v'), ('normalized_text', 'v', 'v'), ('problem_summary', 'v', 'v'),
@@ -747,8 +801,9 @@ class TestTheFeedbackWrite:
         assert response['statusCode'] == 200
         mock_table.query.assert_called_once_with(
             IndexName='gsi4-by-feedback-id',
-            KeyConditionExpression='feedback_id = :fid',
-            ExpressionAttributeValues={':fid': 'f1'},
+            KeyConditionExpression='#fid = :fid',
+            ExpressionAttributeNames={'#fid': 'gsi4pk'},
+            ExpressionAttributeValues={':fid': 'FEEDBACK#f1'},
             Limit=1,
         )
         mock_table.get_item.assert_called_once_with(Key={'pk': 'SOURCE#x', 'sk': 'FEEDBACK#f1'}, ConsistentRead=True)
@@ -778,13 +833,20 @@ class TestTheFeedbackWrite:
         assert response['statusCode'] == 404
         assert body == {'success': False, 'error': 'Feedback not found'}
 
-    def test_a_change_that_landed_after_the_read_is_a_409_and_keeps_no_version(
+    def test_a_change_that_landed_after_the_read_is_a_409_after_its_version_was_kept(
             self, table, api_gateway_event, lambda_context):
+        """8.00.00: the version is kept first (no edit without it), so a refused edit leaves the copy as read."""
         table[1].update_item.side_effect = _client_error('ConditionalCheckFailedException', 'UpdateItem')
         with patch.object(h, 'keep_before_edit') as keep:
             response, _ = self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 1})
         assert response['statusCode'] == 409
-        keep.assert_not_called()
+        keep.assert_called_once()
+
+    def test_an_edit_whose_version_cannot_be_kept_is_not_made(self, table, api_gateway_event, lambda_context):
+        with patch.object(h, 'keep_before_edit', side_effect=ServiceError('no history')):
+            response, _ = self._save(api_gateway_event, lambda_context, {'source_platform': 'web', 'rating': 1})
+        assert response['statusCode'] == 500
+        table[1].update_item.assert_not_called()
 
     def test_the_condition_names_the_change_stamp_that_was_read(self, table, api_gateway_event, lambda_context):
         table[1].get_item.return_value = {'Item': {'pk': 'SOURCE#web', 'sk': 'FEEDBACK#f1', 'category': 'delivery',

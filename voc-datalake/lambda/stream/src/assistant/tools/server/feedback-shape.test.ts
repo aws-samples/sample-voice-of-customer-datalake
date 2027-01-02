@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toFeedbackSource } from './feedback-shape.js';
+import { summarizeFeedback, toFeedbackSource } from './feedback-shape.js';
 
 const STORED_OVERRIDE = {
   previous_category: 'delivery',
@@ -39,5 +39,21 @@ describe('updated_by on source cards', () => {
 
   it('drops a malformed stamp', () => {
     expect(toFeedbackSource({ feedback_id: 'f1', updated_by: 'sub-secret' })).toStrictEqual({ feedback_id: 'f1' });
+  });
+});
+
+describe('the dates a model reads (7.614.00: the chat called review dates "imported on")', () => {
+  it('names the review date and the import date each by what it is, never by the stored keys', () => {
+    const summary = summarizeFeedback({
+      feedback_id: 'f1', source_created_at: '2026-03-02T10:00:00Z', date: '2026-12-17', original_text: 'Late again',
+    });
+    expect(summary).toStrictEqual({
+      feedback_id: 'f1', review_date: '2026-03-02T10:00:00Z', imported_on: '2026-12-17', original_text: 'Late again',
+    });
+  });
+
+  it('leaves a date the record lacks out', () => {
+    expect(summarizeFeedback({ feedback_id: 'f1', date: '2026-12-17' }))
+      .toStrictEqual({ feedback_id: 'f1', imported_on: '2026-12-17' });
   });
 });

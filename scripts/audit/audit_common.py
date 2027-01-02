@@ -20,6 +20,7 @@ contract), so the detectors of both languages read and report alike.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -54,6 +55,15 @@ class AuditError(Exception):
 
 
 # ---- paths and globs ------------------------------------------------------------------------------------------
+
+#: A function definition, plain or async.
+FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+def functions_in(tree: ast.AST) -> list[FunctionNode]:
+    """Every function definition in ``tree``, nested ones included, in ``ast.walk`` order."""
+    return [node for node in ast.walk(tree) if isinstance(node, FunctionNode)]
+
 
 def is_test_path(rel: str | Path) -> bool:
     """True for test modules, specs, test-support folders, fixtures and dev mocks."""
