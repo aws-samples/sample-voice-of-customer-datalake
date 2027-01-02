@@ -37,10 +37,10 @@ export const BOARD_WRITES_POLICY_ID = 'EngineeringBoardWritesPolicy';
 
 /** (Stream A5) A run's audit partition's family under its scope, where its history rows (`RUNLOG#`, `TASKLOG#`) are
  *  written since 8.00.00. LOCKSTEP with lambda/engineering/run_history.py `RUN_HISTORY_FAMILY`. */
-export const RUN_HISTORY_FAMILY = 'AUDIT#engineering#run';
+const RUN_HISTORY_FAMILY = 'AUDIT#engineering#run';
 
 /** The runs' audit partitions under each scope a grant names (`default` and one workspace id's exact shape). */
-export function runHistoryPartitions(scope: IConstruct): string[] {
+function runHistoryPartitions(scope: IConstruct): string[] {
   return engineeringFamilyPartitions(scope, RUN_HISTORY_FAMILY);
 }
 

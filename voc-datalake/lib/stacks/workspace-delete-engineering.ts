@@ -49,7 +49,7 @@ export function engineeringAgentPartitionsOf(workspace: string): string[] {
 /** (8.00.00, stream A2) voc-agents: `workspace`'s connections' audit partition (lambda/shared/
  * engineering_agents_partitions.py `connections_audit_pk`), an audit partition the hard delete keeps and the export
  * reads. */
-export function engineeringConnectionsAuditPartitionOf(workspace: string): string {
+function engineeringConnectionsAuditPartitionOf(workspace: string): string {
   return `WS#${workspace}#AUDIT#engineering#connections`;
 }
 

@@ -89,7 +89,7 @@ export const AGENTS_ENGINEERING_WRITES_POLICY_ID = 'AgentsApiEngineeringWritesPo
  *  (engineering/skills/store.py `_log_pk`, engineering/registry/cards.py `_log_pk`), and (stream A4) the connections'
  *  knowledge audit partitions (engineering/knowledge/store.py `knowledge_log_pk`) and the agents' memory's repository
  *  and role scopes' people's decisions (engineering/agent_memory/store.py `_log_pk`). */
-export const ENGINEERING_HISTORY_FAMILIES = ['AUDIT#engineering#skill', 'AUDIT#engineering#card',
+const ENGINEERING_HISTORY_FAMILIES = ['AUDIT#engineering#skill', 'AUDIT#engineering#card',
   'AUDIT#engineering#knowledge', 'AUDIT#engineering#memory'] as const;
 /** (8.00.00, G139) The Agents API role's VocCoreStack policy holding its write audit put (lib/utils/write-audit-grants.ts),
  *  on every build. */
@@ -135,7 +135,7 @@ export interface AssistantLambdas {
 /** (8.00.00, stream A3) The skills' and cards' history partitions under each scope an engineering grant names, and
  *  (stream A4) each connection's knowledge audit partition (a pack's, the tenets' decisions' and the docs' log rows:
  *  lambda/engineering/knowledge/store.py `knowledge_log_pk`). */
-export function engineeringHistoryPartitions(scope: IConstruct): string[] {
+function engineeringHistoryPartitions(scope: IConstruct): string[] {
   return ENGINEERING_HISTORY_FAMILIES.flatMap((family) => engineeringFamilyPartitions(scope, family));
 }
 

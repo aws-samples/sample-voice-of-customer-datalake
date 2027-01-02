@@ -36,7 +36,7 @@ import { Construct } from 'constructs';
 
 import { RETENTION_TIMEOUT } from './retention-function';
 
-export const PII_SILVER_REWRITE_QUEUE_BASE_NAME = 'voc-pii-silver-rewrite';
+const PII_SILVER_REWRITE_QUEUE_BASE_NAME = 'voc-pii-silver-rewrite';
 export const PII_SILVER_REWRITE_DLQ_BASE_NAME = 'voc-pii-silver-rewrite-dlq';
 /** The dead-letter queue's slug in alerting's queue list (OPS_ALERTS_QUEUES) and on the logs page. */
 export const PII_SILVER_REWRITE_DLQ_SLUG = 'pii-silver-rewrite-dlq';
